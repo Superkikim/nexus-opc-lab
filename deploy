@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+#
+# Deploy the lab on one machine. See docs/workflow.md.
+#
+# For now: boots the machine with nexus-seed, then checks and shows it.
+# Nothing is written to its disks.
+
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")"
+
+# How long to wait for the machine to accept SSH, in seconds.
+readonly SSH_TIMEOUT=60
+
+die() {
+    printf 'deploy: error: %s\n' "$*" >&2
+    exit 1
+}
+
+# Everything specific to this lab goes into the data directory.
+DATA_DIR=""
+if [ -f local_resources/.env ]; then
+    . local_resources/.env
+fi
+DATA_DIR="${DATA_DIR:-local_resources/data}"
+
+# nexus-seed is a Git submodule: a clone does not always include it.
+if [ ! -x nexus-seed/nexus-seed ]; then
+    git submodule update --init nexus-seed || die "cannot download nexus-seed."
+fi
+
+# The data directory holds secrets: what is created there is private.
+umask 077
+mkdir -p "$DATA_DIR" || die "cannot create the data directory: $DATA_DIR"
+DATA_DIR="$(cd "$DATA_DIR" && pwd)"
+
+# --- Step 0: boot the machine ----------------------------------------------
+
+# Create a USB key the first time only, then use the keys already created.
+command=create
+if ls "$DATA_DIR"/receiver/keys/*.json >/dev/null 2>&1; then
+    command=receiver
+fi
+nexus-seed/nexus-seed "$command" --once --data-dir "$DATA_DIR" || exit $?
+
+machine="$DATA_DIR/receiver/approved.json"
+address="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["address"])' "$machine")"
+
+# Run a command on the machine.
+on_machine() {
+    ssh -n -F "$DATA_DIR/controller/ssh_config" -o BatchMode=yes -o ConnectTimeout=5 "$address" "$@"
+}
+
+# The machine opens SSH a few seconds after its approval.
+printf 'Waiting for SSH on %s...\n' "$address"
+deadline=$((SECONDS + SSH_TIMEOUT))
+until error="$(on_machine sudo -n true 2>&1)"; do
+    if [ "$SECONDS" -ge "$deadline" ]; then
+        die "cannot connect to $address over SSH: $error"
+    fi
+    sleep 2
+done
+
+firmware="$(on_machine 'if [ -d /sys/firmware/efi ]; then echo UEFI; else echo BIOS; fi')"
+
+python3 - "$machine" "$firmware" <<'EOF'
+import json, sys
+
+record = json.load(open(sys.argv[1]))
+machine = record["machine"]
+print()
+print("Machine ready: %s" % record["address"])
+print("  CPU       %s, %s cores" % (machine["cpu"]["model"], machine["cpu"]["cores"]))
+print("  Memory    %.0f GiB" % (machine["memory_bytes"] / 1024**3))
+print("  Firmware  %s" % sys.argv[2])
+for disk in machine["disks"]:
+    if not disk["usb"]:
+        print("  Disk      %-8s %6.0f GB  %s" % (disk["name"], disk["size_bytes"] / 1e9, disk["model"]))
+print()
+print("Nothing was written to its disks. Installing Debian is the next step, not available yet.")
+EOF
