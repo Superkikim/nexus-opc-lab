@@ -1,0 +1,24 @@
+# Check the virtual machines, once created. Run on them, through the machine.
+
+- name: Check the virtual machines
+  hosts: all
+  gather_facts: false
+
+  tasks:
+    - name: Wait for the virtual machines
+      ansible.builtin.wait_for_connection:
+        timeout: 300
+
+    # cloud-init also installs the latest updates. 2: done, with warnings.
+    - name: Wait until they are ready (a few minutes)
+      ansible.builtin.command: cloud-init status --wait
+      register: cloud_init
+      changed_when: false
+      failed_when: cloud_init.rc not in [0, 2]
+
+    # Each disk is recognized by the serial number given to it.
+    - name: Check the disks of the Ceph virtual machines
+      ansible.builtin.command: ls /dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_{{ item }}
+      loop: "{{ ['hdd', 'journal'] + (['ssd'] if inventory_hostname in ['ceph1', 'ceph2'] else []) }}"
+      when: inventory_hostname is match('ceph')
+      changed_when: false

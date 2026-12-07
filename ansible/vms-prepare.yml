@@ -1,0 +1,132 @@
+# Prepare Proxmox VE for the virtual machines, before OpenTofu creates them.
+# See docs/steps/virtual-machines.md.
+#
+# Variables:
+#   data_dir  local data directory. Its opentofu folder receives what OpenTofu
+#             needs: token, machine.tfvars.json
+
+- name: Prepare Proxmox VE for the virtual machines
+  hosts: all
+  gather_facts: false
+  become: true
+  vars_files: [vars.yml]
+
+  vars:
+    local_dir: "{{ data_dir }}/opentofu"
+    tofu_user: opentofu@pve
+    # What OpenTofu may do: manage virtual machines, nothing else.
+    tofu_privileges: >-
+      VM.Allocate VM.Audit VM.PowerMgmt
+      VM.Config.CDROM VM.Config.CPU VM.Config.Cloudinit VM.Config.Disk VM.Config.HWType
+      VM.Config.Memory VM.Config.Network VM.Config.Options
+      Datastore.AllocateSpace Datastore.AllocateTemplate Datastore.Audit
+      SDN.Use Sys.AccessNetwork Sys.Audit
+
+  tasks:
+    # --- Storage -----------------------------------------------------------
+
+    # The third partition of each SSD: see docs/architecture.md.
+    - name: Create the SSD storages of Ceph, ssd1 and ssd2
+      ansible.builtin.shell: |
+        set -e
+        number=0
+        for partition in $(lsblk -nrpo NAME,PARTLABEL | awk '$2 == "ceph" { print $1 }' | sort); do
+            number=$((number + 1))
+            name=ssd$number
+            if ! vgs "$name" >/dev/null 2>&1; then
+                vgcreate "$name" "$partition"
+                echo changed
+            fi
+            if ! grep -qx "lvm: $name" /etc/pve/storage.cfg; then
+                pvesm add lvm "$name" --vgname "$name" --content images
+                echo changed
+            fi
+        done
+        [ "$number" = 2 ] || { echo "Expected 2 Ceph partitions, found $number." >&2; exit 1; }
+      register: ssd_storages
+      changed_when: "'changed' in ssd_storages.stdout_lines"
+
+    - name: Let Proxmox VE store system images
+      ansible.builtin.command: pvesm set local --content iso,vztmpl,backup,import
+      changed_when: false
+
+    # --- OpenTofu's access -------------------------------------------------
+
+    - name: Give OpenTofu a limited account
+      ansible.builtin.shell: |
+        set -e
+        pveum role add OpenTofu 2>/dev/null || true
+        pveum role modify OpenTofu --privs '{{ tofu_privileges | split | join(',') }}'
+        pveum user list --output-format json | grep -q '"{{ tofu_user }}"' || pveum user add {{ tofu_user }}
+        pveum acl modify / --users {{ tofu_user }} --roles OpenTofu
+      changed_when: false
+
+    - name: Look for OpenTofu's token on the machine
+      ansible.builtin.command: pveum user token list {{ tofu_user }} --output-format json
+      register: tokens
+      changed_when: false
+
+    - name: Look for OpenTofu's token here
+      ansible.builtin.stat:
+        path: "{{ local_dir }}/token"
+      register: local_token
+      delegate_to: localhost
+      connection: local
+      become: false
+
+    # Proxmox VE only shows a token when it creates it.
+    - name: Create OpenTofu's token
+      ansible.builtin.shell: |
+        pveum user token remove {{ tofu_user }} lab >/dev/null 2>&1
+        pveum user token add {{ tofu_user }} lab --privsep 0 --output-format json
+      register: token
+      no_log: true
+      changed_when: true
+      when: not local_token.stat.exists or 'lab' not in tokens.stdout | from_json | map(attribute='tokenid')
+
+    - name: Save OpenTofu's token
+      ansible.builtin.copy:
+        content: "{{ tofu_user }}!lab={{ (token.stdout | from_json).value }}\n"
+        dest: "{{ local_dir }}/token"
+        mode: "0600"
+      no_log: true
+      delegate_to: localhost
+      connection: local
+      become: false
+      when: token is changed
+
+    # --- The machine -------------------------------------------------------
+
+    # Once: the virtual machines must not change if a disk fails later.
+    - name: Look for the description of the machine
+      ansible.builtin.stat:
+        path: "{{ local_dir }}/machine.tfvars.json"
+      register: description
+      delegate_to: localhost
+      connection: local
+      become: false
+
+    - name: Describe the machine
+      when: not description.stat.exists
+      block:
+        - name: Read the network configuration
+          ansible.builtin.include_tasks: tasks/read-network.yml
+
+        - name: Read the machine's hardware
+          ansible.builtin.script: files/describe-machine
+          register: hardware
+          changed_when: false
+
+        - name: Save the description of the machine
+          ansible.builtin.copy:
+            content: "{{ hardware.stdout_lines | last | from_json | combine(network) | to_nice_json }}\n"
+            dest: "{{ local_dir }}/machine.tfvars.json"
+            mode: "0600"
+          vars:
+            network:
+              internal_network: "{{ internal_network }}"
+              dns_servers: "{{ net.dns | split }}"
+              dns_domain: "{{ net.domain or 'lan' }}"
+          delegate_to: localhost
+          connection: local
+          become: false
