@@ -2,8 +2,8 @@
 #
 # Deploy the lab on one machine. See docs/workflow.md.
 #
-# For now: boots the machine with nexus-seed, then installs Debian and
-# Proxmox VE. ALL the disks of the machine are erased.
+# For now: boots the machine with nexus-seed, installs Debian and Proxmox VE,
+# then creates the virtual machines. ALL the disks of the machine are erased.
 
 set -euo pipefail
 
@@ -98,6 +98,9 @@ if ! cmp -s ansible/requirements.txt "$venv/requirements.txt"; then
     cp ansible/requirements.txt "$venv/requirements.txt"
 fi
 
+# OpenTofu, in the project too.
+scripts/get-opentofu local_resources/opentofu
+
 # The data directory holds secrets: what is created there is private.
 umask 077
 mkdir -p "$DATA_DIR" || die "cannot create the data directory: $DATA_DIR"
@@ -107,16 +110,20 @@ machine="$DATA_DIR/receiver/approved.json"  # the machine, booted on the USB key
 address_file="$DATA_DIR/address"            # its address, once Debian is installed
 seed_ssh="$DATA_DIR/controller/ssh_config"
 lab_ssh="$DATA_DIR/ssh/config"
+tofu_dir="$DATA_DIR/opentofu"               # what OpenTofu needs and remembers
 
 # The lab's own SSH key: the one of nexus-seed only serves to install.
 # The machine's host key is recorded under the name "lab", as its address can
 # change.
 ssh_dir="$DATA_DIR/ssh"
-mkdir -p "$ssh_dir"
+mkdir -p "$ssh_dir" "$tofu_dir"
 if [ ! -f "$ssh_dir/id_ed25519" ]; then
     ssh-keygen -q -t ed25519 -N '' -C nexus-opc-lab -f "$ssh_dir/id_ed25519"
 fi
 cat >"$lab_ssh" <<EOF
+# The virtual machines, once created.
+Include "$ssh_dir/vms"
+
 Host *
     User opc
     IdentityFile "$ssh_dir/id_ed25519"
@@ -145,7 +152,7 @@ EOF
 # Ansible keeps its SSH sockets in a folder with a short path: it is limited.
 sockets="$(mktemp -d /tmp/lab.XXXXXX)"
 progress=""
-trap 'stop_progress; rm -rf "$sockets"' EXIT
+trap 'stop_progress; close_tunnel; rm -rf "$sockets"' EXIT
 
 export ANSIBLE_CONFIG="$PWD/ansible/ansible.cfg"
 export ANSIBLE_HOME="$PWD/local_resources/ansible"
@@ -157,6 +164,12 @@ stop_progress() {
         kill "$progress" 2>/dev/null || true
         wait "$progress" 2>/dev/null || true
         progress=""
+    fi
+}
+
+close_tunnel() {
+    if [ -S "$sockets/tunnel" ]; then
+        ssh -S "$sockets/tunnel" -O exit "$address" 2>/dev/null || true
     fi
 }
 
@@ -184,12 +197,13 @@ wait_for_machine() {
     printf ' ready.\n'
 }
 
-# Run a playbook on the machine, showing the progress of its long tasks.
-# Arguments: SSH configuration, user, playbook.
+# Run a playbook, showing the progress of the machine's long tasks.
+# Arguments: SSH configuration, user, playbook, and the hosts to run it on,
+# separated by commas (default: the machine).
 playbook() {
     scripts/progress "$1" "$address" "$LOG" &
     progress=$!
-    "$venv/bin/ansible-playbook" -i "$address," -u "$2" --ssh-common-args="-F '$1'" \
+    "$venv/bin/ansible-playbook" -i "${4:-$address}," -u "$2" --ssh-common-args="-F '$1'" \
         -e "@$secrets" \
         -e "{\"data_dir\": \"$DATA_DIR\", \"ssh_dir\": \"$ssh_dir\", \"ip\": \"$ip\", \"machine_name\": \"${name:-nexus-opc-lab}\"}" \
         "ansible/$3"
@@ -241,6 +255,9 @@ if [ -z "$installed" ]; then
 
     rm -f "$address_file"
     playbook "$seed_ssh" seed debian.yml
+    # The virtual machines of a previous installation were erased.
+    rm -rf "$tofu_dir" "$ssh_dir/vms" "$ssh_dir/known_hosts_vms"
+    mkdir "$tofu_dir"
     printf '\nThe machine restarts on Debian. This takes a few minutes.\n'
     address="$(cat "$address_file")"
     wait_for_machine "$lab_ssh" root "$RESTART_TIMEOUT" test -f /etc/debian_version
@@ -262,9 +279,64 @@ wait_for_machine "$lab_ssh" opc "$RESTART_TIMEOUT" test ! -e /run/lab-restarting
 playbook "$lab_ssh" opc proxmox.yml
 playbook "$lab_ssh" opc hardening.yml
 
+# --- Step 2: create the virtual machines ---------------------------------------
+
+playbook "$lab_ssh" opc vms-prepare.yml
+
+# OpenTofu talks to Proxmox VE through SSH, which already trusts the machine:
+# its certificate does not matter.
+port="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
+ssh -f -N -M -S "$sockets/tunnel" -F "$lab_ssh" -o BatchMode=yes -o ExitOnForwardFailure=yes \
+    -L "127.0.0.1:$port:127.0.0.1:8006" "$address" || die "cannot reach Proxmox VE through SSH."
+
+export PROXMOX_VE_ENDPOINT="https://127.0.0.1:$port/"
+export PROXMOX_VE_INSECURE=true
+PROXMOX_VE_API_TOKEN="$(cat "$tofu_dir/token")"
+export PROXMOX_VE_API_TOKEN
+export TF_DATA_DIR="$PWD/local_resources/opentofu/data"
+export TF_IN_AUTOMATION=1
+
+tofu() {
+    local_resources/opentofu/tofu -chdir=opentofu "$@"
+}
+
+printf '\nCreating the virtual machines (a few minutes)...\n'
+tofu init -input=false -reconfigure -backend-config="path=$tofu_dir/terraform.tfstate" >/dev/null ||
+    die "cannot prepare OpenTofu."
+# Show only what is done: the full plan is hundreds of lines long.
+tofu apply -input=false -auto-approve -no-color -parallelism=4 \
+    -var-file="$tofu_dir/machine.tfvars.json" -var "ssh_public_key=$(cat "$ssh_dir/id_ed25519.pub")" |
+    sed -n -E '/(Creating|Still creating|Creation complete|Modifying|Modifications complete|Destroying)/p; /^(Plan|Apply complete|No changes)/p' ||
+    die "cannot create the virtual machines."
+tofu output -json vms >"$tofu_dir/vms.json"
+close_tunnel
+
+# Reach the virtual machines by name, through the machine.
+python3 - "$tofu_dir/vms.json" "$ssh_dir" "$address" >"$ssh_dir/vms" <<'EOF'
+import json, sys
+
+path, ssh_dir, machine = sys.argv[1:]
+for name, vm in json.load(open(path)).items():
+    print(f"""Host {name}
+    HostName {vm["address"]}
+    HostKeyAlias {name}
+    ProxyJump {machine}
+    UserKnownHostsFile "{ssh_dir}/known_hosts_vms"
+    StrictHostKeyChecking accept-new
+""")
+EOF
+vms="$(python3 -c 'import json, sys; print(",".join(json.load(open(sys.argv[1]))))' "$tofu_dir/vms.json")"
+
+playbook "$lab_ssh" opc vms-disks.yml
+playbook "$lab_ssh" opc vms.yml "$vms"
+
 cat <<EOF
 
-Proxmox VE is ready: https://$address:8006
+The virtual machines are ready: ${vms//,/, }
+
+  SSH       ssh -F "$lab_ssh" ceph1
+
+Proxmox VE: https://$address:8006
 
   User      opc (Linux PAM)
   Password  opc_password, in $secrets
