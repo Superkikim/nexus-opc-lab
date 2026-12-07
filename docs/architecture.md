@@ -76,4 +76,5 @@ The lab connects to an ordinary local network (LAN) through one network card, wi
 ## Going further
 
 - [Workflow](workflow.md): how the lab is deployed
+- [Security](security.md): how the machine is protected
 - [Decisions](decisions.md): why it is built this way

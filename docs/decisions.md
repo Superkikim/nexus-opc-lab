@@ -22,4 +22,5 @@ Why the lab is built this way.
 | One command, few questions | The only manual part is booting and approving the machine. |
 | The repository is universal | Anyone can clone it and deploy the same lab. Configuration, secrets and state stay out of Git, in a data directory. |
 | One data directory = one lab = one machine | Nothing to choose, nothing overwritten. A second machine uses another directory. |
+| `opc` administers the machine, not root | Root cannot be reached from the network, and what `opc` does with `sudo` is logged. Its `sudo` needs no password, for Ansible. |
 | Rebuild rather than repair | Starting again from the USB key gives the same lab. |

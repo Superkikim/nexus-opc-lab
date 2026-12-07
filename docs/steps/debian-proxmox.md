@@ -18,7 +18,7 @@ It asks for a confirmation only if the disks are not empty.
 
 Open `https://<machine address>:8006` in a browser, and accept its certificate: the Proxmox VE login page appears.
 
-The user is `root`. Its password is in `secrets.json`, in the [data directory](../workflow.md#where-your-data-goes).
+The user is `opc`. Its password is `opc_password` in `secrets.json`, in the [data directory](../workflow.md#where-your-data-goes).
 
 ## How it works
 
@@ -26,7 +26,7 @@ The user is `root`. Its password is in `secrets.json`, in the [data directory](.
 2. It selects the two system SSDs. If the choice is not obvious, it stops and says why.
 3. It [partitions them](../architecture.md#storage), mirrors the system and installs Debian.
 4. The machine restarts on Debian.
-5. Ansible installs Proxmox VE.
+5. Ansible installs Proxmox VE, then [secures the machine](../security.md).
 
 The machine keeps the gateway, DNS server and domain it received from DHCP when it booted on the USB key. If they change, it does not follow.
 

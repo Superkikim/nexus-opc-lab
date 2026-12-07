@@ -14,6 +14,7 @@ The goal is an automated deployment, from bare metal to a Kubernetes cluster rea
 |---|---|
 | [Workflow](docs/workflow.md) | **Start here:** the deployment, step by step |
 | [Architecture](docs/architecture.md) | Layers, hardware, network |
+| [Security](docs/security.md) | How the machine is protected |
 | [Decisions](docs/decisions.md) | Why the lab is built this way |
 
 ## Roadmap
