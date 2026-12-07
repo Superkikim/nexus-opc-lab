@@ -67,7 +67,7 @@ The lab connects to an ordinary local network (LAN) through one network card, wi
 | Network | Connection | Use |
 |---|---|---|
 | LAN | Bridge on the network card | Access to the host and to Proxmox VE, OpenStack API and dashboard, floating IPs of the instances |
-| Internal | Inside the host only | Administration of the virtual machines, OpenStack internal traffic, Ceph |
+| Internal, `10.77.0.0/24` | Inside the host only | Administration of the virtual machines, OpenStack internal traffic, Ceph |
 
 - The host gives the internal network access to the Internet through NAT.
 - The deployment machine reaches the virtual machines over SSH, using the host as a jump host.

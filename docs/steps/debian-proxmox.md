@@ -32,4 +32,4 @@ The machine keeps the gateway, DNS server and domain it received from DHCP when 
 
 ---
 
-Back to the [workflow](../workflow.md)
+Next: [Create the virtual machines](virtual-machines.md)

@@ -1,6 +1,6 @@
 # Security
 
-How the machine is protected: the best that stays simple, for a lab on a home network.
+How the lab is protected: the best that stays simple, for a lab on a home network.
 
 ## Access
 
@@ -18,6 +18,10 @@ To connect:
 ```sh
 ssh -F local_resources/data/ssh/config 192.168.1.50
 ```
+
+The virtual machines also have an `opc` account, which only accepts the lab's key. They are reached through the machine, not from the local network.
+
+OpenTofu has its own account in Proxmox VE, limited to virtual machines. Its token is in the data directory.
 
 ## Protection
 

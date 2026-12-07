@@ -1,0 +1,53 @@
+# Step 2: Create the virtual machines
+
+**Result:** the servers of the lab are running, ready for Ceph and OpenStack.
+
+## Before you start
+
+- [ ] [Step 1](debian-proxmox.md) is done
+
+## Run
+
+Nothing to run: `./deploy` continues from step 1.
+
+To start again from here later:
+
+```sh
+./deploy --skip-boot
+```
+
+## Check
+
+Connect to one of them:
+
+```sh
+ssh -F local_resources/data/ssh/config ceph1
+```
+
+They also appear in the Proxmox VE web interface.
+
+## What is created
+
+| Virtual machine | Role | vCPUs | Memory | System disk |
+|---|---|---|---|---|
+| `ceph1`, `ceph2` | Storage: an HDD and an SSD each | 2 | 8 GiB | 20 GiB |
+| `ceph3` and more | Storage: an HDD each | 2 | 5 GiB | 20 GiB |
+| `controller` | OpenStack control | 4 | 16 GiB | The space left |
+| `compute` | OpenStack instances | 3/4 of the cores | The memory left | 40 GiB |
+| `monitoring` | Prometheus and Grafana | 2 | 4 GiB | 40 GiB |
+
+There is one Ceph virtual machine per HDD.
+
+## How it works
+
+1. Ansible prepares Proxmox VE: the space for Ceph on the SSDs, and a limited account for OpenTofu.
+2. OpenTofu creates the virtual machines from a Debian image. They start with their address and the lab's SSH key.
+3. Ansible gives each HDD to its Ceph virtual machine.
+
+The hardware is read once, the first time: if a disk fails later, the virtual machines stay as they are.
+
+OpenTofu never erases a virtual machine. To rebuild one, remove it in Proxmox VE, then run `./deploy --skip-boot`.
+
+---
+
+Back to the [workflow](../workflow.md)

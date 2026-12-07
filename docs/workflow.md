@@ -2,7 +2,7 @@
 
 One command builds the lab on one machine, from bare metal to monitoring.
 
-> **Status:** steps 0 and 1 are available. The others are planned.
+> **Status:** steps 0 and 1 are available, step 2 is in progress. The others are planned.
 
 ```mermaid
 flowchart TD
@@ -26,7 +26,7 @@ flowchart TD
 |---|---|---|
 | 0 | [Boot the machine](steps/boot.md) | The machine is reachable over SSH |
 | 1 | [Install Debian and Proxmox VE](steps/debian-proxmox.md) | The Proxmox VE web interface answers |
-| 2 | Create the virtual machines | Servers for Ceph and OpenStack |
+| 2 | [Create the virtual machines](steps/virtual-machines.md) | Servers for Ceph and OpenStack |
 | 3 | Install Ceph | Storage |
 | 4 | Install OpenStack | A private cloud |
 | 5 | Install Kubernetes | Applications can be deployed |
@@ -44,7 +44,7 @@ To move it, create `local_resources/.env`:
 DATA_DIR=/path/to/my-lab
 ```
 
-**Keep this directory as long as the machine runs:** it holds its passwords and SSH keys.
+**Keep this directory as long as the machine runs:** it holds its passwords and SSH keys, and what OpenTofu knows of its virtual machines.
 
 For a second machine, use another data directory.
 
