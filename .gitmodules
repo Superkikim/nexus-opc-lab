@@ -1,0 +1,3 @@
+[submodule "nexus-seed"]
+	path = nexus-seed
+	url = https://github.com/Superkikim/nexus-seed.git
