@@ -13,7 +13,7 @@ Applications run on top of the stack, and rely on the same automation and monito
 | Bare metal | A single physical machine |
 | Debian | Host operating system |
 | Proxmox VE | Hypervisor: runs the virtual machines, with KVM |
-| Virtual machines | Stand in for the physical servers of a larger deployment: Ceph nodes, OpenStack controller and compute nodes |
+| Virtual machines | Stand in for the physical servers of a larger deployment: Ceph nodes, OpenStack controller and compute nodes, monitoring |
 | Ceph | Distributed storage for OpenStack: images, volumes and instance disks |
 | OpenStack | Infrastructure as a Service (IaaS): self-service instances, networks and volumes, isolated by project |
 | Kubernetes | Runs the applications in containers, on OpenStack instances |
@@ -25,17 +25,40 @@ Two sets of tools cover all the layers:
 
 ## Hardware
 
-| Component | Requirement | Use |
+> **The machine is dedicated to the lab: all its disks are erased.**
+
+| Component | Minimum | If the machine has more |
 |---|---|---|
-| CPU | x86-64 with nested virtualization, 16 cores or more | Virtual machines |
-| Memory | 64 GB | Virtual machines |
-| SSDs | Two, mirrored | Debian, Proxmox VE and the virtual machines' system disks |
-| HDDs | Three or more | Ceph, each disk dedicated to one Ceph node |
-| Network card | One | See [Network](#network) |
+| CPU | x86-64 with nested virtualization, 16 cores | Shared between the virtual machines |
+| Memory | 64 GB | Goes to the applications (OpenStack compute node) |
+| SSDs | Two, 500 GB each | More fast storage in Ceph |
+| HDDs | Three | One more Ceph node per HDD, which needs about 5 GB of memory |
+| Network card | One | Not used |
 
 These are estimates, to be confirmed as the lab is built.
 
 A separate computer, the deployment machine, runs nexus-seed, Ansible and OpenTofu.
+
+## Storage
+
+The two SSDs are partitioned the same way:
+
+| Partition | Size | Mirrored | Content |
+|---|---|---|---|
+| 1 | 1 GiB | No, one copy on each SSD | UEFI boot |
+| 2 | 300 GiB | Yes | Debian, Proxmox VE and the virtual machines' system disks |
+| 3 | The rest | No, Ceph keeps its own copies | Ceph: journals of the HDDs, and fast storage |
+
+Each HDD is given whole to its own virtual machine, a Ceph node. Its journal, on an SSD, speeds up its writes.
+
+Applications choose between two storage classes:
+
+| Class | Disks | Copies | Use |
+|---|---|---|---|
+| `fast` | SSDs | 2 | Databases |
+| `standard` (default) | HDDs | 3 | Everything else |
+
+Data does not move between the classes on its own.
 
 ## Network
 

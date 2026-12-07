@@ -6,6 +6,7 @@
 
 ## Before you start
 
+- [ ] **A machine dedicated to the lab: the next steps erase all its disks**
 - [ ] A USB key that can be erased
 - [ ] An authenticator app on your phone
 - [ ] A screen and a keyboard on the machine
