@@ -2,8 +2,6 @@
 
 **Result:** the machine runs a temporary system, reachable over SSH. Nothing is written to its disks.
 
-> **Status:** planned.
-
 ## Before you start
 
 - [ ] **A machine dedicated to the lab: the next steps erase all its disks**
@@ -11,6 +9,7 @@
 - [ ] An authenticator app on your phone
 - [ ] A screen and a keyboard on the machine
 - [ ] The machine and your computer on the same network, with a cable on the machine
+- [ ] A fixed address for the machine: a free one of your network, that its DHCP server does not assign
 - [ ] In the machine's firmware (BIOS/UEFI): UEFI boot on, Secure Boot off, virtualization on
 
 ## Run
@@ -18,8 +17,10 @@
 1. On your computer:
 
    ```sh
-   ./deploy
+   ./deploy --ip 192.168.1.50
    ```
+
+   Use the address you chose. Without `--ip`, the machine keeps the address it receives from DHCP: reserve it on your DHCP server.
 
 2. Follow the instructions to create the USB key and scan the QR code.
 3. Boot the machine on the USB key.
@@ -33,7 +34,7 @@ The report only advises. This is a lab: old or worn disks are welcome.
 
 Leave the USB key plugged in until Debian is installed.
 
-To run `./deploy` again without booting the machine again, use `./deploy --skip-boot`.
+To continue after an error, without booting the machine again, use `./deploy --skip-boot`.
 
 ## How it works
 

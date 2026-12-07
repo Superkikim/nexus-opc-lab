@@ -2,7 +2,7 @@
 
 One command builds the lab on one machine, from bare metal to monitoring.
 
-> **Status:** planned. The first goal is to reach Proxmox VE (steps 0 and 1).
+> **Status:** steps 0 and 1 are available. The others are planned.
 
 ```mermaid
 flowchart TD
