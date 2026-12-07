@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+"""Check the approved machine over SSH, and write a report on its state.
+
+Usage: machine-report DATA_DIR
+
+The machine runs the nexus-seed live system. Nothing is written to its disks.
+The report is shown, and saved as DATA_DIR/machine-report.md.
+Python 3 standard library only.
+"""
+
+import json
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+
+# What the lab needs: see docs/architecture.md. A little less is accepted, as
+# the sizes reported by a machine are below the ones it is sold with.
+MIN_CORES = 16
+MIN_MEMORY_GIB = 60     # 64 GB machine
+MIN_SSDS = 2
+MIN_SSD_GB = 450        # 500 GB SSD
+MIN_HDDS = 3
+
+HOURS_PER_YEAR = 8766
+OLD_YEARS = 5           # years powered on
+
+GOOD, AGING, WEAK, FAILING = range(4)
+LABELS = ["🟢 Good", "🟡 Aging", "🟠 Weak", "🔴 Failing"]
+
+# Run on the machine. One line per fact: name, tab, value.
+PROBE = r"""
+apk info -e smartmontools >/dev/null || sudo apk add -q smartmontools >&2 || exit 1
+if [ -d /sys/firmware/efi ]; then echo "firmware	UEFI"; else echo "firmware	BIOS"; fi
+if grep -qEw 'svm|vmx' /proc/cpuinfo; then echo "virtualization	yes"; else echo "virtualization	no"; fi
+if wget -q -T 10 -t 2 -O /dev/null http://deb.debian.org/debian/dists/stable/Release; then
+    echo "internet	yes"; else echo "internet	no"; fi
+for disk in "$@"; do
+    echo "rotational $disk	$(cat /sys/block/$disk/queue/rotational)"
+    echo "smart $disk	$(sudo smartctl --json=c -a /dev/$disk)"
+done
+"""
+
+
+def probe(data_dir, address, disks):
+    """Run PROBE on the machine, and return its facts."""
+    command = ["ssh", "-F", str(data_dir / "controller" / "ssh_config"), "-o", "BatchMode=yes",
+               "-o", "ConnectTimeout=5", address, "sh", "-s", "--"] + disks
+    result = subprocess.run(command, input=PROBE, stdout=subprocess.PIPE, universal_newlines=True)
+    if result.returncode != 0:
+        sys.exit("machine-report: error: cannot check the machine.")
+    return dict(line.split("\t", 1) for line in result.stdout.splitlines() if "\t" in line)
+
+
+def plural(count, word):
+    return "%d %s%s" % (count, word, "" if count == 1 else "s")
+
+
+def health(smart):
+    """The state of a disk from its SMART data: level, and the reasons for it."""
+    level, reasons = GOOD, []
+
+    def note(new_level, reason):
+        nonlocal level
+        level = max(level, new_level)
+        reasons.append(reason)
+
+    if not smart.get("smart_status"):
+        return AGING, ["its health cannot be read"]
+    if not smart["smart_status"].get("passed", True):
+        note(FAILING, "the disk itself reports that it is failing")
+
+    nvme = smart.get("nvme_smart_health_information_log", {})
+    if nvme.get("media_errors"):
+        note(WEAK, plural(nvme["media_errors"], "data error"))
+    if nvme.get("percentage_used", 0) >= 80:
+        note(AGING, "%d%% of its expected life used" % nvme["percentage_used"])
+
+    raw = {a["id"]: a["raw"]["value"] for a in smart.get("ata_smart_attributes", {}).get("table", [])}
+    unreadable = max(raw.get(197, 0), raw.get(198, 0))
+    if unreadable:
+        note(WEAK, plural(unreadable, "unreadable sector"))
+    if raw.get(5):
+        note(AGING, plural(raw[5], "replaced sector"))
+
+    years = smart.get("power_on_time", {}).get("hours", 0) / HOURS_PER_YEAR
+    if years >= OLD_YEARS:
+        note(AGING, "%.0f years of use" % years)
+    return level, reasons
+
+
+def table(header, rows):
+    """A Markdown table with aligned columns."""
+    rows = [[str(cell).replace("|", "/") for cell in row] for row in [header] + rows]
+    widths = [max(len(row[i]) for row in rows) for i in range(len(header))]
+    lines = ["| " + " | ".join(c.ljust(w) for c, w in zip(row, widths)) + " |" for row in rows]
+    lines.insert(1, "|" + "|".join("-" * (w + 2) for w in widths) + "|")
+    return lines
+
+
+def size(value):
+    return "%.1f TB" % (value / 1e12) if value >= 1e12 else "%.0f GB" % (value / 1e9)
+
+
+def build(machine, facts):
+    """The report, as lines of Markdown."""
+    disks = []
+    for disk in machine["disks"]:
+        if disk["usb"]:
+            continue
+        smart = json.loads(facts.get("smart " + disk["name"]) or "{}")
+        level, reasons = health(smart)
+        hours = smart.get("power_on_time", {}).get("hours")
+        disks.append(dict(disk, level=level, reasons=reasons,
+                          kind="HDD" if facts["rotational " + disk["name"]] == "1" else "SSD",
+                          use="%.1f years" % (hours / HOURS_PER_YEAR) if hours is not None else "?"))
+    ssds = [d for d in disks if d["kind"] == "SSD" and d["size_bytes"] >= MIN_SSD_GB * 1e9]
+    hdds = [d for d in disks if d["kind"] == "HDD"]
+    cores = machine["cpu"]["cores"]
+    memory = machine["memory_bytes"] / 1024 ** 3
+
+    checks = [  # name, found, needed, met
+        ("CPU", plural(cores, "core"), "%d cores" % MIN_CORES, cores >= MIN_CORES),
+        ("Memory", "%.0f GiB" % memory, "64 GB", memory >= MIN_MEMORY_GIB),
+        ("SSDs", "%d of 500 GB or more" % len(ssds), "%d" % MIN_SSDS, len(ssds) >= MIN_SSDS),
+        ("HDDs", "%d" % len(hdds), "%d" % MIN_HDDS, len(hdds) >= MIN_HDDS),
+        ("Virtualization", facts["virtualization"], "yes", facts["virtualization"] == "yes"),
+        ("Firmware", facts["firmware"], "UEFI", facts["firmware"] == "UEFI"),
+        ("Internet", facts["internet"], "yes", facts["internet"] == "yes"),
+    ]
+    missing = [name for name, _, _, met in checks if not met]
+    worst = [d for d in disks if d["level"] >= WEAK]
+    watched = [d for d in disks if d["level"] > GOOD]
+
+    if missing:
+        verdict = "**Not quite ready.** To fix: %s." % ", ".join(missing)
+    elif worst:
+        verdict = "**Good to go**, with %s to keep an eye on." % plural(len(worst), "tired disk")
+    else:
+        verdict = "**Good to go.**"
+
+    lines = ["# Machine report", "", datetime.now().strftime("%Y-%m-%d %H:%M"), "", verdict, "",
+             "## Requirements", ""]
+    lines += table(["", "Found", "Needed", "OK"],
+                   [[n, f, w, "✅" if met else "❌"] for n, f, w, met in checks])
+    lines += ["", "## Disks", ""]
+    lines += table(["Disk", "Type", "Size", "In use for", "Model", "Serial", "Health"],
+                   [[d["name"], d["kind"], size(d["size_bytes"]), d["use"], d["model"],
+                     d["serial"] or "-", LABELS[d["level"]]] for d in disks])
+    lines += ["", "## Recommendations", ""]
+    if not watched:
+        lines.append("None: all the disks look healthy.")
+    for d in sorted(watched, key=lambda d: -d["level"]):
+        advice = {AGING: "Fine for a lab.",
+                  WEAK: "It may fail one day. Fine for a lab: just be ready to replace it.",
+                  FAILING: "Expect it to fail soon: replace it if you can."}[d["level"]]
+        lines.append("- **%s** (%s): %s. %s" % (d["name"], d["model"], ", ".join(d["reasons"]), advice))
+    lines += ["", "> **It's a lab, not production.** Old disks are welcome, and a failure is a good way "
+              "to learn.", "> Just never keep the only copy of something you care about here."]
+    return lines
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    data_dir = Path(sys.argv[1])
+    record = json.loads((data_dir / "receiver" / "approved.json").read_text())
+    machine = record["machine"]
+    names = [disk["name"] for disk in machine["disks"] if not disk["usb"]]
+    report = "\n".join(build(machine, probe(data_dir, record["address"], names))) + "\n"
+    path = data_dir / "machine-report.md"
+    path.write_text(report, encoding="utf-8")
+    print("\n%s\nReport saved in %s" % (report, path))
+
+
+if __name__ == "__main__":
+    main()

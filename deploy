@@ -2,7 +2,7 @@
 #
 # Deploy the lab on one machine. See docs/workflow.md.
 #
-# For now: boots the machine with nexus-seed, then checks and shows it.
+# For now: boots the machine with nexus-seed, then reports on its state.
 # Nothing is written to its disks.
 
 set -euo pipefail
@@ -16,6 +16,35 @@ die() {
     printf 'deploy: error: %s\n' "$*" >&2
     exit 1
 }
+
+usage() {
+    cat <<'EOF'
+Usage: ./deploy [--skip-boot]
+
+Deploy the lab on one machine. See docs/workflow.md.
+
+Options:
+  --skip-boot  Use the machine approved by the previous run, still booted on
+               the USB key, instead of booting it again
+  -h, --help   Show this help
+EOF
+}
+
+skip_boot=""
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --skip-boot) skip_boot=1 ;;
+        -h | --help)
+            usage
+            exit 0
+            ;;
+        *)
+            usage >&2
+            exit 2
+            ;;
+    esac
+    shift
+done
 
 # Everything specific to this lab goes into the data directory.
 DATA_DIR=""
@@ -36,14 +65,18 @@ DATA_DIR="$(cd "$DATA_DIR" && pwd)"
 
 # --- Step 0: boot the machine ----------------------------------------------
 
-# Create a USB key the first time only, then use the keys already created.
-command=create
-if ls "$DATA_DIR"/receiver/keys/*.json >/dev/null 2>&1; then
-    command=receiver
-fi
-nexus-seed/nexus-seed "$command" --once --data-dir "$DATA_DIR" || exit $?
-
 machine="$DATA_DIR/receiver/approved.json"
+if [ -z "$skip_boot" ]; then
+    # Create a USB key the first time only, then use the keys already created.
+    command=create
+    if ls "$DATA_DIR"/receiver/keys/*.json >/dev/null 2>&1; then
+        command=receiver
+    fi
+    nexus-seed/nexus-seed "$command" --once --data-dir "$DATA_DIR" || exit $?
+elif [ ! -f "$machine" ]; then
+    die "no machine approved yet: run ./deploy without --skip-boot."
+fi
+
 address="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["address"])' "$machine")"
 
 # Run a command on the machine.
@@ -61,21 +94,7 @@ until error="$(on_machine sudo -n true 2>&1)"; do
     sleep 2
 done
 
-firmware="$(on_machine 'if [ -d /sys/firmware/efi ]; then echo UEFI; else echo BIOS; fi')"
+# --- Machine report ---------------------------------------------------------
 
-python3 - "$machine" "$firmware" <<'EOF'
-import json, sys
-
-record = json.load(open(sys.argv[1]))
-machine = record["machine"]
-print()
-print("Machine ready: %s" % record["address"])
-print("  CPU       %s, %s cores" % (machine["cpu"]["model"], machine["cpu"]["cores"]))
-print("  Memory    %.0f GiB" % (machine["memory_bytes"] / 1024**3))
-print("  Firmware  %s" % sys.argv[2])
-for disk in machine["disks"]:
-    if not disk["usb"]:
-        print("  Disk      %-8s %6.0f GB  %s" % (disk["name"], disk["size_bytes"] / 1e9, disk["model"]))
-print()
-print("Nothing was written to its disks. Installing Debian is the next step, not available yet.")
-EOF
+printf 'Checking the machine...\n'
+scripts/machine-report "$DATA_DIR"
