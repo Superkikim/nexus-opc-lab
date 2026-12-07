@@ -1,0 +1,63 @@
+# Local resources, never published
+local_resources/
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+id_ecdsa*
+.vault_pass*
+vault_pass*
+
+# OpenTofu (.terraform.lock.hcl stays versioned)
+*.tfstate
+*.tfstate.*
+.terraform/
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+*.tfplan
+
+# OpenStack, Ceph and Kubernetes credentials
+passwords.yml
+clouds.yaml
+secure.yaml
+*openrc*
+*.keyring
+kubeconfig*
+admin.conf
+
+# Ansible
+*.retry
+ansible/.ansible/
+.ansible/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Disk images and ISOs
+*.iso
+*.qcow2
+*.img
+*.raw
+
+# Logs and temporary files
+*.log
+*.tmp
+*.swp
+*~
+
+# macOS and editors
+.DS_Store
+.vscode/
+.idea/
+
+# Claude Code (local settings)
+.claude/settings.local.json
