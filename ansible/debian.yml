@@ -2,6 +2,8 @@
 # ALL the disks of the machine are erased. See docs/steps/debian-proxmox.md.
 #
 # Variables:
+#   data_dir         local data directory, where the machine's address is saved
+#   ip               address of the machine (default: the one received from DHCP)
 #   ssh_dir          local folder of the lab's SSH key (id_ed25519.pub), where
 #                    the machine's host key is saved (known_hosts)
 #   root_password    password of root, for the console and Proxmox VE
@@ -11,19 +13,17 @@
   hosts: all
   gather_facts: false
   become: true
+  vars_files: [vars.yml]
 
   vars:
     erase_confirmed: false
     debian_release: trixie
     debian_mirror: http://deb.debian.org/debian
-    hostname: pve1
     min_ssd_bytes: 450000000000
     boot_size: 1G
     system_size: 300G
     root_size: 40G
     target: /mnt/lab
-    # Output of the long tasks, followed by scripts/progress.
-    log: /var/log/lab-install.log
     proxmox_key_url: https://enterprise.proxmox.com/debian/proxmox-archive-keyring-trixie.gpg
     proxmox_key_sha256: 136673be77aba35dcce385b28737689ad64fd785a797e57897589aed08db6e45
     # The kernel is the one of Proxmox VE: Debian's is too old to open a mirror
@@ -85,6 +85,9 @@
         fail_msg: "The lab needs exactly two SSDs of 500 GB or more for the system. Found: {{ ssds | join(', ') or 'none' }}."
         quiet: true
 
+    - name: Read the network configuration
+      ansible.builtin.include_tasks: tasks/read-network.yml
+
     - name: Look for data on the disks
       ansible.builtin.command: wipefs --noheadings --output TYPE /dev/{{ item.name }}
       loop: "{{ disks }}"
@@ -113,33 +116,6 @@
       ansible.builtin.assert:
         that: answer is skipped or answer.user_input | default('') == 'ERASE'
         fail_msg: Not confirmed. Nothing was erased.
-        quiet: true
-
-    - name: Read the network configuration
-      ansible.builtin.shell: |
-        set -e
-        interface=$(ip -4 route show default | awk '{ print $5; exit }')
-        echo "interface=$interface"
-        echo "gateway=$(ip -4 route show default | awk '{ print $3; exit }')"
-        echo "address=$(ip -4 -o addr show dev "$interface" scope global | awk '{ print $4; exit }')"
-        echo "mac=$(cat "/sys/class/net/$interface/address")"
-        echo "dns=$(awk '$1 == "nameserver" { printf "%s ", $2 }' /etc/resolv.conf)"
-        echo "domain=$(awk '$1 == "domain" || $1 == "search" { print $2; exit }' /etc/resolv.conf)"
-      register: network_lines
-      changed_when: false
-
-    - name: Keep the network configuration
-      ansible.builtin.set_fact:
-        net: "{{ dict(network_lines.stdout_lines | map('split', '=', 1)) }}"
-
-    - name: Check the network configuration
-      ansible.builtin.assert:
-        that:
-          - net.interface is match('^[a-z0-9]+$')
-          - net.gateway is match('^[0-9.]+$')
-          - net.address is match('^[0-9.]+/[0-9]+$')
-          - "net.dns | trim is match('^[0-9a-f.: ]+$')"
-        fail_msg: "Unexpected network configuration: {{ net }}"
         quiet: true
 
     # --- The disks ---------------------------------------------------------
@@ -262,10 +238,7 @@
         - path: etc/hostname
           content: "{{ hostname }}\n"
         - path: etc/hosts
-          content: |
-            127.0.0.1 localhost
-            {{ net.address | split('/') | first }} {{ hostname }}.{{ net.domain or 'lan' }} {{ hostname }}
-            ::1 localhost ip6-localhost ip6-loopback
+          content: "{{ lookup('template', 'hosts.j2') }}"
         - path: etc/resolv.conf
           content: |
             search {{ net.domain or 'lan' }}
@@ -297,16 +270,9 @@
 
             [Link]
             Name=nic0
-        # The address received from DHCP becomes a fixed one.
+        # The address, received from DHCP or given with --ip, is fixed.
         - path: etc/network/interfaces
-          content: |
-            auto lo
-            iface lo inet loopback
-
-            auto nic0
-            iface nic0 inet static
-                address {{ net.address }}
-                gateway {{ net.gateway }}
+          content: "{{ lookup('template', 'interfaces.j2') }}"
         - path: etc/ssh/sshd_config.d/lab.conf
           content: |
             PermitRootLogin prohibit-password
@@ -402,12 +368,15 @@
 
     - name: Trust the machine's new SSH host key
       ansible.builtin.copy:
-        content: "{{ inventory_hostname }} {{ (host_key.content | b64decode | split)[:2] | join(' ') }}\n"
+        content: "lab {{ (host_key.content | b64decode | split)[:2] | join(' ') }}\n"
         dest: "{{ ssh_dir }}/known_hosts"
         mode: "0600"
       delegate_to: localhost
       connection: local
       become: false
+
+    - name: Remember the address
+      ansible.builtin.include_tasks: tasks/save-address.yml
 
     - name: Release the disks before the restart
       ansible.builtin.shell: |

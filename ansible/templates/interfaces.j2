@@ -1,0 +1,15 @@
+# Written by nexus-opc-lab.
+
+auto lo
+iface lo inet loopback
+
+iface nic0 inet manual
+
+# The bridge connects the virtual machines to the local network.
+auto vmbr0
+iface vmbr0 inet static
+    address {{ net.address }}
+    gateway {{ net.gateway }}
+    bridge-ports nic0
+    bridge-stp off
+    bridge-fd 0

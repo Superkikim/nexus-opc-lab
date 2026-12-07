@@ -1,0 +1,64 @@
+# Install Proxmox VE on Debian. See docs/steps/debian-proxmox.md.
+
+- name: Install Proxmox VE
+  hosts: all
+  gather_facts: false
+  vars_files: [vars.yml]
+
+  tasks:
+    - name: Set the language
+      ansible.builtin.copy:
+        dest: /etc/default/locale
+        content: "LANG=C.UTF-8\n"
+        mode: "0644"
+
+    # Proxmox VE needs a mail server: for local mail only.
+    - name: Install Proxmox VE (several minutes)
+      ansible.builtin.shell: |
+        exec 3>&2 >>{{ log }} 2>&1
+        trap '[ "$?" = 0 ] || tail -n 20 {{ log }} >&3' EXIT
+        set -e
+        export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
+        debconf-set-selections <<'EOF'
+        postfix postfix/main_mailer_type select Local only
+        postfix postfix/mailname string {{ hostname }}
+        EOF
+        # Some repositories are reserved to subscribers: updates come from
+        # the public one.
+        cd /etc/apt/sources.list.d
+        rm -f pve-enterprise.* ceph.*
+        apt-get -q update
+        apt-get -q -y full-upgrade
+        apt-get -q -y -o Dpkg::Options::=--force-confold install proxmox-ve postfix open-iscsi thin-provisioning-tools
+        rm -f pve-enterprise.* ceph.*
+      changed_when: true
+
+    - name: Look for the storage of the virtual machines
+      ansible.builtin.command: lvs --noheadings -o lv_name system
+      register: volumes
+      changed_when: false
+
+    # Some space is left for the volume's own data to grow.
+    - name: Create the storage of the virtual machines
+      ansible.builtin.command: lvcreate -y --type thin-pool -l 95%FREE -n vms system
+      when: "'vms' not in volumes.stdout | split"
+      changed_when: true
+
+    - name: List the storages of Proxmox VE
+      ansible.builtin.command: pvesm status
+      register: storages
+      changed_when: false
+
+    - name: Declare the storage of the virtual machines
+      ansible.builtin.command: pvesm add lvmthin vms --vgname system --thinpool vms --content images,rootdir
+      when: "storages.stdout is not search('(?m)^vms ')"
+      changed_when: true
+
+    - name: Wait for the web interface
+      ansible.builtin.uri:
+        url: https://127.0.0.1:8006/
+        validate_certs: false
+      register: web
+      until: web.status == 200
+      retries: 30
+      delay: 2

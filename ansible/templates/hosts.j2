@@ -1,0 +1,3 @@
+127.0.0.1 localhost
+{{ net.address | split('/') | first }} {{ hostname }}.{{ net.domain or 'lan' }} {{ hostname }}
+::1 localhost ip6-localhost ip6-loopback

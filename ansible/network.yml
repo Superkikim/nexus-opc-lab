@@ -1,0 +1,28 @@
+# Configure the network of the machine, once Debian is installed: the bridge,
+# and the address given with --ip, if any. The machine restarts if needed.
+
+- name: Configure the network
+  hosts: all
+  gather_facts: false
+  vars_files: [vars.yml]
+
+  tasks:
+    - name: Read the network configuration
+      ansible.builtin.include_tasks: tasks/read-network.yml
+
+    - name: Write the network configuration
+      ansible.builtin.template:
+        src: "{{ item }}.j2"
+        dest: "{{ {'interfaces': '/etc/network/interfaces', 'hosts': '/etc/hosts'}[item] }}"
+        mode: "0644"
+      loop: [interfaces, hosts]
+      register: written
+
+    - name: Remember the address
+      ansible.builtin.include_tasks: tasks/save-address.yml
+
+    # The mark disappears with the restart: deploy waits until it is gone.
+    - name: Restart the machine
+      ansible.builtin.shell: touch /run/lab-restarting && systemd-run --on-active=2 --timer-property=AccuracySec=1s systemctl reboot
+      changed_when: true
+      when: written is changed
