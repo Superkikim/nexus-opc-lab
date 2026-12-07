@@ -1,0 +1,56 @@
+# The machine, described by ansible/vms-prepare.yml.
+
+variable "node" {
+  description = "Name of the machine"
+  type        = string
+}
+
+variable "cores" {
+  description = "Number of CPU cores"
+  type        = number
+}
+
+variable "memory_gib" {
+  description = "Memory"
+  type        = number
+}
+
+variable "vms_gib" {
+  description = "Space for the system disks of the virtual machines"
+  type        = number
+}
+
+variable "ssd_gib" {
+  description = "Space for Ceph on each SSD"
+  type        = number
+}
+
+variable "hdds" {
+  description = "The HDDs: one Ceph virtual machine each"
+  type        = list(string)
+
+  validation {
+    condition     = length(var.hdds) >= 3
+    error_message = "The lab needs at least three HDDs."
+  }
+}
+
+variable "internal_network" {
+  description = "Internal network, without its last number"
+  type        = string
+}
+
+variable "dns_servers" {
+  type = list(string)
+}
+
+variable "dns_domain" {
+  type = string
+}
+
+# Given by deploy.
+
+variable "ssh_public_key" {
+  description = "The lab's SSH key, which opens the virtual machines"
+  type        = string
+}

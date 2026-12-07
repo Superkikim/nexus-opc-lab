@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+#
+# Download OpenTofu into a folder, unless it is already there.
+#
+# Usage: get-opentofu FOLDER
+
+set -euo pipefail
+
+version=1.13.11
+folder="$1"
+
+die() {
+    printf 'get-opentofu: error: %s\n' "$*" >&2
+    exit 1
+}
+
+if [ "$(cat "$folder/version" 2>/dev/null)" = "$version" ]; then
+    exit 0
+fi
+
+case "$(uname -s) $(uname -m)" in
+    "Darwin arm64")
+        platform=darwin_arm64
+        checksum=c8ee182ccaef2385133724d5267143aa209908f959abfa90be327348f21d9c4e ;;
+    "Darwin x86_64")
+        platform=darwin_amd64
+        checksum=d0710fc9792e7a5ff5b4d5e04a60c509c0bcb36cb85dbcb7c762e63a8c64597b ;;
+    "Linux aarch64")
+        platform=linux_arm64
+        checksum=f161e2190a1b1c743748bc73acb2a0d9f139e01334d10fbf5213ced0cf7484aa ;;
+    "Linux x86_64")
+        platform=linux_amd64
+        checksum=a1a6709a90d0e83a8ad8108df9a1aeec7e9d33127670e5a4ccbe244125a79e44 ;;
+    *) die "no OpenTofu for this computer: $(uname -s) $(uname -m)." ;;
+esac
+
+printf 'Installing OpenTofu...\n'
+mkdir -p "$folder"
+archive="$folder/opentofu.tar.gz"
+curl -fsSL -o "$archive" "https://github.com/opentofu/opentofu/releases/download/v$version/tofu_${version}_$platform.tar.gz" ||
+    die "cannot download OpenTofu."
+python3 - "$archive" "$checksum" <<'EOF' || die "the downloaded file is not the expected one."
+import hashlib, sys
+sys.exit(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest() != sys.argv[2])
+EOF
+tar -xzf "$archive" -C "$folder" tofu
+rm "$archive"
+printf '%s\n' "$version" >"$folder/version"
