@@ -1,0 +1,52 @@
+# Create opc, the account that administers the machine. Run once as root,
+# right after Debian is installed: deploy then checks that opc can connect,
+# and hardening.yml closes SSH to root.
+#
+# Variables:
+#   opc_password  its password, for the Proxmox VE web interface: SSH refuses it
+#   ssh_dir       local folder of the lab's SSH key (id_ed25519.pub)
+
+- name: Create the administration account
+  hosts: all
+  gather_facts: false
+
+  tasks:
+    - name: Install sudo
+      ansible.builtin.apt:
+        name: sudo
+        update_cache: true
+
+    - name: Create opc
+      ansible.builtin.user:
+        name: opc
+        shell: /bin/bash
+
+    - name: Set opc's password
+      ansible.builtin.command:
+        cmd: chpasswd
+        stdin: "opc:{{ opc_password }}"
+      no_log: true
+      changed_when: true
+
+    - name: Create the folder of opc's SSH keys
+      ansible.builtin.file:
+        path: /home/opc/.ssh
+        state: directory
+        owner: opc
+        group: opc
+        mode: "0700"
+
+    - name: Let the lab's SSH key in
+      ansible.builtin.copy:
+        src: "{{ ssh_dir }}/id_ed25519.pub"
+        dest: /home/opc/.ssh/authorized_keys
+        owner: opc
+        group: opc
+        mode: "0600"
+
+    - name: Let opc use sudo without password
+      ansible.builtin.copy:
+        dest: /etc/sudoers.d/opc
+        content: "opc ALL=(ALL:ALL) NOPASSWD: ALL\n"
+        mode: "0440"
+        validate: visudo -cf %s

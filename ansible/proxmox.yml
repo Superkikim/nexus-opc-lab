@@ -3,15 +3,10 @@
 - name: Install Proxmox VE
   hosts: all
   gather_facts: false
+  become: true
   vars_files: [vars.yml]
 
   tasks:
-    - name: Set the language
-      ansible.builtin.copy:
-        dest: /etc/default/locale
-        content: "LANG=C.UTF-8\n"
-        mode: "0644"
-
     # Proxmox VE needs a mail server: for local mail only.
     - name: Install Proxmox VE (several minutes)
       ansible.builtin.shell: |
@@ -32,6 +27,12 @@
         apt-get -q -y -o Dpkg::Options::=--force-confold install proxmox-ve postfix open-iscsi thin-provisioning-tools
         rm -f pve-enterprise.* ceph.*
       changed_when: true
+
+    - name: Set the language
+      ansible.builtin.copy:
+        dest: /etc/locale.conf
+        content: "LANG=C.UTF-8\n"
+        mode: "0644"
 
     - name: Look for the storage of the virtual machines
       ansible.builtin.command: lvs --noheadings -o lv_name system

@@ -4,6 +4,7 @@
 - name: Configure the network
   hosts: all
   gather_facts: false
+  become: true
   vars_files: [vars.yml]
 
   tasks:

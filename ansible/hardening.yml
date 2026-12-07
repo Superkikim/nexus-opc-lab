@@ -1,0 +1,173 @@
+# Secure the machine, once Proxmox VE is installed. See docs/security.md.
+# Run as opc, which proves that opc can connect before root is kept out.
+
+- name: Secure the machine
+  hosts: all
+  gather_facts: false
+  become: true
+
+  tasks:
+    # --- SSH ---------------------------------------------------------------
+
+    # TCP forwarding stays allowed: the machine is the way to its virtual
+    # machines.
+    - name: Let only opc in over SSH, with a key
+      ansible.builtin.copy:
+        dest: /etc/ssh/sshd_config.d/lab.conf
+        content: |
+          PermitRootLogin no
+          AllowUsers opc
+          AuthenticationMethods publickey
+          PasswordAuthentication no
+          KbdInteractiveAuthentication no
+          LoginGraceTime 30
+          MaxAuthTries 3
+          X11Forwarding no
+          AllowAgentForwarding no
+        mode: "0644"
+
+    - name: Check and reload the SSH configuration
+      ansible.builtin.shell: sshd -t && systemctl reload ssh
+      changed_when: false
+
+    # --- Proxmox VE --------------------------------------------------------
+
+    - name: List the users of Proxmox VE
+      ansible.builtin.command: pveum user list --output-format json
+      register: users
+      changed_when: false
+
+    - name: Add opc to Proxmox VE
+      ansible.builtin.command: pveum user add opc@pam
+      when: "'opc@pam' not in users.stdout | from_json | map(attribute='userid')"
+      changed_when: true
+
+    - name: Make opc an administrator of Proxmox VE
+      ansible.builtin.command: pveum acl modify / --users opc@pam --roles Administrator
+      changed_when: false
+
+    # Proxmox VE has no reliable switch for root: refuse its password there.
+    # It still works on the machine's own console, as a last resort.
+    - name: Keep root out of the web interface
+      ansible.builtin.copy:
+        dest: /etc/pam.d/proxmox-ve-auth
+        content: |
+          auth requisite pam_succeed_if.so quiet user != root
+          @include common-auth
+          @include common-account
+          @include common-password
+          @include common-session
+        mode: "0644"
+
+    # --- Network -----------------------------------------------------------
+
+    # Proxmox VE always lets its local network reach SSH and the web interface.
+    # Its configuration folder is special: files cannot be copied there as usual.
+    - name: Turn the firewall on
+      ansible.builtin.shell: |
+        file=/etc/pve/firewall/cluster.fw
+        wanted='[OPTIONS]
+
+        enable: 1
+        policy_in: DROP
+
+        [RULES]
+
+        IN Ping(ACCEPT)'
+        [ "$(cat "$file" 2>/dev/null)" = "$wanted" ] && exit 0
+        printf '%s\n' "$wanted" >"$file" && echo changed
+      register: firewall
+      changed_when: "'changed' in firewall.stdout"
+
+    # rpcbind: only for old versions of NFS. netavark: only for firewalld, not
+    # used here, where it fails.
+    - name: Turn off the services that are not needed
+      ansible.builtin.shell: |
+        for unit in rpcbind.socket rpcbind.service netavark-firewalld-reload.service; do
+            systemctl is-enabled "$unit" 2>/dev/null | grep -q '^masked' && continue
+            systemctl mask --now "$unit" 2>&1 && echo changed
+            systemctl reset-failed "$unit" 2>/dev/null
+        done
+        exit 0
+      register: services
+      changed_when: "'changed' in services.stdout"
+
+    # --- Updates and attacks -----------------------------------------------
+
+    - name: Install the security tools
+      ansible.builtin.apt:
+        name: [fail2ban, python3-systemd, unattended-upgrades]
+        install_recommends: false
+
+    # Not Proxmox VE: its updates are for you to choose when.
+    - name: Install Debian's security updates every day
+      ansible.builtin.copy:
+        dest: /etc/apt/apt.conf.d/60lab-security-updates
+        content: |
+          APT::Periodic::Update-Package-Lists "1";
+          APT::Periodic::Unattended-Upgrade "1";
+          #clear Unattended-Upgrade::Origins-Pattern;
+          Unattended-Upgrade::Origins-Pattern {
+              "origin=Debian,codename=${distro_codename}-security,label=Debian-Security";
+          };
+        mode: "0644"
+
+    - name: Recognize the failed logins to the web interface
+      ansible.builtin.copy:
+        dest: /etc/fail2ban/filter.d/proxmox.conf
+        content: |
+          [Definition]
+          failregex = pvedaemon\[.*authentication (?:verification )?failure; rhost=<HOST> user=.* msg=.*
+          journalmatch = _SYSTEMD_UNIT=pvedaemon.service
+        mode: "0644"
+      notify: Restart fail2ban
+
+    - name: Ban for 10 minutes after 5 failed logins
+      ansible.builtin.copy:
+        dest: /etc/fail2ban/jail.d/lab.conf
+        content: |
+          [proxmox]
+          enabled = true
+          backend = systemd
+          port = 8006
+          maxretry = 5
+          findtime = 10m
+          bantime = 10m
+        mode: "0644"
+      notify: Restart fail2ban
+
+    - name: Apply now
+      ansible.builtin.meta: flush_handlers
+
+    # --- Check -------------------------------------------------------------
+
+    # The firewall takes up to 10 seconds to apply its configuration.
+    - name: Wait for the firewall
+      ansible.builtin.command: pve-firewall status
+      register: status
+      until: "'enabled/running' in status.stdout and 'pending' not in status.stdout"
+      retries: 15
+      delay: 2
+      changed_when: false
+
+    - name: Close the connection
+      ansible.builtin.meta: reset_connection
+
+    - name: Check that the machine still lets opc in
+      ansible.builtin.wait_for_connection:
+        timeout: 30
+
+    - name: Check the protection against failed logins
+      ansible.builtin.command: fail2ban-client status proxmox
+      register: jail
+      until: jail.rc == 0
+      retries: 5
+      delay: 2
+      changed_when: false
+
+  handlers:
+    - name: Restart fail2ban
+      ansible.builtin.systemd_service:
+        name: fail2ban
+        state: restarted
+        enabled: true

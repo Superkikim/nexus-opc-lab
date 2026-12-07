@@ -34,6 +34,7 @@
       - amd64-microcode
       - ca-certificates
       - chrony
+      - dbus
       - efibootmgr
       - grub-efi-amd64
       - ifupdown2
