@@ -1,0 +1,53 @@
+# Workflow
+
+One command builds the lab on one machine, from bare metal to monitoring.
+
+> **Status:** planned. The first goal is to reach Proxmox VE (steps 0 and 1).
+
+```mermaid
+flowchart TD
+    subgraph you [You]
+        A["Run ./deploy"] --> B["Boot the machine on the USB key"]
+        B --> C["Type the approval code"]
+    end
+    subgraph auto [Automatic]
+        D["Debian and Proxmox VE"] --> E["Virtual machines"]
+        E --> F["Ceph"]
+        F --> G["OpenStack"]
+        G --> H["Kubernetes"]
+        H --> I["Monitoring"]
+    end
+    C --> D
+```
+
+## Steps
+
+| Step | What happens | Result |
+|---|---|---|
+| 0 | [Boot the machine](steps/boot.md) | The machine is reachable over SSH |
+| 1 | [Install Debian and Proxmox VE](steps/debian-proxmox.md) | The Proxmox VE web interface answers |
+| 2 | Create the virtual machines | Servers for Ceph and OpenStack |
+| 3 | Install Ceph | Storage |
+| 4 | Install OpenStack | A private cloud |
+| 5 | Install Kubernetes | Applications can be deployed |
+| 6 | Install Prometheus and Grafana | The lab is monitored |
+
+Steps without a link are not documented yet.
+
+## Where your data goes
+
+Everything specific to your lab goes into one data directory: `local_resources/data` by default, ignored by Git.
+
+To move it, create `local_resources/.env`:
+
+```sh
+DATA_DIR=/path/to/my-lab
+```
+
+**Keep this directory as long as the machine runs:** it holds its passwords and SSH keys.
+
+For a second machine, use another data directory.
+
+---
+
+Next: [Boot the machine](steps/boot.md)

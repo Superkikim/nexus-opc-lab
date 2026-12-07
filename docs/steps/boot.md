@@ -1,0 +1,39 @@
+# Step 0: Boot the machine
+
+**Result:** the machine runs a temporary system, reachable over SSH. Nothing is written to its disks.
+
+> **Status:** planned.
+
+## Before you start
+
+- [ ] A USB key that can be erased
+- [ ] An authenticator app on your phone
+- [ ] A screen and a keyboard on the machine
+- [ ] The machine and your computer on the same network, with a cable on the machine
+- [ ] In the machine's firmware (BIOS/UEFI): UEFI boot on, Secure Boot off, virtualization on
+
+## Run
+
+1. On your computer:
+
+   ```sh
+   ./deploy
+   ```
+
+2. Follow the instructions to create the USB key and scan the QR code.
+3. Boot the machine on the USB key.
+4. Type the code from your app on the machine.
+
+## Check
+
+The machine's screen shows `APPROVED`. Step 1 starts on its own.
+
+Leave the USB key plugged in until Debian is installed.
+
+## How it works
+
+This step runs [nexus-seed](https://github.com/Superkikim/nexus-seed). Once the machine is approved, it saves the machine's description (address, disks, network cards) as `receiver/approved.json` in the [data directory](../workflow.md#where-your-data-goes), then stops. The next step reads that file.
+
+---
+
+Next: [Install Debian and Proxmox VE](debian-proxmox.md)
