@@ -10,7 +10,15 @@
     - name: Read the network configuration
       ansible.builtin.include_tasks: tasks/read-network.yml
 
+    - name: Read the machine's name
+      ansible.builtin.command: hostname
+      register: current_name
+      check_mode: false
+      changed_when: false
+
     - name: Write the network configuration
+      vars:
+        hostname: "{{ current_name.stdout }}"
       ansible.builtin.template:
         src: "{{ item }}.j2"
         dest: "{{ {'interfaces': '/etc/network/interfaces', 'hosts': '/etc/hosts'}[item] }}"

@@ -24,7 +24,7 @@ die() {
 
 usage() {
     cat <<'EOF'
-Usage: ./deploy [--ip ADDRESS] [--skip-boot]
+Usage: ./deploy [--ip ADDRESS] [--name NAME] [--skip-boot]
 
 Deploy the lab on one machine. See docs/workflow.md.
 
@@ -32,6 +32,8 @@ Options:
   --ip ADDRESS  Fixed address of the machine: a free one of the local network,
                 that its DHCP server does not assign (default: the address
                 received from DHCP, to reserve on the DHCP server)
+  --name NAME   Name of the machine, set when it is installed
+                (default: nexus-opc-lab)
   --skip-boot   Continue with the machine of the previous run, without booting
                 it again: installed, or still booted on the USB key
   -h, --help    Show this help
@@ -45,6 +47,7 @@ usage_error() {
 }
 
 ip=""
+name=""
 skip_boot=""
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -53,6 +56,13 @@ while [ "$#" -gt 0 ]; do
                 usage_error "--ip needs an IPv4 address"
             fi
             ip="$2"
+            shift
+            ;;
+        --name)
+            if [[ ! "${2:-}" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]]; then
+                usage_error "--name needs a name made of lowercase letters, digits and hyphens"
+            fi
+            name="$2"
             shift
             ;;
         --skip-boot) skip_boot=1 ;;
@@ -171,7 +181,7 @@ playbook() {
     progress=$!
     "$venv/bin/ansible-playbook" -i "$address," -u "$2" --ssh-common-args="-F '$1'" \
         -e "@$secrets" \
-        -e "{\"data_dir\": \"$DATA_DIR\", \"ssh_dir\": \"$ssh_dir\", \"ip\": \"$ip\"}" \
+        -e "{\"data_dir\": \"$DATA_DIR\", \"ssh_dir\": \"$ssh_dir\", \"ip\": \"$ip\", \"machine_name\": \"${name:-nexus-opc-lab}\"}" \
         "ansible/$3"
     stop_progress
 }
@@ -183,6 +193,10 @@ if [ -n "$skip_boot" ] && [ -f "$address_file" ]; then
     if on_machine "$lab_ssh" test -f /etc/debian_version 2>/dev/null; then
         installed=1
         printf 'Debian is already installed at %s.\n' "$address"
+        current="$(on_machine "$lab_ssh" hostname)"
+        if [ -n "$name" ] && [ "$name" != "$current" ]; then
+            die "the machine is already installed as $current: --name only works with a new installation."
+        fi
     fi
 fi
 

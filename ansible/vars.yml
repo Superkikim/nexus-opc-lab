@@ -1,5 +1,3 @@
 # Shared by the playbooks.
-hostname: pve1
-
 # Output of the long tasks on the machine, followed by scripts/progress.
 log: /var/log/lab-install.log

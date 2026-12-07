@@ -19,9 +19,9 @@
         trap '[ "$?" = 0 ] || tail -n 20 {{ log }} >&3' EXIT
         set -e
         export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
-        debconf-set-selections <<'EOF'
+        debconf-set-selections <<EOF
         postfix postfix/main_mailer_type select Local only
-        postfix postfix/mailname string {{ hostname }}
+        postfix postfix/mailname string $(hostname)
         EOF
         # Some repositories are reserved to subscribers: updates come from
         # the public one.

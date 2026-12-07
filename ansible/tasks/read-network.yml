@@ -12,6 +12,7 @@
     echo "dns=$(awk '$1 == "nameserver" { printf "%s ", $2 }' /etc/resolv.conf)"
     echo "domain=$(awk '$1 == "domain" || $1 == "search" { print $2; exit }' /etc/resolv.conf)"
   register: network_lines
+  check_mode: false
   changed_when: false
 
 - name: Keep the network configuration

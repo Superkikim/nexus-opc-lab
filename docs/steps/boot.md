@@ -22,6 +22,8 @@
 
    Use the address you chose. Without `--ip`, the machine keeps the address it receives from DHCP: reserve it on your DHCP server.
 
+   The machine is named `nexus-opc-lab`. To choose another name, add `--name my-lab`.
+
 2. Follow the instructions to create the USB key and scan the QR code.
 3. Boot the machine on the USB key.
 4. Type the code from your app on the machine.
