@@ -1,3 +1,7 @@
 # Shared by the playbooks.
 # Output of the long tasks on the machine, followed by scripts/progress.
 log: /var/log/lab-install.log
+
+# The internal network of the virtual machines, without its last number. The
+# machine itself is number 1.
+internal_network: 10.77.0

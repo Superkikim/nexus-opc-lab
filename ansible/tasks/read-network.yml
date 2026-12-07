@@ -29,6 +29,12 @@
     fail_msg: "Unexpected network configuration: {{ net }}"
     quiet: true
 
+- name: Check that the internal network is not already the local one
+  ansible.builtin.assert:
+    that: not net.address.startswith(internal_network ~ '.')
+    fail_msg: "The local network already uses {{ internal_network }}.x: change internal_network in ansible/vars.yml."
+    quiet: true
+
 - name: Use the address given with --ip
   when:
     - ip | default('') | length > 0

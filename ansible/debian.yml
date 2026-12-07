@@ -39,6 +39,7 @@
       - grub-efi-amd64
       - ifupdown2
       - intel-microcode
+      - iptables
       - lvm2
       - mdadm
       - openssh-server
