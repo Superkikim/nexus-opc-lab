@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Show what the machine is doing during long tasks, until stopped.
+
+Usage: progress SSH_CONFIG ADDRESS LOG_FILE
+
+Follows a log file of the machine over SSH, and shows its latest line from
+time to time. Python 3 standard library only.
+"""
+
+import signal
+import subprocess
+import sys
+import threading
+import time
+
+INTERVAL = 5    # seconds between two lines
+WIDTH = 70
+
+latest = None
+started = None
+
+
+def show():
+    """Show the latest line, if there is a new one."""
+    global latest
+    while True:
+        time.sleep(INTERVAL)
+        line, latest = latest, None
+        if line:
+            elapsed = int(time.monotonic() - started)
+            print("    %d:%02d  %s" % (elapsed // 60, elapsed % 60, line[:WIDTH]), flush=True)
+
+
+def main():
+    global latest, started
+    if len(sys.argv) != 4:
+        sys.exit(__doc__)
+    config, address, log_file = sys.argv[1:]
+    # When stopped, stop the SSH connection too.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit())
+    tail = subprocess.Popen(
+        ["ssh", "-n", "-F", config, "-o", "BatchMode=yes", address, "tail -n 0 -F " + log_file],
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    threading.Thread(target=show, daemon=True).start()
+    try:
+        for line in tail.stdout:
+            text = "".join(c for c in line.decode("utf-8", "replace") if c.isprintable()).strip()
+            if text:
+                started = started or time.monotonic()
+                latest = text
+    finally:
+        tail.terminate()
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        pass
