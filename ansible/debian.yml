@@ -1,0 +1,427 @@
+# Install Debian on the machine, from the nexus-seed live system.
+# ALL the disks of the machine are erased. See docs/steps/debian-proxmox.md.
+#
+# Variables:
+#   ssh_dir          local folder of the lab's SSH key (id_ed25519.pub), where
+#                    the machine's host key is saved (known_hosts)
+#   root_password    password of root, for the console and Proxmox VE
+#   erase_confirmed  true to erase the disks without asking
+
+- name: Install Debian
+  hosts: all
+  gather_facts: false
+  become: true
+
+  vars:
+    erase_confirmed: false
+    debian_release: trixie
+    debian_mirror: http://deb.debian.org/debian
+    hostname: pve1
+    min_ssd_bytes: 450000000000
+    boot_size: 1G
+    system_size: 300G
+    root_size: 40G
+    target: /mnt/lab
+    # Output of the long tasks, followed by scripts/progress.
+    log: /var/log/lab-install.log
+    proxmox_key_url: https://enterprise.proxmox.com/debian/proxmox-archive-keyring-trixie.gpg
+    proxmox_key_sha256: 136673be77aba35dcce385b28737689ad64fd785a797e57897589aed08db6e45
+    # The kernel is the one of Proxmox VE: Debian's is too old to open a mirror
+    # created by the kernel of the live system.
+    debian_packages:
+      - amd64-microcode
+      - ca-certificates
+      - chrony
+      - efibootmgr
+      - grub-efi-amd64
+      - ifupdown2
+      - intel-microcode
+      - lvm2
+      - mdadm
+      - openssh-server
+      - proxmox-default-kernel
+      - python3
+      - python3-apt
+
+  tasks:
+    # --- The live system ---------------------------------------------------
+
+    - name: Check that the machine runs the nexus-seed live system, in UEFI mode
+      ansible.builtin.raw: test -d /etc/nexus-seed && test -d /sys/firmware/efi
+      changed_when: false
+
+    - name: Install the installation tools in the live system
+      ansible.builtin.raw: >-
+        apk add -q python3 blkid debian-archive-keyring debootstrap dosfstools e2fsprogs gpgv
+        lsblk lvm2 mdadm sgdisk wipefs
+      changed_when: false
+
+    - name: Load the drivers
+      ansible.builtin.command: modprobe -a raid1 dm_mod ext4 vfat efivarfs
+      changed_when: false
+
+    # --- What to install on ------------------------------------------------
+
+    - name: List the disks
+      ansible.builtin.command: lsblk --json --bytes --nodeps -o NAME,TYPE,ROTA,RM,TRAN,SIZE,MODEL,SERIAL
+      register: lsblk
+      changed_when: false
+
+    - name: Select the disks
+      ansible.builtin.set_fact:
+        disks: "{{ all_disks }}"
+        ssds: "{{ all_disks | rejectattr('rota') | selectattr('size', '>=', min_ssd_bytes) | map(attribute='name') | sort }}"
+      vars:
+        all_disks: >-
+          {{ (lsblk.stdout | from_json).blockdevices
+             | selectattr('type', 'equalto', 'disk')
+             | rejectattr('tran', 'equalto', 'usb')
+             | rejectattr('rm')
+             | selectattr('size', '>', 0) }}
+
+    - name: Check that the two system SSDs are obvious
+      ansible.builtin.assert:
+        that: ssds | length == 2
+        fail_msg: "The lab needs exactly two SSDs of 500 GB or more for the system. Found: {{ ssds | join(', ') or 'none' }}."
+        quiet: true
+
+    - name: Look for data on the disks
+      ansible.builtin.command: wipefs --noheadings --output TYPE /dev/{{ item.name }}
+      loop: "{{ disks }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: signatures
+      changed_when: false
+
+    - name: Ask before erasing
+      ansible.builtin.pause:
+        prompt: |
+
+          ALL the disks of {{ inventory_hostname }} are about to be ERASED:
+
+          {% for disk in disks %}
+            {{ disk.name }}  {{ (disk.size / 1000000000) | int }} GB  {{ disk.model }}  {{ disk.serial }}
+          {% endfor %}
+
+          Type ERASE to continue
+      register: answer
+      when:
+        - not (erase_confirmed | bool)
+        - signatures.results | map(attribute='stdout') | join | length > 0
+
+    - name: Stop unless confirmed
+      ansible.builtin.assert:
+        that: answer is skipped or answer.user_input | default('') == 'ERASE'
+        fail_msg: Not confirmed. Nothing was erased.
+        quiet: true
+
+    - name: Read the network configuration
+      ansible.builtin.shell: |
+        set -e
+        interface=$(ip -4 route show default | awk '{ print $5; exit }')
+        echo "interface=$interface"
+        echo "gateway=$(ip -4 route show default | awk '{ print $3; exit }')"
+        echo "address=$(ip -4 -o addr show dev "$interface" scope global | awk '{ print $4; exit }')"
+        echo "mac=$(cat "/sys/class/net/$interface/address")"
+        echo "dns=$(awk '$1 == "nameserver" { printf "%s ", $2 }' /etc/resolv.conf)"
+        echo "domain=$(awk '$1 == "domain" || $1 == "search" { print $2; exit }' /etc/resolv.conf)"
+      register: network_lines
+      changed_when: false
+
+    - name: Keep the network configuration
+      ansible.builtin.set_fact:
+        net: "{{ dict(network_lines.stdout_lines | map('split', '=', 1)) }}"
+
+    - name: Check the network configuration
+      ansible.builtin.assert:
+        that:
+          - net.interface is match('^[a-z0-9]+$')
+          - net.gateway is match('^[0-9.]+$')
+          - net.address is match('^[0-9.]+/[0-9]+$')
+          - "net.dns | trim is match('^[0-9a-f.: ]+$')"
+        fail_msg: "Unexpected network configuration: {{ net }}"
+        quiet: true
+
+    # --- The disks ---------------------------------------------------------
+
+    - name: Release the disks
+      ansible.builtin.shell: |
+        awk -v t="{{ target }}" 'index($2, t) == 1 { print $2 }' /proc/mounts | sort -r |
+          while read -r path; do umount "$path" || exit 1; done
+        vgchange -an
+        mdadm --stop --scan
+        exit 0
+      changed_when: true
+
+    - name: Erase the disks
+      ansible.builtin.shell: |
+        set -e
+        for part in /sys/block/{{ item.name }}/{{ item.name }}*; do
+            [ -e "$part" ] || continue
+            wipefs -a "/dev/${part##*/}"
+        done
+        wipefs -a /dev/{{ item.name }}
+        # An SSD can also forget everything at once.
+        if [ "$(cat /sys/block/{{ item.name }}/queue/rotational)" = 0 ]; then
+            blkdiscard -f /dev/{{ item.name }} || blkdiscard /dev/{{ item.name }} || true
+        fi
+      loop: "{{ disks }}"
+      loop_control:
+        label: "{{ item.name }}"
+      changed_when: true
+
+    - name: Partition the SSDs
+      ansible.builtin.command: >-
+        sgdisk
+        -n 1:0:+{{ boot_size }} -t 1:EF00 -c 1:boot
+        -n 2:0:+{{ system_size }} -t 2:FD00 -c 2:system
+        -n 3:0:0 -t 3:8300 -c 3:ceph
+        /dev/{{ item }}
+      loop: "{{ ssds }}"
+      changed_when: true
+
+    - name: Name the partitions
+      ansible.builtin.set_fact:
+        # nvme0n1 -> nvme0n1p1, sda -> sda1
+        parts: "{{ ssds | map('regex_replace', '([0-9])$', '\\1p') | map('regex_replace', '^', '/dev/') | list }}"
+
+    - name: Wait for the partitions
+      ansible.builtin.wait_for:
+        path: "{{ item }}3"
+        timeout: 15
+      loop: "{{ parts }}"
+
+    # The partitions may start where those of a previous installation did.
+    - name: Create the system mirror
+      ansible.builtin.shell: |
+        set -e
+        for part in {{ parts[0] }} {{ parts[1] }}; do wipefs -a "${part}1" "${part}2" "${part}3"; done
+        mdadm --create /dev/md0 --run --level=1 --raid-devices=2 --metadata=1.2 \
+            --bitmap=internal --homehost=any --name=system {{ parts[0] }}2 {{ parts[1] }}2
+        pvcreate -y -ff /dev/md0
+        vgcreate system /dev/md0
+        lvcreate -y -n root -L {{ root_size }} system
+      changed_when: true
+
+    - name: Format
+      ansible.builtin.shell: |
+        set -e
+        mkfs.ext4 -q -F -L root /dev/mapper/system-root
+        mkfs.vfat -F 32 -n BOOT1 {{ parts[0] }}1
+        mkfs.vfat -F 32 -n BOOT2 {{ parts[1] }}1
+      changed_when: true
+
+    - name: Mount
+      ansible.builtin.shell: |
+        set -e
+        mkdir -p {{ target }}
+        mount -t ext4 /dev/mapper/system-root {{ target }}
+        mkdir -p {{ target }}/boot/efi {{ target }}/boot/efi2
+        mount -t vfat {{ parts[0] }}1 {{ target }}/boot/efi
+        mount -t vfat {{ parts[1] }}1 {{ target }}/boot/efi2
+      changed_when: true
+
+    # --- Debian ------------------------------------------------------------
+
+    - name: Install the Debian base system (a few minutes)
+      ansible.builtin.shell: |
+        exec 3>&2 >>{{ log }} 2>&1
+        trap '[ "$?" = 0 ] || tail -n 20 {{ log }} >&3' EXIT
+        debootstrap --arch=amd64 --keyring=/usr/share/keyrings/debian-archive-keyring.gpg \
+            {{ debian_release }} {{ target }} {{ debian_mirror }}
+      changed_when: true
+
+    - name: Trust the Proxmox VE packages
+      ansible.builtin.get_url:
+        url: "{{ proxmox_key_url }}"
+        dest: "{{ target }}/usr/share/keyrings/proxmox-archive-keyring.gpg"
+        checksum: "sha256:{{ proxmox_key_sha256 }}"
+        mode: "0644"
+
+    - name: Read the identifiers of the boot partitions
+      ansible.builtin.command: blkid -s UUID -o value {{ item }}1
+      loop: "{{ parts }}"
+      register: boot_uuids
+      changed_when: false
+
+    - name: Create the configuration folders
+      ansible.builtin.file:
+        path: "{{ target }}/{{ item }}"
+        state: directory
+        mode: "0755"
+      loop: [etc/mdadm, etc/systemd/network, etc/ssh/sshd_config.d, etc/network, etc/default/grub.d]
+
+    - name: Configure Debian
+      ansible.builtin.copy:
+        dest: "{{ target }}/{{ item.path }}"
+        content: "{{ item.content }}"
+        mode: "0644"
+      loop_control:
+        label: "{{ item.path }}"
+      loop:
+        - path: etc/hostname
+          content: "{{ hostname }}\n"
+        - path: etc/hosts
+          content: |
+            127.0.0.1 localhost
+            {{ net.address | split('/') | first }} {{ hostname }}.{{ net.domain or 'lan' }} {{ hostname }}
+            ::1 localhost ip6-localhost ip6-loopback
+        - path: etc/resolv.conf
+          content: |
+            search {{ net.domain or 'lan' }}
+            {% for server in net.dns | split %}
+            nameserver {{ server }}
+            {% endfor %}
+        - path: etc/fstab
+          content: |
+            /dev/mapper/system-root / ext4 errors=remount-ro 0 1
+            UUID={{ boot_uuids.results[0].stdout }} /boot/efi vfat umask=0077,nofail 0 2
+            UUID={{ boot_uuids.results[1].stdout }} /boot/efi2 vfat umask=0077,nofail 0 2
+        - path: etc/apt/sources.list
+          content: |
+            deb {{ debian_mirror }} {{ debian_release }} main contrib non-free-firmware
+            deb {{ debian_mirror }} {{ debian_release }}-updates main contrib non-free-firmware
+            deb http://security.debian.org/debian-security {{ debian_release }}-security main contrib non-free-firmware
+        - path: etc/apt/sources.list.d/proxmox.sources
+          content: |
+            Types: deb
+            URIs: http://download.proxmox.com/debian/pve
+            Suites: {{ debian_release }}
+            Components: pve-no-subscription
+            Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg
+        # The network card gets a fixed name, whatever the kernel.
+        - path: etc/systemd/network/50-nic0.link
+          content: |
+            [Match]
+            PermanentMACAddress={{ net.mac }}
+
+            [Link]
+            Name=nic0
+        # The address received from DHCP becomes a fixed one.
+        - path: etc/network/interfaces
+          content: |
+            auto lo
+            iface lo inet loopback
+
+            auto nic0
+            iface nic0 inet static
+                address {{ net.address }}
+                gateway {{ net.gateway }}
+        - path: etc/ssh/sshd_config.d/lab.conf
+          content: |
+            PermitRootLogin prohibit-password
+            PasswordAuthentication no
+        - path: etc/default/grub.d/lab.cfg
+          content: |
+            GRUB_TIMEOUT=2
+            GRUB_DISABLE_OS_PROBER=true
+        # Both SSDs stay able to boot: the second boot partition is a copy.
+        - path: etc/apt/apt.conf.d/90lab-boot-copy
+          content: |
+            DPkg::Post-Invoke { "if mountpoint -q /boot/efi && mountpoint -q /boot/efi2; then cp -r /boot/efi/. /boot/efi2/; fi"; };
+
+    - name: Describe the mirror
+      ansible.builtin.shell: mdadm --detail --scan > {{ target }}/etc/mdadm/mdadm.conf
+      changed_when: true
+
+    - name: Prepare to run commands in Debian
+      ansible.builtin.shell: |
+        set -e
+        mount -t proc proc {{ target }}/proc
+        mount -t sysfs sys {{ target }}/sys
+        mount -t efivarfs efivarfs {{ target }}/sys/firmware/efi/efivars
+        mount -o bind /dev {{ target }}/dev
+        mount -t devpts devpts {{ target }}/dev/pts
+        mount -t tmpfs tmpfs {{ target }}/run
+      changed_when: true
+
+    - name: Install the Debian packages (a few minutes)
+      ansible.builtin.shell: |
+        exec 3>&2 >>{{ log }} 2>&1
+        trap '[ "$?" = 0 ] || tail -n 20 {{ log }} >&3' EXIT
+        set -e
+        export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8 PATH=/usr/sbin:/usr/bin:/sbin:/bin
+        chroot {{ target }} apt-get -q update
+        chroot {{ target }} apt-get -q -y full-upgrade
+        chroot {{ target }} apt-get -q -y -o Dpkg::Options::=--force-confold \
+            --no-install-recommends install {{ debian_packages | join(' ') }}
+      changed_when: true
+
+    # --- Access ------------------------------------------------------------
+
+    - name: Create the folder of root's SSH keys
+      ansible.builtin.file:
+        path: "{{ target }}/root/.ssh"
+        state: directory
+        mode: "0700"
+
+    - name: Let the lab's SSH key in
+      ansible.builtin.copy:
+        src: "{{ ssh_dir }}/id_ed25519.pub"
+        dest: "{{ target }}/root/.ssh/authorized_keys"
+        mode: "0600"
+
+    - name: Set root's password
+      ansible.builtin.command:
+        cmd: chroot {{ target }} /usr/sbin/chpasswd
+        stdin: "root:{{ root_password }}"
+      no_log: true
+      changed_when: true
+
+    - name: Read the machine's new SSH host key
+      ansible.builtin.slurp:
+        src: "{{ target }}/etc/ssh/ssh_host_ed25519_key.pub"
+      register: host_key
+
+    # --- Boot --------------------------------------------------------------
+
+    - name: Install the boot loader on both SSDs
+      ansible.builtin.shell: |
+        set -e
+        export LC_ALL=C.UTF-8 PATH=/usr/sbin:/usr/bin:/sbin:/bin
+        in_debian() { chroot {{ target }} "$@"; }
+        # Forget the entries of a previous installation.
+        for entry in $(in_debian efibootmgr | sed -n 's/^Boot\([0-9A-Fa-f]\{4\}\)\*\{0,1\} lab-[12]\([[:space:]].*\)\{0,1\}$/\1/p'); do
+            in_debian efibootmgr -q -b "$entry" -B
+        done
+        in_debian update-initramfs -u -k all
+        # The standard path first: it works even if the firmware loses its entries.
+        in_debian grub-install --target=x86_64-efi --efi-directory=/boot/efi --removable
+        in_debian update-grub
+        cp -r {{ target }}/boot/efi/. {{ target }}/boot/efi2/
+        # Each new entry comes first: the first SSD last.
+        in_debian efibootmgr -q -c -d /dev/{{ ssds[1] }} -p 1 -L lab-2 -l '\EFI\BOOT\BOOTX64.EFI'
+        in_debian efibootmgr -q -c -d /dev/{{ ssds[0] }} -p 1 -L lab-1 -l '\EFI\BOOT\BOOTX64.EFI'
+        in_debian efibootmgr
+      register: boot_entries
+      changed_when: true
+
+    - name: Show the boot order
+      ansible.builtin.debug:
+        var: boot_entries.stdout_lines[-12:]
+
+    - name: Trust the machine's new SSH host key
+      ansible.builtin.copy:
+        content: "{{ inventory_hostname }} {{ (host_key.content | b64decode | split)[:2] | join(' ') }}\n"
+        dest: "{{ ssh_dir }}/known_hosts"
+        mode: "0600"
+      delegate_to: localhost
+      connection: local
+      become: false
+
+    - name: Release the disks before the restart
+      ansible.builtin.shell: |
+        set -e
+        sync
+        awk -v t="{{ target }}" 'index($2, t) == 1 { print $2 }' /proc/mounts | sort -r |
+          while read -r path; do umount "$path" || exit 1; done
+        vgchange -an
+        mdadm --stop --scan
+      changed_when: true
+
+    - name: Restart on Debian
+      ansible.builtin.shell: sleep 2 && reboot
+      async: 60
+      poll: 0
+      changed_when: true
+      when: restart | default(true) | bool

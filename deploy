@@ -2,15 +2,17 @@
 #
 # Deploy the lab on one machine. See docs/workflow.md.
 #
-# For now: boots the machine with nexus-seed, then reports on its state.
-# Nothing is written to its disks.
+# For now: boots the machine with nexus-seed, reports on its state, then
+# installs Debian. ALL the disks of the machine are erased.
 
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
-# How long to wait for the machine to accept SSH, in seconds.
+# How long to wait for the machine to accept SSH, in seconds: after its
+# approval, and after a restart.
 readonly SSH_TIMEOUT=60
+readonly RESTART_TIMEOUT=600
 
 die() {
     printf 'deploy: error: %s\n' "$*" >&2
@@ -79,22 +81,90 @@ fi
 
 address="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["address"])' "$machine")"
 
-# Run a command on the machine.
-on_machine() {
-    ssh -n -F "$DATA_DIR/controller/ssh_config" -o BatchMode=yes -o ConnectTimeout=5 "$address" "$@"
+# Wait until the machine accepts SSH and runs a command.
+# Arguments: SSH configuration, timeout in seconds, command.
+wait_for_ssh() {
+    local config="$1" deadline=$((SECONDS + $2)) error
+    shift 2
+    printf 'Waiting for SSH on %s ' "$address"
+    until error="$(ssh -n -F "$config" -o BatchMode=yes -o ConnectTimeout=5 "$address" "$@" 2>&1)"; do
+        if [ "$SECONDS" -ge "$deadline" ]; then
+            printf '\n'
+            die "cannot connect to $address over SSH: $error"
+        fi
+        printf '.'
+        sleep 2
+    done
+    printf ' ready.\n'
 }
 
 # The machine opens SSH a few seconds after its approval.
-printf 'Waiting for SSH on %s...\n' "$address"
-deadline=$((SECONDS + SSH_TIMEOUT))
-until error="$(on_machine sudo -n true 2>&1)"; do
-    if [ "$SECONDS" -ge "$deadline" ]; then
-        die "cannot connect to $address over SSH: $error"
-    fi
-    sleep 2
-done
+wait_for_ssh "$DATA_DIR/controller/ssh_config" "$SSH_TIMEOUT" sudo -n true
 
 # --- Machine report ---------------------------------------------------------
 
 printf 'Checking the machine...\n'
 scripts/machine-report "$DATA_DIR"
+
+# Development: time to look at the machine before it is installed.
+printf '\nThe machine is ready. Press Enter to install Debian, or Ctrl-C to stop. '
+read -r _ || die "not confirmed."
+
+# --- Step 1: install Debian --------------------------------------------------
+
+# Ansible, in the project: nothing is installed on the computer itself.
+venv=local_resources/venv
+if ! cmp -s ansible/requirements.txt "$venv/requirements.txt"; then
+    printf 'Installing Ansible...\n'
+    python3 -m venv "$venv" && "$venv/bin/pip" install -q --disable-pip-version-check -r ansible/requirements.txt ||
+        die "cannot install Ansible."
+    cp ansible/requirements.txt "$venv/requirements.txt"
+fi
+
+# The lab's own SSH key: the one of nexus-seed only serves to install.
+ssh_dir="$DATA_DIR/ssh"
+mkdir -p "$ssh_dir"
+if [ ! -f "$ssh_dir/id_ed25519" ]; then
+    ssh-keygen -q -t ed25519 -N '' -C nexus-opc-lab -f "$ssh_dir/id_ed25519"
+fi
+cat >"$ssh_dir/config" <<EOF
+Host *
+    User root
+    IdentityFile "$ssh_dir/id_ed25519"
+    IdentitiesOnly yes
+    UserKnownHostsFile "$ssh_dir/known_hosts"
+    StrictHostKeyChecking yes
+EOF
+
+# The variables of the playbooks, with root's password, made once.
+secrets="$DATA_DIR/secrets.json"
+if [ ! -f "$secrets" ]; then
+    python3 -c 'import json, secrets; print(json.dumps({"root_password": secrets.token_urlsafe(18)}))' >"$secrets"
+fi
+
+# Ansible keeps its SSH sockets in a folder with a short path: it is limited.
+sockets="$(mktemp -d /tmp/lab.XXXXXX)"
+trap 'rm -rf "$sockets"' EXIT
+
+export ANSIBLE_CONFIG="$PWD/ansible/ansible.cfg"
+export ANSIBLE_HOME="$PWD/local_resources/ansible"
+export ANSIBLE_SSH_CONTROL_PATH_DIR="$sockets"
+export PYTHONWARNINGS=ignore
+
+# Run a playbook on the machine. Arguments: SSH configuration, user, playbook.
+playbook() {
+    "$venv/bin/ansible-playbook" -i "$address," -u "$2" --ssh-common-args="-F '$1'" \
+        -e "@$secrets" -e "{\"ssh_dir\": \"$ssh_dir\"}" "ansible/$3"
+}
+
+scripts/progress "$DATA_DIR/controller/ssh_config" "$address" /var/log/lab-install.log &
+progress=$!
+trap 'kill "$progress" 2>/dev/null || true; rm -rf "$sockets"' EXIT
+playbook "$DATA_DIR/controller/ssh_config" seed debian.yml
+kill "$progress" 2>/dev/null || true
+wait "$progress" 2>/dev/null || true
+
+printf '\nThe machine restarts on Debian. This takes a few minutes.\n'
+wait_for_ssh "$ssh_dir/config" "$RESTART_TIMEOUT" test -f /etc/debian_version
+
+printf '\nDebian is installed. To connect:\n  ssh -F "%s" %s\n' "$ssh_dir/config" "$address"
