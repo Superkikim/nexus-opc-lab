@@ -178,6 +178,12 @@
       changed_when: false
       run_once: true
 
+    # The other metrics come from ceph-exporter, in ceph.yml.j2.
+    - name: Make Ceph give its metrics
+      ansible.builtin.command: cephadm shell -- ceph mgr module enable prometheus
+      changed_when: false
+      run_once: true
+
     - name: Wait until Ceph is healthy (a few minutes)
       ansible.builtin.shell: |
         {{ log_task }}

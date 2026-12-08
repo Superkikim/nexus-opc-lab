@@ -11,7 +11,11 @@ labels: [_admin]
 ---
 service_type: mgr
 placement:
-  hosts: {{ ansible_play_hosts_all[:2] | to_json }}
+  hosts: {{ ceph_mgrs | to_json }}
+---
+service_type: ceph-exporter
+placement:
+  host_pattern: "*"
 {% for class in ceph_classes.values() %}
 {% set hosts = vms | dict2items | selectattr('value.disks.' ~ class.disks, 'defined') | map(attribute='key') | list %}
 {% set disks = vms[hosts | first].disks %}
