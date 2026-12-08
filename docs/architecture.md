@@ -71,6 +71,7 @@ The lab connects to an ordinary local network (LAN) through one network card, wi
 
 - The host gives the internal network access to the Internet through NAT.
 - The deployment machine reaches the virtual machines over SSH, using the host as a jump host.
+- The OpenStack controller is also connected to the LAN.
 - The OpenStack API has its address on the LAN, so that both the deployment machine and the Kubernetes instances can reach it.
 
 ## Going further

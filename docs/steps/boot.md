@@ -10,6 +10,7 @@
 - [ ] A screen and a keyboard on the machine
 - [ ] The machine and your computer on the same network, with a cable on the machine
 - [ ] A fixed address for the machine: a free one of your network, that its DHCP server does not assign
+- [ ] At least 8 addresses in a row for OpenStack, chosen the same way
 - [ ] In the machine's firmware (BIOS/UEFI): UEFI boot on, Secure Boot off, virtualization on
 
 ## Run
@@ -17,10 +18,10 @@
 1. On your computer:
 
    ```sh
-   ./deploy --ip 192.168.1.50
+   ./deploy --ip 192.168.1.50 --openstack-ips 192.168.1.200-192.168.1.220
    ```
 
-   Use the address you chose. Without `--ip`, the machine keeps the address it receives from DHCP: reserve it on your DHCP server.
+   Use the addresses you chose. Without `--ip`, the machine keeps the address it receives from DHCP: reserve it on your DHCP server.
 
    The machine is named `nexus-opc-lab`. To choose another name, add `--name my-lab`.
 

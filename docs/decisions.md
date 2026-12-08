@@ -23,4 +23,5 @@ Why the lab is built this way.
 | The repository is universal | Anyone can clone it and deploy the same lab. Configuration, secrets and state stay out of Git, in a data directory. |
 | One data directory = one lab = one machine | Nothing to choose, nothing overwritten. A second machine uses another directory. |
 | `opc` administers the machine, not root | Root cannot be reached from the network, and what `opc` does with `sudo` is logged. Its `sudo` needs no password, for Ansible. |
+| OpenStack uses ready-made images | Kolla publishes them for tests only: a production cloud builds its own. For a lab, they save hours. |
 | Rebuild rather than repair | Starting again from the USB key gives the same lab. |

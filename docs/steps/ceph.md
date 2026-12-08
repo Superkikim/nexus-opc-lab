@@ -48,4 +48,4 @@ To see Ceph repair itself, stop `ceph3` in Proxmox VE, and run the check again f
 
 ---
 
-Back to the [workflow](../workflow.md)
+Next: [Install OpenStack](openstack.md)
