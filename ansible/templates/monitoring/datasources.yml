@@ -1,0 +1,16 @@
+# Written by nexus-opc-lab.
+
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    url: http://prometheus:[[ prometheus_port ]]
+    isDefault: true
+    jsonData: { timeInterval: 15s }
+
+  - name: Loki
+    uid: loki
+    type: loki
+    url: http://loki:[[ loki_port ]]

@@ -1,0 +1,76 @@
+# Written by nexus-opc-lab.
+
+name: monitoring
+
+services:
+  # The metrics.
+  prometheus:
+    image: docker.io/prom/prometheus:v[[ prometheus_version ]]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --web.listen-address=:[[ prometheus_port ]]
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+      - --storage.tsdb.retention.size=10GB
+      # The agents and Proxmox VE send their metrics.
+      - --web.enable-remote-write-receiver
+      - --web.enable-otlp-receiver
+    ports: ["[[ prometheus_port ]]:[[ prometheus_port ]]"]
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+      - prometheus:/prometheus
+    restart: always
+
+  # The logs.
+  loki:
+    image: docker.io/grafana/loki:[[ loki_version ]]
+    command: -config.file=/etc/loki/loki.yml
+    ports: ["[[ loki_port ]]:[[ loki_port ]]"]
+    volumes:
+      - ./loki:/etc/loki:ro
+      - loki:/loki
+    restart: always
+
+  # The metrics of OpenStack. It asks for some that OpenStack does not have here.
+  openstack-exporter:
+    image: ghcr.io/openstack-exporter/openstack-exporter:[[ openstack_exporter_version ]]
+    command:
+      - --disable-deprecated-metrics
+      - --disable-metric=nova-security_groups
+      - --disable-metric=neutron-vpn_endpoint_groups
+      - --disable-metric=neutron-vpn_ike_policies
+      - --disable-metric=neutron-vpn_ipsec_policies
+      - --disable-metric=neutron-vpn_services
+      - --disable-metric=neutron-vpn_siteconnections
+      - lab
+    user: "[[ exporter_uid ]]"
+    volumes: ["./openstack:/etc/openstack:ro"]
+    restart: always
+
+  # To see them.
+  grafana:
+    image: docker.io/grafana/grafana:[[ grafana_version ]]
+    environment:
+      GF_SERVER_PROTOCOL: https
+      GF_SERVER_CERT_FILE: /etc/grafana/certificate/cert.pem
+      GF_SERVER_CERT_KEY: /etc/grafana/certificate/key.pem
+      GF_SERVER_ROOT_URL: https://[[ vms[inventory_hostname].address ]]/
+      GF_SECURITY_ADMIN_USER: opc
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/lab.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+    # The password.
+    env_file: grafana.env
+    ports: ["443:3000"]
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+      - ./certificate:/etc/grafana/certificate:ro
+      - grafana:/var/lib/grafana
+    restart: always
+
+volumes:
+  prometheus:
+  loki:
+  grafana:

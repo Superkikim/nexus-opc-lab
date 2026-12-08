@@ -3,8 +3,8 @@
 # Deploy the lab on one machine. See docs/workflow.md.
 #
 # For now: boots the machine with nexus-seed, installs Debian and Proxmox VE,
-# creates the virtual machines, then installs Ceph and OpenStack. ALL the disks of
-# the machine are erased.
+# creates the virtual machines, then installs Ceph, OpenStack and the monitoring.
+# ALL the disks of the machine are erased.
 
 set -euo pipefail
 
@@ -145,14 +145,14 @@ Host *
     StrictHostKeyChecking yes
 EOF
 
-# The passwords of the machine, of Ceph and of OpenStack, made once.
+# The passwords, made once.
 secrets="$DATA_DIR/secrets.json"
 python3 - "$secrets" <<'EOF'
 import json, os, secrets, sys
 
 path = sys.argv[1]
 values = json.load(open(path)) if os.path.exists(path) else {}
-missing = [name for name in ("root_password", "opc_password", "ceph_password", "openstack_password") if name not in values]
+missing = [name for name in ("root_password", "opc_password", "ceph_password", "openstack_password", "grafana_password") if name not in values]
 if missing:
     values.update({name: secrets.token_urlsafe(18) for name in missing})
     with open(path + ".new", "w") as file:
@@ -419,7 +419,10 @@ EOF
 vms="$(python3 -c 'import json, sys; print(",".join(json.load(open(sys.argv[1]))))' "$tofu_dir/vms.json")"
 # Ceph's virtual machines have the HDDs.
 ceph_vms="$(python3 -c 'import json, sys; print(",".join(name for name, vm in json.load(open(sys.argv[1])).items() if vm["hdd"]))' "$tofu_dir/vms.json")"
-ceph_address="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))[sys.argv[2]]["address"])' "$tofu_dir/vms.json" "${ceph_vms%%,*}")"
+
+vm_address() {
+    python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))[sys.argv[2]]["address"])' "$tofu_dir/vms.json" "$1"
+}
 
 playbook "$lab_ssh" opc vms-disks.yml
 playbook "$lab_ssh" opc vms.yml "$vms"
@@ -434,11 +437,20 @@ mkdir -p "$openstack_dir"
 playbook "$lab_ssh" opc openstack.yml "controller,compute,${ceph_vms%%,*}"
 openstack_url="$(sed -n 's|.*auth_url: \(https://.*\):.*|\1|p' "$openstack_dir/clouds.yaml")"
 
+# --- Step 5: install the monitoring ----------------------------------------------
+
+playbook "$lab_ssh" opc monitoring.yml "monitoring,$vms,$address"
+
 # --- The end -------------------------------------------------------------------
 
 connect_computer || printf '\nThis computer is not connected to the lab: run ./deploy --connect.\n'
 
 cat <<EOF
+
+Grafana: https://$(vm_address monitoring)
+
+  User      opc
+  Password  grafana_password, in $secrets
 
 OpenStack: $openstack_url
 
@@ -449,7 +461,7 @@ The virtual machines: ${vms//,/, }
 
   SSH       ssh -F "$lab_ssh" ${vms%%,*}
 
-Ceph: https://$ceph_address:$CEPH_PORT
+Ceph: https://$(vm_address "${ceph_vms%%,*}"):$CEPH_PORT
 
   User      opc
   Password  ceph_password, in $secrets

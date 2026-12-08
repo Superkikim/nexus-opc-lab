@@ -1,0 +1,49 @@
+# Written by nexus-opc-lab. What is a problem: shown on the "Lab" dashboard.
+
+groups:
+  - name: lab
+    rules:
+      - alert: Server down
+        expr: last_over_time(up{job="server"}[1d]) unless up{job="server"}
+        for: 1m
+        labels: { where: "{{ $labels.instance }}" }
+
+      - alert: Disk almost full
+        expr: max by (instance, mountpoint) (1 - node_filesystem_avail_bytes{fstype=~"ext4|xfs|vfat"} / node_filesystem_size_bytes) > 0.9
+        for: 10m
+        labels: { where: "{{ $labels.instance }}, {{ $labels.mountpoint }}" }
+
+      - alert: Memory almost full
+        expr: max by (instance) (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 0.95
+        for: 10m
+        labels: { where: "{{ $labels.instance }}" }
+
+      - alert: Virtual machine storage almost full
+        expr: max(proxmox_storage_used{storage="[[ vms_storage ]]"} / proxmox_storage_total) > 0.85
+        for: 10m
+        labels: { where: Proxmox VE }
+
+      - alert: SSD mirror degraded
+        expr: max by (instance, device) (node_md_disks_required - ignoring (state) node_md_disks{state="active"}) > 0
+        for: 1m
+        labels: { where: "{{ $labels.instance }}" }
+
+      - alert: Ceph warning
+        expr: max(ceph_health_status) == 1
+        for: 10m
+        labels: { where: Ceph }
+
+      - alert: Ceph error
+        expr: max(ceph_health_status) == 2
+        for: 1m
+        labels: { where: Ceph }
+
+      - alert: OpenStack service down
+        expr: max by (service, hostname) ({__name__=~"openstack_(nova|neutron|cinder)_agent_state"}) == 0
+        for: 5m
+        labels: { where: "{{ $labels.service }} on {{ $labels.hostname }}" }
+
+      - alert: No metrics
+        expr: max by (job) (up{job!="server"}) == 0
+        for: 5m
+        labels: { where: "{{ $labels.job }}" }

@@ -1,0 +1,37 @@
+# Written by nexus-opc-lab.
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files: [rules.yml]
+
+# What is sent may arrive late.
+storage:
+  tsdb:
+    out_of_order_time_window: 10m
+
+# Keep the names that Proxmox VE gives to its metrics.
+otlp:
+  translation_strategy: UnderscoreEscapingWithoutSuffixes
+
+# The servers send their own metrics: see config.alloy.
+scrape_configs:
+  # The cluster, then the details of each disk. Ceph's dashboards need "cluster".
+  - job_name: ceph
+    honor_labels: true
+    static_configs:
+      - targets:
+{% for name in ceph_mgrs %}
+          - [[ vms[name].address ]]:9283
+{% endfor %}
+{% for name in ceph_vms %}
+          - [[ vms[name].address ]]:9926
+{% endfor %}
+        labels: { cluster: lab }
+
+  - job_name: openstack
+    scrape_interval: 1m
+    scrape_timeout: 30s
+    static_configs:
+      - targets: [openstack-exporter:9180]

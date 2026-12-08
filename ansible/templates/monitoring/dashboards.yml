@@ -1,0 +1,10 @@
+# Written by nexus-opc-lab.
+
+apiVersion: 1
+
+providers:
+  - name: lab
+    type: file
+    options:
+      path: /etc/grafana/dashboards
+      foldersFromFilesStructure: true

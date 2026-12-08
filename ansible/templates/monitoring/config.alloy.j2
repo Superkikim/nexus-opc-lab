@@ -1,0 +1,98 @@
+// Written by nexus-opc-lab. Sends the metrics and the logs of this server to the
+// monitoring.
+
+// --- Metrics ---
+
+prometheus.exporter.unix "server" { }
+
+// Ceph's dashboards need "cluster".
+discovery.relabel "server" {
+	targets = prometheus.exporter.unix.server.targets
+
+	rule {
+		target_label = "job"
+		replacement  = "server"
+	}
+
+	rule {
+		target_label = "role"
+		replacement  = "{{ 'vm' if inventory_hostname in vms else 'machine' }}"
+	}
+
+	rule {
+		target_label = "cluster"
+		replacement  = "lab"
+	}
+}
+
+prometheus.scrape "server" {
+	targets         = discovery.relabel.server.output
+	scrape_interval = "15s"
+	forward_to      = [prometheus.remote_write.monitoring.receiver]
+}
+
+prometheus.remote_write "monitoring" {
+	endpoint {
+		url = "http://{{ vms.monitoring.address }}:{{ prometheus_port }}/api/v1/write"
+	}
+}
+
+// --- Logs: the system's, and OpenStack's files ---
+
+loki.relabel "journal" {
+	forward_to = []
+
+	rule {
+		source_labels = ["__journal__systemd_unit"]
+		regex         = "(.+)\\.service"
+		target_label  = "service_name"
+	}
+
+	rule {
+		source_labels = ["__journal_container_name"]
+		regex         = "(.+)"
+		target_label  = "service_name"
+	}
+
+	rule {
+		source_labels = ["__journal_priority_keyword"]
+		target_label  = "level"
+	}
+}
+
+loki.source.journal "journal" {
+	labels        = { host = constants.hostname, source = "system" }
+	relabel_rules = loki.relabel.journal.rules
+	max_age       = "12h"
+	forward_to    = [loki.write.monitoring.receiver]
+}
+
+local.file_match "openstack" {
+	path_targets = [{
+		__path__         = "/var/lib/docker/volumes/kolla_logs/_data/*/*.log",
+		__path_exclude__ = "/var/lib/docker/volumes/kolla_logs/_data/*/*-uwsgi.log",
+		host             = constants.hostname,
+		source           = "openstack",
+	}]
+}
+
+loki.source.file "openstack" {
+	targets    = local.file_match.openstack.targets
+	forward_to = [loki.relabel.openstack.receiver]
+}
+
+loki.relabel "openstack" {
+	forward_to = [loki.write.monitoring.receiver]
+
+	rule {
+		source_labels = ["filename"]
+		regex         = ".*/(.+)\\.log"
+		target_label  = "service_name"
+	}
+}
+
+loki.write "monitoring" {
+	endpoint {
+		url = "http://{{ vms.monitoring.address }}:{{ loki_port }}/loki/api/v1/push"
+	}
+}

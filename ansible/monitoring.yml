@@ -1,0 +1,294 @@
+# Install the monitoring: Prometheus (metrics), Loki (logs) and Grafana (to see
+# them), in containers. An agent on every server, Alloy, sends its metrics and logs.
+# See docs/steps/monitoring.md.
+#
+# Hosts: the virtual machines, and the machine itself.
+#
+# Variables:
+#   data_dir          local data directory
+#   log               log of the long tasks
+#   grafana_password  password of Grafana
+
+- name: Install Prometheus, Loki and Grafana
+  hosts: monitoring
+  gather_facts: false
+  become: true
+  vars_files: [vars.yml]
+
+  vars:
+    monitoring_dir: /opt/monitoring
+    certificate_dir: "{{ monitoring_dir }}/certificate"
+    dashboards_dir: "{{ monitoring_dir }}/grafana/dashboards"
+    # The users in the containers.
+    grafana_uid: "472"
+    exporter_uid: "65534"
+
+  tasks:
+    # --- The software ------------------------------------------------------
+
+    - name: Create the folders
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - /etc/docker
+        - "{{ monitoring_dir }}/prometheus"
+        - "{{ monitoring_dir }}/loki"
+        - "{{ monitoring_dir }}/openstack"
+        # Grafana complains if one is missing.
+        - "{{ monitoring_dir }}/grafana/provisioning/alerting"
+        - "{{ monitoring_dir }}/grafana/provisioning/dashboards"
+        - "{{ monitoring_dir }}/grafana/provisioning/datasources"
+        - "{{ monitoring_dir }}/grafana/provisioning/plugins"
+        - "{{ dashboards_dir }}/Ceph"
+        - "{{ certificate_dir }}"
+
+    - name: Send the logs of the containers to the system's
+      ansible.builtin.copy:
+        dest: /etc/docker/daemon.json
+        content: "{{ {'log-driver': 'journald'} | to_nice_json }}\n"
+        mode: "0644"
+
+    - name: Install Docker (a few minutes)
+      ansible.builtin.apt:
+        name: [docker.io, docker-compose, nftables, openssl]
+        update_cache: true
+        cache_valid_time: 86400
+        lock_timeout: 600
+
+    # Prometheus and Loki have no password. Grafana has one: it is for people.
+    - name: Let only the lab reach Prometheus and Loki
+      ansible.builtin.copy:
+        dest: /etc/nftables.conf
+        content: |
+          #!/usr/sbin/nft -f
+          # Written by nexus-opc-lab. Docker's own rules are kept.
+          table inet lab
+          delete table inet lab
+          table inet lab {
+              chain input {
+                  type filter hook prerouting priority -150;
+                  iifname "eth0" ip saddr != {{ internal_network }} tcp dport { {{ prometheus_port }}, {{ loki_port }} } drop
+              }
+          }
+        mode: "0755"
+        validate: nft -c -f %s
+      notify: Apply the firewall
+
+    - name: Turn the firewall on
+      ansible.builtin.systemd_service:
+        name: nftables
+        state: started
+        enabled: true
+
+    - name: Apply now
+      ansible.builtin.meta: flush_handlers
+
+    # --- The configuration -------------------------------------------------
+
+    # The files have another syntax for variables: Prometheus and Grafana use {{ }}.
+    - name: Configure the containers
+      ansible.builtin.template:
+        src: monitoring/{{ item.src }}
+        dest: "{{ monitoring_dir }}/{{ item.dest }}"
+        variable_start_string: "[["
+        variable_end_string: "]]"
+        mode: "0644"
+      loop:
+        - { src: compose.yml, dest: compose.yml }
+        - { src: prometheus.yml, dest: prometheus/prometheus.yml }
+        - { src: rules.yml, dest: prometheus/rules.yml }
+        - { src: loki.yml, dest: loki/loki.yml }
+        - { src: datasources.yml, dest: grafana/provisioning/datasources/lab.yml }
+        - { src: dashboards.yml, dest: grafana/provisioning/dashboards/lab.yml }
+      register: configuration
+
+    - name: Configure the access to OpenStack and the password of Grafana
+      ansible.builtin.copy:
+        dest: "{{ monitoring_dir }}/{{ item.dest }}"
+        content: "{{ item.content }}"
+        owner: "{{ item.owner }}"
+        mode: "0600"
+      loop:
+        - { dest: openstack/clouds.yaml, content: "{{ clouds | to_nice_yaml }}", owner: "{{ exporter_uid }}" }
+        - { dest: openstack/ca.pem, content: "{{ lookup('file', data_dir ~ '/openstack/ca.pem') }}\n", owner: "{{ exporter_uid }}" }
+        - { dest: grafana.env, content: "GF_SECURITY_ADMIN_PASSWORD={{ grafana_password }}\n", owner: root }
+      vars:
+        clouds: "{{ lookup('file', data_dir ~ '/openstack/clouds.yaml') | from_yaml | combine({'clouds': {'lab': {'cacert': '/etc/openstack/ca.pem'}}}, recursive=true) }}"
+      register: access
+      no_log: true
+
+    - name: Make Grafana's certificate
+      ansible.builtin.include_tasks: tasks/make-certificate.yml
+      vars:
+        certificate_name: Grafana
+        certificate_address: "{{ vms[inventory_hostname].address }}"
+
+    - name: Let Grafana read its certificate
+      ansible.builtin.file:
+        path: "{{ certificate_dir }}/{{ item }}"
+        owner: "{{ grafana_uid }}"
+      loop: [cert.pem, key.pem]
+
+    # --- The dashboards ----------------------------------------------------
+
+    - name: Install the dashboard of the lab
+      ansible.builtin.template:
+        src: monitoring/lab.json
+        dest: "{{ dashboards_dir }}/lab.json"
+        variable_start_string: "[["
+        variable_end_string: "]]"
+        mode: "0644"
+
+    # https://grafana.com/grafana/dashboards/1860
+    - name: Install the dashboard of the servers
+      ansible.builtin.get_url:
+        url: https://grafana.com/api/dashboards/1860/revisions/{{ servers_dashboard.revision }}/download
+        checksum: sha256:{{ servers_dashboard.sha256 }}
+        dest: "{{ dashboards_dir }}/servers.json"
+        mode: "0644"
+
+    - name: Read Ceph's own dashboards
+      ansible.builtin.command: cephadm shell -- cat /etc/grafana/dashboards/ceph-dashboard/{{ item }}.json
+      loop: [ceph-cluster-advanced, hosts-overview, host-details, osds-overview, osd-device-details, pool-overview, pool-detail]
+      register: ceph_dashboards
+      delegate_to: "{{ ceph_vms | first }}"
+      changed_when: false
+
+    - name: Install Ceph's dashboards
+      ansible.builtin.copy:
+        dest: "{{ dashboards_dir }}/Ceph/{{ item.item }}.json"
+        content: "{{ item.stdout }}\n"
+        mode: "0644"
+      loop: "{{ ceph_dashboards.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    # --- Start -------------------------------------------------------------
+
+    - name: Start the containers (a few minutes)
+      ansible.builtin.shell: |
+        {{ log_task }}
+        cd {{ monitoring_dir }}
+        docker compose --progress plain pull
+        docker compose --progress plain up -d --remove-orphans {{ '--force-recreate' if configuration is changed or access is changed else '' }}
+      changed_when: false
+
+    - name: Wait until they answer
+      ansible.builtin.uri:
+        url: "{{ item }}"
+        validate_certs: false
+      loop:
+        - http://localhost:{{ prometheus_port }}/-/ready
+        - http://localhost:{{ loki_port }}/ready
+        - https://localhost/api/health
+      register: answer
+      until: answer.status == 200
+      retries: 30
+      delay: 5
+
+  handlers:
+    - name: Apply the firewall
+      ansible.builtin.systemd_service:
+        name: nftables
+        state: reloaded
+
+- name: Send the metrics and the logs
+  hosts: all
+  gather_facts: false
+  become: true
+  vars_files: [vars.yml]
+
+  vars:
+    agent_file: /var/tmp/alloy.deb
+
+  tasks:
+    # --- The agent ---------------------------------------------------------
+
+    - name: Look for the agent
+      ansible.builtin.command:
+        argv: [dpkg-query, -W, -f, "${Version}", alloy]
+      register: agent
+      changed_when: false
+      failed_when: false
+
+    - name: Install the agent
+      when: agent.stdout != alloy_version ~ '-1'
+      block:
+        - name: Download the agent
+          ansible.builtin.get_url:
+            url: https://github.com/grafana/alloy/releases/download/v{{ alloy_version }}/alloy-{{ alloy_version }}-1.amd64.deb
+            checksum: sha256:{{ alloy_sha256 }}
+            dest: "{{ agent_file }}"
+            mode: "0644"
+
+        - name: Install the agent
+          ansible.builtin.apt:
+            deb: "{{ agent_file }}"
+            lock_timeout: 600
+
+        - name: Remove the download
+          ansible.builtin.file:
+            path: "{{ agent_file }}"
+            state: absent
+
+    - name: Create the folder of the agent's service
+      ansible.builtin.file:
+        path: /etc/systemd/system/alloy.service.d
+        state: directory
+        mode: "0755"
+
+    # It may read all the logs, without being root.
+    - name: Configure the agent
+      ansible.builtin.copy:
+        dest: "{{ item.dest }}"
+        content: "{{ item.content }}"
+        mode: "0644"
+      loop:
+        - { dest: /etc/alloy/config.alloy, content: "{{ lookup('template', 'monitoring/config.alloy.j2') }}" }
+        - { dest: /etc/default/alloy, content: "CONFIG_FILE=/etc/alloy/config.alloy\nCUSTOM_ARGS=--disable-reporting\nRESTART_ON_UPGRADE=true\n" }
+        - { dest: /etc/systemd/system/alloy.service.d/lab.conf, content: "[Service]\nAmbientCapabilities=CAP_DAC_READ_SEARCH\n" }
+      loop_control:
+        label: "{{ item.dest }}"
+      register: agent_configuration
+
+    - name: Start the agent
+      ansible.builtin.systemd_service:
+        name: alloy
+        state: "{{ 'restarted' if agent_configuration is changed else 'started' }}"
+        enabled: true
+        daemon_reload: true
+
+    # --- Proxmox VE --------------------------------------------------------
+
+    # It sends its own metrics: no need to open its firewall.
+    - name: Make Proxmox VE send its metrics
+      ansible.builtin.shell: |
+        id=/cluster/metrics/server/lab
+        set -- --server {{ vms.monitoring.address }} --port {{ prometheus_port }} \
+            --otel-protocol http --otel-path /api/v1/otlp/v1/metrics --otel-timeout 2
+        if pvesh get $id >/dev/null 2>&1; then
+            pvesh set $id "$@"
+        else
+            pvesh create $id --type opentelemetry "$@"
+        fi
+      changed_when: false
+      when: inventory_hostname not in vms
+
+- name: Check the monitoring
+  hosts: monitoring
+  gather_facts: false
+  vars_files: [vars.yml]
+
+  tasks:
+    # The servers, Ceph and OpenStack.
+    - name: Wait for all the metrics (a few minutes)
+      ansible.builtin.uri:
+        url: http://localhost:{{ prometheus_port }}/api/v1/query?query={{ 'count(up == 1) or vector(0)' | urlencode }}
+      register: sources
+      until: sources.json.data.result[0].value[1] | int >= expected
+      retries: 30
+      delay: 10
+      vars:
+        expected: "{{ groups.all | length + ceph_mgrs | length + ceph_vms | length + 1 }}"
