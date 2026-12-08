@@ -11,7 +11,6 @@
   vars_files: [vars.yml]
 
   vars:
-    vms: "{{ lookup('file', data_dir ~ '/opentofu/vms.json') | from_json }}"
     vms_with_hdd: "{{ vms | dict2items | selectattr('value.hdd') }}"
 
   tasks:
