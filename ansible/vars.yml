@@ -1,5 +1,8 @@
 # Shared by the playbooks, and by OpenTofu: see vms-prepare.yml.
 
+# The bridge to the local network.
+lan_bridge: vmbr0
+
 # The internal network of the virtual machines, without its last number. The
 # machine itself is number 1.
 internal_network: 10.77.0
@@ -14,6 +17,11 @@ ceph_partition: ceph
 vms_storage: vms
 ssd_storages: [ssd1, ssd2]
 
+# The system of the virtual machines, and of OpenStack's instances.
+debian_image:
+  url: https://cloud.debian.org/images/cloud/trixie/20261130-2678/debian-13-generic-amd64-20261130-2678.qcow2
+  sha512: 34df5beb4e112480ee30c205083cc0890ca2b9f27471b15dcf183799c3c5a547ce0b5fa75fcf1447a353ba077a9da1fee2820ef147027a977c57ffc3f8fe7af0
+
 # The virtual machines, as OpenTofu created them. Debian names their disks after
 # their place in Proxmox VE, which OpenTofu chose.
 vms: "{{ lookup('file', data_dir ~ '/opentofu/vms.json') | from_json }}"
@@ -23,7 +31,21 @@ disk_path: /dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-
 ceph_version: 20.2.5
 cephadm_sha256: 4cc603527d44ad8e753e1ed8a8e65cdcc05584fed74d1407425e0ae17ae13f55
 
-# Ceph's storage classes: their disks, and the number of copies.
+# Ceph's storage classes: their disks, and the number of copies. The default one
+# is also used for what is not a volume.
 ceph_classes:
   fast: { disks: ssd, copies: 2 }
   standard: { disks: hdd, copies: 3 }
+default_class: standard
+
+# OpenStack, the version of Kolla-Ansible that installs it, and its account in Ceph:
+# https://docs.openstack.org/releasenotes/kolla-ansible/
+openstack_release: "2026.1"
+kolla_version: 22.2.0
+ceph_openstack_user: openstack
+
+# Start a long task: log it, and show the end of the log if it fails.
+log_task: |
+  exec 3>&2 >>{{ log }} 2>&1
+  trap '[ "$?" = 0 ] || tail -n 20 {{ log }} >&3' EXIT
+  set -e

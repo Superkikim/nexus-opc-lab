@@ -6,8 +6,8 @@ iface lo inet loopback
 iface nic0 inet manual
 
 # The local network.
-auto vmbr0
-iface vmbr0 inet static
+auto {{ lan_bridge }}
+iface {{ lan_bridge }} inet static
     address {{ net.address }}
     gateway {{ net.gateway }}
     bridge-ports nic0
@@ -23,4 +23,4 @@ iface {{ internal_bridge }} inet static
     bridge-stp off
     bridge-fd 0
     post-up echo 1 > /proc/sys/net/ipv4/ip_forward
-    post-up iptables -t nat -C POSTROUTING -s {{ internal_network }}.0/24 -o vmbr0 -j MASQUERADE 2>/dev/null || iptables -t nat -A POSTROUTING -s {{ internal_network }}.0/24 -o vmbr0 -j MASQUERADE
+    post-up iptables -t nat -C POSTROUTING -s {{ internal_network }}.0/24 -o {{ lan_bridge }} -j MASQUERADE 2>/dev/null || iptables -t nat -A POSTROUTING -s {{ internal_network }}.0/24 -o {{ lan_bridge }} -j MASQUERADE

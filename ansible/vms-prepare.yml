@@ -128,6 +128,8 @@
         settings:
           vms_storage: "{{ vms_storage }}"
           ssd_storages: "{{ ssd_storages }}"
+          debian_image: "{{ debian_image }}"
+          lan_bridge: "{{ lan_bridge }}"
           internal_bridge: "{{ internal_bridge }}"
           internal_network: "{{ internal_network }}"
           dns_servers: "{{ net.dns | split }}"

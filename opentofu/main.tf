@@ -20,6 +20,7 @@ locals {
     for i, hdd in var.hdds : "ceph${i + 1}" => {
       group  = "ceph"
       number = 41 + i
+      lan    = 0
       cores  = 2
       memory = i < local.ssds ? 8 : 5
       disk   = 20
@@ -31,11 +32,12 @@ locals {
     }
   }
 
-  # OpenStack and monitoring. null: what the others leave.
+  # OpenStack and monitoring. null: what the others leave. The controller is also
+  # on the local network, twice: for OpenStack itself, and for its instances.
   others = {
-    controller = { group = "openstack", number = 11, cores = 4, memory = 16, disk = null, hdd = null, ssd_disks = [] }
-    compute    = { group = "openstack", number = 21, cores = floor(var.cores * 3 / 4), memory = null, disk = 40, hdd = null, ssd_disks = [] }
-    monitoring = { group = "monitoring", number = 31, cores = 2, memory = 4, disk = 40, hdd = null, ssd_disks = [] }
+    controller = { group = "openstack", number = 11, lan = 2, cores = 4, memory = 16, disk = null, hdd = null, ssd_disks = [] }
+    compute    = { group = "openstack", number = 21, lan = 0, cores = floor(var.cores * 3 / 4), memory = null, disk = 40, hdd = null, ssd_disks = [] }
+    monitoring = { group = "monitoring", number = 31, lan = 0, cores = 2, memory = 4, disk = 40, hdd = null, ssd_disks = [] }
   }
 
   planned     = merge(local.ceph, local.others)
@@ -58,9 +60,9 @@ resource "proxmox_download_file" "debian" {
   datastore_id = "local"
   content_type = "import"
 
-  url                = "https://cloud.debian.org/images/cloud/trixie/20261130-2678/debian-13-generic-amd64-20261130-2678.qcow2"
+  url                = var.debian_image.url
   checksum_algorithm = "sha512"
-  checksum           = "34df5beb4e112480ee30c205083cc0890ca2b9f27471b15dcf183799c3c5a547ce0b5fa75fcf1447a353ba077a9da1fee2820ef147027a977c57ffc3f8fe7af0"
+  checksum           = var.debian_image.sha512
 
   overwrite           = false
   overwrite_unmanaged = true
@@ -82,6 +84,9 @@ resource "proxmox_virtual_environment_vm" "vm" {
   scsi_hardware   = "virtio-scsi-single"
   stop_on_destroy = true
 
+  # Never restart a virtual machine by surprise.
+  reboot_after_update = false
+
   operating_system {
     type = "l26"
   }
@@ -98,6 +103,13 @@ resource "proxmox_virtual_environment_vm" "vm" {
 
   network_device {
     bridge = var.internal_bridge
+  }
+
+  dynamic "network_device" {
+    for_each = range(each.value.lan)
+    content {
+      bridge = var.lan_bridge
+    }
   }
 
   # The system disk, a copy of the Debian image.

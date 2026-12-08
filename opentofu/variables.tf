@@ -45,6 +45,16 @@ variable "ssd_storages" {
   type        = list(string)
 }
 
+variable "debian_image" {
+  description = "System of the virtual machines"
+  type        = object({ url = string, sha512 = string })
+}
+
+variable "lan_bridge" {
+  description = "Bridge to the local network"
+  type        = string
+}
+
 variable "internal_bridge" {
   description = "Bridge of the internal network"
   type        = string
