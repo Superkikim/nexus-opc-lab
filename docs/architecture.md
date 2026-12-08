@@ -62,17 +62,24 @@ Data does not move between the classes on its own.
 
 ## Network
 
-The lab connects to an ordinary local network (LAN) through one network card, without VLANs or a managed switch. The only requirement is a small range of addresses that the LAN's DHCP server does not assign.
+The lab connects to an ordinary local network (LAN) through one network card. There is nothing to configure: no VLAN, no managed switch, no addresses to choose.
 
 | Network | Connection | Use |
 |---|---|---|
-| LAN | Bridge on the network card | Access to the host and to Proxmox VE, OpenStack API and dashboard, floating IPs of the instances |
-| Internal, `10.77.0.0/24` | Inside the host only | Administration of the virtual machines, OpenStack internal traffic, Ceph |
+| LAN | Bridge on the network card | Access to the host and to Proxmox VE |
+| Internal, `10.77.0.0/24` | Inside the host only | Everything else: virtual machines, Ceph, OpenStack and its instances |
 
-- The host gives the internal network access to the Internet through NAT.
-- The deployment machine reaches the virtual machines over SSH, using the host as a jump host.
-- The OpenStack controller is also connected to the LAN.
-- The OpenStack API has its address on the LAN, so that both the deployment machine and the Kubernetes instances can reach it.
+The host is the router between the two:
+
+- It gives the internal network access to the Internet, through NAT.
+- The deployment machine reaches the internal network through it: `./deploy` adds the route.
+
+| Addresses | Use |
+|---|---|
+| `10.77.0.1` | The host |
+| `10.77.0.9`, `10.77.0.10` | OpenStack: for itself, and to reach it |
+| `10.77.0.11` to `10.77.0.99` | Virtual machines |
+| `10.77.0.100` to `10.77.0.199` | OpenStack instances (floating IPs) |
 
 ## Going further
 

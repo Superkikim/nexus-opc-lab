@@ -19,11 +19,13 @@ To connect:
 ssh -F local_resources/data/ssh/config 192.168.1.50
 ```
 
-The virtual machines also have an `opc` account, which only accepts the lab's key. They are reached through the machine, not from the local network.
+The virtual machines also have an `opc` account, which only accepts the lab's key.
 
-OpenStack's web interface and API are reachable from the local network, encrypted. The password of `admin` is in the data directory. The controller is the only virtual machine on the local network.
+The virtual machines, Ceph and OpenStack are on the lab's own network. The machine is its router, and does not filter: **anyone on the local network can reach it by adding a route.** SSH keys and passwords protect what is there.
 
-Ceph has its own SSH key, to manage its virtual machines. Its web interface is only reachable through SSH; its password is in the data directory.
+OpenStack's web interface and API are encrypted. The password of `admin` is in the data directory.
+
+Ceph has its own SSH key, to manage its virtual machines. The password of its web interface is in the data directory.
 
 OpenTofu has its own account in Proxmox VE, limited to virtual machines. Its token is in the data directory.
 
@@ -31,7 +33,7 @@ OpenTofu has its own account in Proxmox VE, limited to virtual machines. Its tok
 
 | What | How |
 |---|---|
-| Firewall | Only SSH and Proxmox VE (web interface and consoles) are reachable, from the local network only. The machine also answers to ping. |
+| Firewall | On the machine itself, only SSH and Proxmox VE (web interface and consoles) are reachable, from the local network only. The machine also answers to ping. |
 | Failed logins | After 5 failed logins to the web interface, the address is banned for 10 minutes. |
 | Updates | Debian's security updates are installed every day. |
 

@@ -16,7 +16,13 @@ To start again from here later:
 ./deploy --skip-boot
 ```
 
-If your lab was installed before this step existed, add `--openstack-ips`: see [step 0](boot.md#run).
+At the end, `./deploy` connects your computer to the lab's [network](../architecture.md#network). It may ask for your computer's password.
+
+After your computer restarts, connect it again:
+
+```sh
+./deploy --connect
+```
 
 ## Check
 
@@ -36,14 +42,14 @@ ssh -F local_resources/data/ssh/config controller sudo openstack service list
 |---|---|
 | Image | `debian` |
 | Sizes (flavors) | `small`, `medium`, `large` |
-| Network to reach them from the local network | `lan` |
+| Network to reach them | `external` |
 | Storage classes of the volumes (types) | `fast`, `standard` (default): see [Ceph](ceph.md#what-is-created) |
 
-The addresses given with `--openstack-ips` are used in order: the controller, OpenStack itself, then the instances (floating IPs).
+To reach an instance, give it a floating IP: an address of the `external` network.
 
 ## How it works
 
-1. Ansible connects the controller to the local network, and gives OpenStack an account in Ceph.
+1. Ansible prepares the controller and the compute node, and gives OpenStack an account in Ceph.
 2. Kolla-Ansible, on the controller, installs OpenStack's services in containers:
 
    | Service | Role | Runs on |

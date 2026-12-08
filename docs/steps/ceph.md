@@ -24,7 +24,7 @@ ssh -F local_resources/data/ssh/config ceph1 sudo ceph -s
 
 Look for `HEALTH_OK`.
 
-Ceph also has a web interface. `./deploy` shows how to open it when it ends. If the page does not load, replace `ceph1` with `ceph2` in its command.
+Ceph also has a web interface. `./deploy` shows its address when it ends. If the page does not load, use the one of `ceph2`: `10.77.0.42`.
 
 ## What is created
 
