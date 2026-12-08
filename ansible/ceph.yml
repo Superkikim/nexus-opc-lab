@@ -22,11 +22,6 @@
     osd_count: "{{ vms.values() | map(attribute='disks') | map('list') | flatten | select('in', ceph_classes.values() | map(attribute='disks') | list) | length }}"
     # Memory of an OSD, in GiB. Ceph would choose too much for these virtual machines.
     osd_memory: 2
-    # Start a long task: log it, and show the end of the log if it fails.
-    log_task: |
-      exec 3>&2 >>{{ log }} 2>&1
-      trap '[ "$?" = 0 ] || tail -n 20 {{ log }} >&3' EXIT
-      set -e
 
   tasks:
     # --- The software ------------------------------------------------------
@@ -179,7 +174,7 @@
           rbd pool init {{ name }}
           {% endfor %}
           timeout 120 sh -c 'until ceph osd pool ls | grep -qx [.]mgr; do sleep 2; done'
-          ceph osd pool set .mgr crush_rule {{ ceph_classes | list | last }}
+          ceph osd pool set .mgr crush_rule {{ default_class }}
       changed_when: false
       run_once: true
 

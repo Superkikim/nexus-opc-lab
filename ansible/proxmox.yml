@@ -10,9 +10,7 @@
     # Proxmox VE needs a mail server: for local mail only.
     - name: Install Proxmox VE (several minutes)
       ansible.builtin.shell: |
-        exec 3>&2 >>{{ log }} 2>&1
-        trap '[ "$?" = 0 ] || tail -n 20 {{ log }} >&3' EXIT
-        set -e
+        {{ log_task }}
         export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
         debconf-set-selections <<EOF
         postfix postfix/main_mailer_type select Local only

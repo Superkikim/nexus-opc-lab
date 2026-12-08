@@ -205,8 +205,7 @@
 
     - name: Install the Debian base system (a few minutes)
       ansible.builtin.shell: |
-        exec 3>&2 >>{{ log }} 2>&1
-        trap '[ "$?" = 0 ] || tail -n 20 {{ log }} >&3' EXIT
+        {{ log_task }}
         debootstrap --arch=amd64 --keyring=/usr/share/keyrings/debian-archive-keyring.gpg \
             {{ debian_release }} {{ target }} {{ debian_mirror }}
       changed_when: true
@@ -307,9 +306,7 @@
 
     - name: Install the Debian packages (a few minutes)
       ansible.builtin.shell: |
-        exec 3>&2 >>{{ log }} 2>&1
-        trap '[ "$?" = 0 ] || tail -n 20 {{ log }} >&3' EXIT
-        set -e
+        {{ log_task }}
         export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8 PATH=/usr/sbin:/usr/bin:/sbin:/bin
         chroot {{ target }} apt-get -q update
         chroot {{ target }} apt-get -q -y full-upgrade
