@@ -29,7 +29,7 @@ Two sets of tools cover all the layers:
 
 | Component | Minimum | If the machine has more |
 |---|---|---|
-| CPU | x86-64 with nested virtualization, 16 cores | Shared between the virtual machines |
+| CPU | x86-64-v3 (most CPUs since 2015) with nested virtualization, 16 cores | Shared between the virtual machines |
 | Memory | 64 GB | Goes to the applications (OpenStack compute node) |
 | SSDs | Two, 500 GB each | More fast storage in Ceph |
 | HDDs | Three | One more Ceph node per HDD, which needs about 5 GB of memory |

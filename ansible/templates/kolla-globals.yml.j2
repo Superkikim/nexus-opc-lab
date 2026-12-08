@@ -1,6 +1,7 @@
 # Written by nexus-opc-lab, for Kolla-Ansible {{ kolla_version }}.
 
-kolla_base_distro: debian
+# Not Debian's images: their Ceph client is too old for a new Ceph cluster.
+kolla_base_distro: rocky
 openstack_release: "{{ openstack_release }}"
 customize_etc_hosts: false
 

@@ -25,4 +25,5 @@ Why the lab is built this way.
 | One data directory = one lab = one machine | Nothing to choose, nothing overwritten. A second machine uses another directory. |
 | `opc` administers the machine, not root | Root cannot be reached from the network, and what `opc` does with `sudo` is logged. Its `sudo` needs no password, for Ansible. |
 | OpenStack uses ready-made images | Kolla publishes them for tests only: a production cloud builds its own. For a lab, they save hours. |
+| These images are Rocky Linux's, on Debian servers | A new Ceph cluster only accepts AES-256 keys, because of [a flaw](https://docs.openstack.org/security-notes/OSSN-0108.html) in the older ones. The Ceph client of the Debian images does not know them yet. |
 | Rebuild rather than repair | Starting again from the USB key gives the same lab. |
