@@ -1,0 +1,372 @@
+# Install OpenStack with Kolla-Ansible, which runs on the controller and talks to
+# the compute node. See docs/steps/openstack.md.
+#
+# Hosts: controller, compute, a Ceph virtual machine, the machine itself.
+#
+# Variables:
+#   data_dir            local data directory
+#   log                 log of the long tasks
+#   openstack_ips       addresses on the local network: controller (its own), api
+#                       (to reach OpenStack), first and last (of the instances)
+#   openstack_password  password of admin
+
+# --- What OpenStack relies on --------------------------------------------------
+
+- name: Read the local network
+  hosts: all[3]
+  gather_facts: false
+  vars_files: [vars.yml]
+
+  tasks:
+    - name: Read the network configuration
+      ansible.builtin.include_tasks: tasks/read-network.yml
+
+- name: Give OpenStack an access to Ceph
+  hosts: all[2]
+  gather_facts: false
+  become: true
+  vars_files: [vars.yml]
+
+  tasks:
+    - name: Create OpenStack's account in Ceph
+      ansible.builtin.command:
+        argv:
+          - cephadm
+          - shell
+          - --
+          - ceph
+          - auth
+          - get-or-create
+          - client.{{ ceph_openstack_user }}
+          - mon
+          - profile rbd
+          - mgr
+          - profile rbd
+          - osd
+          - "{{ ceph_classes | map('regex_replace', '^', 'profile rbd pool=') | join(', ') }}"
+      register: ceph_key
+      no_log: true
+      changed_when: false
+
+    - name: Read how to reach Ceph
+      ansible.builtin.command: cephadm shell -- ceph config generate-minimal-conf
+      register: ceph_configuration
+      changed_when: false
+
+# --- The servers ---------------------------------------------------------------
+
+- name: Prepare OpenStack's virtual machines
+  hosts: controller:compute
+  gather_facts: false
+  become: true
+  vars_files: [vars.yml]
+
+  tasks:
+    # Debian gives them a local address under their own name, which OpenStack
+    # does not accept. cloud-init writes the file again at every start.
+    - name: Give them each other's address
+      ansible.builtin.copy:
+        dest: "{{ item }}"
+        content: |
+          ## template:jinja
+          127.0.0.1 localhost
+          ::1 localhost ip6-localhost ip6-loopback
+          {% for name in ansible_play_hosts_all %}
+          {{ vms[name].address }} {{ name }}
+          {% endfor %}
+        mode: "0644"
+      loop: [/etc/hosts, /etc/cloud/templates/hosts.debian.tmpl]
+
+    - name: Create root's SSH folder
+      ansible.builtin.file:
+        path: /root/.ssh
+        state: directory
+        mode: "0700"
+
+- name: Install OpenStack
+  hosts: controller
+  gather_facts: false
+  become: true
+  vars_files: [vars.yml]
+
+  vars:
+    net: "{{ hostvars[groups.all[3]].net }}"
+    # The interfaces of the controller: on the internal network, then on the local
+    # network, for OpenStack itself and for its instances.
+    internal_interface: eth0
+    lan_interface: eth1
+    instances_interface: eth2
+    kolla_dir: /opt/kolla
+    inventory_file: /etc/kolla/inventory
+    # This file exists once OpenStack is installed with its current configuration.
+    openstack_installed: /etc/kolla/nexus-opc-lab
+    flavors:
+      small: { cores: 2, memory: 2, disk: 20 }
+      medium: { cores: 2, memory: 4, disk: 20 }
+      large: { cores: 4, memory: 8, disk: 40 }
+
+  tasks:
+    # --- The controller ----------------------------------------------------
+
+    - name: Configure the controller's interfaces on the local network
+      ansible.builtin.copy:
+        dest: /etc/netplan/60-lab.yaml
+        content: "{{ {'network': {'version': 2, 'ethernets': {lan_interface: card | combine(cards.0, {'addresses': [address]}), instances_interface: card | combine(cards.1)}}} | to_nice_json }}\n"
+        mode: "0600"
+      vars:
+        card: { dhcp4: false, dhcp6: false, accept-ra: false, link-local: [], optional: true }
+        address: "{{ openstack_ips.controller }}/{{ net.network | split('/') | last }}"
+        cards:
+          - { match: { macaddress: "{{ vms[inventory_hostname].lan_macs[0] | lower }}" }, set-name: "{{ lan_interface }}" }
+          - { match: { macaddress: "{{ vms[inventory_hostname].lan_macs[1] | lower }}" }, set-name: "{{ instances_interface }}" }
+      register: interfaces
+
+    - name: Apply this configuration
+      ansible.builtin.command: netplan apply
+      when: interfaces is changed
+      changed_when: true
+
+    - name: Check this configuration
+      ansible.builtin.shell: ip -br addr show dev {{ lan_interface }} | grep -F {{ openstack_ips.controller }} && ip link show up dev {{ instances_interface }} | grep .
+      register: checked
+      until: checked.rc == 0
+      retries: 15
+      delay: 2
+      changed_when: false
+
+    - name: Create the controller's SSH key
+      ansible.builtin.command: ssh-keygen -q -t ed25519 -N '' -f /root/.ssh/id_ed25519
+      args:
+        creates: /root/.ssh/id_ed25519
+
+    - name: Read the SSH keys
+      ansible.builtin.slurp:
+        src: "{{ item.file }}"
+      delegate_to: "{{ item.host }}"
+      loop:
+        - { host: "{{ inventory_hostname }}", file: /root/.ssh/id_ed25519.pub }
+        - { host: compute, file: /etc/ssh/ssh_host_ed25519_key.pub }
+      register: keys
+
+    - name: Let the controller connect to the compute node
+      ansible.builtin.lineinfile:
+        path: /root/.ssh/authorized_keys
+        line: "{{ keys.results[0].content | b64decode | trim }}"
+        create: true
+        mode: "0600"
+      delegate_to: compute
+
+    - name: Make the controller recognize the compute node
+      ansible.builtin.copy:
+        dest: /root/.ssh/known_hosts
+        content: "compute {{ keys.results[1].content | b64decode | trim }}\n"
+        mode: "0600"
+
+    # --- Kolla-Ansible -----------------------------------------------------
+
+    - name: Install what Kolla-Ansible needs
+      ansible.builtin.apt:
+        name: [git, openssl, python3-venv, qemu-utils]
+        update_cache: true
+        cache_valid_time: 86400
+        lock_timeout: 600
+
+    - name: Install Kolla-Ansible (a few minutes)
+      ansible.builtin.shell: |
+        {{ log_task }}
+        cd {{ kolla_dir }} 2>/dev/null && [ "$(cat version)" = {{ kolla_version }} ] && exit 0
+        python3 -m venv {{ kolla_dir }}
+        export PATH={{ kolla_dir }}/bin:$PATH HOME=/root
+        pip install kolla-ansible=={{ kolla_version }}
+        pip install python-openstackclient -c https://releases.openstack.org/constraints/upper/{{ openstack_release }}
+        kolla-ansible install-deps
+        echo {{ kolla_version }} >{{ kolla_dir }}/version
+      changed_when: false
+
+    - name: Create the configuration folders
+      ansible.builtin.file:
+        path: /etc/kolla/{{ item }}
+        state: directory
+        mode: "0755"
+      loop: [config/glance, config/cinder/cinder-volume, config/nova, certificates]
+
+    - name: Look for OpenStack's passwords
+      ansible.builtin.stat:
+        path: /etc/kolla/passwords.yml
+      register: passwords
+
+    - name: Make OpenStack's passwords
+      when: not passwords.stat.exists
+      block:
+        - name: Copy the list of the passwords
+          ansible.builtin.copy:
+            src: "{{ kolla_dir }}/share/kolla-ansible/etc_examples/kolla/passwords.yml"
+            dest: /etc/kolla/passwords.new
+            remote_src: true
+            mode: "0600"
+
+        - name: Set the password of admin
+          ansible.builtin.lineinfile:
+            path: /etc/kolla/passwords.new
+            regexp: "^keystone_admin_password:"
+            line: 'keystone_admin_password: "{{ openstack_password }}"'
+          no_log: true
+
+        - name: Make the others
+          ansible.builtin.shell: cd /etc/kolla && {{ kolla_dir }}/bin/kolla-genpwd -p passwords.new && mv passwords.new passwords.yml
+          changed_when: true
+
+    # Self-signed, for ten years.
+    - name: Make OpenStack's certificate
+      ansible.builtin.shell: |
+        set -e
+        umask 077
+        cd /etc/kolla/certificates
+        openssl req -x509 -newkey rsa:3072 -nodes -days 3650 -subj "/CN=nexus-opc-lab OpenStack" \
+            -addext "subjectAltName=IP:{{ openstack_ips.api }}" \
+            -addext "keyUsage=critical,digitalSignature,keyCertSign" -keyout key.pem -out cert.pem
+        cat cert.pem key.pem >haproxy.pem
+      args:
+        creates: /etc/kolla/certificates/haproxy.pem
+
+    - name: Read Kolla-Ansible's list of roles
+      ansible.builtin.command: sed -n '/^\[baremetal:children\]/,$p' {{ kolla_dir }}/share/kolla-ansible/ansible/inventory/multinode
+      register: kolla_roles
+      changed_when: false
+
+    - name: Write OpenStack's configuration
+      ansible.builtin.copy:
+        dest: "{{ item.dest }}"
+        content: "{{ item.content }}"
+        mode: "0600"
+      loop:
+        - { dest: "{{ inventory_file }}", content: "{{ lookup('template', 'kolla-inventory.j2') }}{{ kolla_roles.stdout }}\n" }
+        - { dest: /etc/kolla/globals.yml, content: "{{ lookup('template', 'kolla-globals.yml.j2') }}" }
+        - { dest: /etc/kolla/config/cinder.conf, content: "[DEFAULT]\ndefault_volume_type = {{ default_class }}\n" }
+        - { dest: /etc/kolla/config/glance/ceph.conf, content: "{{ ceph_conf }}" }
+        - { dest: /etc/kolla/config/cinder/ceph.conf, content: "{{ ceph_conf }}" }
+        - { dest: /etc/kolla/config/nova/ceph.conf, content: "{{ ceph_conf }}" }
+        - { dest: "/etc/kolla/config/glance/{{ keyring }}", content: "{{ ceph_keyring }}" }
+        - { dest: "/etc/kolla/config/cinder/cinder-volume/{{ keyring }}", content: "{{ ceph_keyring }}" }
+        - { dest: "/etc/kolla/config/nova/{{ keyring }}", content: "{{ ceph_keyring }}" }
+      vars:
+        ceph: "{{ hostvars[groups.all[2]] }}"
+        # Kolla-Ansible does not accept Ceph's indentation.
+        ceph_conf: "{{ ceph.ceph_configuration.stdout | regex_replace('(?m)^[ \t]+', '') }}\n"
+        ceph_keyring: "{{ ceph.ceph_key.stdout | regex_replace('(?m)^[ \t]+', '') }}\n"
+        keyring: ceph.client.{{ ceph_openstack_user }}.keyring
+      register: configuration
+      no_log: true
+
+    # --- OpenStack ---------------------------------------------------------
+
+    - name: Install again if the configuration changed
+      ansible.builtin.file:
+        path: "{{ openstack_installed }}"
+        state: absent
+      when: configuration is changed
+
+    - name: Install OpenStack (up to an hour)
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          [ -e {{ openstack_installed }} ] && exit 0
+          touch {{ full_log }} && chmod 600 {{ full_log }}
+          {{ log_task }}
+          set -o pipefail
+          export PATH={{ kolla_dir }}/bin:$PATH HOME=/root
+          kolla-ansible {{ item }} -i {{ inventory_file }} 2>&1 | tee -a {{ full_log }} | grep --line-buffered -E '^(TASK|fatal|failed|ERROR|\[ERROR\])'
+      vars:
+        full_log: /var/log/kolla-ansible.log
+      loop:
+        - bootstrap-servers
+        - prechecks --use-test-images
+        - pull
+        - deploy
+        - post-deploy
+      changed_when: false
+
+    - name: Remember that OpenStack is installed
+      ansible.builtin.copy:
+        dest: "{{ openstack_installed }}"
+        content: ""
+        mode: "0644"
+
+    # --- What the instances need -------------------------------------------
+
+    - name: Install the openstack command
+      ansible.builtin.copy:
+        dest: /usr/local/sbin/openstack
+        content: |
+          #!/bin/sh
+          export OS_CLIENT_CONFIG_FILE=/etc/kolla/clouds.yaml OS_CLOUD=kolla-admin-internal
+          exec {{ kolla_dir }}/bin/openstack "$@"
+        mode: "0755"
+
+    # The image is converted, so that Ceph can copy it at once.
+    - name: Create the storage classes, the network, the sizes and the image of the instances
+      ansible.builtin.shell: |
+        {{ log_task }}
+        missing() { ! openstack "$@" >/dev/null 2>&1; }
+        {% for class in ceph_classes %}
+        if missing volume type show {{ class }}; then
+            openstack volume type create --property volume_backend_name={{ class }} {{ class }}
+        fi
+        {% endfor %}
+        if missing network show lan; then
+            openstack network create --external --provider-network-type flat --provider-physical-network physnet1 lan
+        fi
+        if missing subnet show lan; then
+            openstack subnet create --network lan --subnet-range {{ net.network }} --gateway {{ net.gateway }} \
+                --allocation-pool start={{ openstack_ips.first }},end={{ openstack_ips.last }} --no-dhcp lan
+        fi
+        {% for name, flavor in flavors.items() %}
+        if missing flavor show {{ name }}; then
+            openstack flavor create --vcpus {{ flavor.cores }} --ram {{ flavor.memory * 1024 }} --disk {{ flavor.disk }} {{ name }}
+        fi
+        {% endfor %}
+        if [ "$(openstack image show -f value -c status debian 2>/dev/null)" != active ]; then
+            # An interrupted run may have left half an image.
+            openstack image delete debian 2>/dev/null || true
+            cd /var/tmp
+            python3 -c 'import sys, urllib.request; urllib.request.urlretrieve(*sys.argv[1:])' {{ debian_image.url }} debian.qcow2
+            echo "{{ debian_image.sha512 }}  debian.qcow2" | sha512sum -c
+            qemu-img convert -O raw debian.qcow2 debian.raw
+            openstack image create --public --disk-format raw --file debian.raw \
+                --property hw_disk_bus=scsi --property hw_scsi_model=virtio-scsi --property os_distro=debian debian
+            rm debian.qcow2 debian.raw
+        fi
+      changed_when: false
+
+    # --- The access from here ----------------------------------------------
+
+    - name: Read OpenStack's certificate
+      ansible.builtin.slurp:
+        src: /etc/kolla/certificates/cert.pem
+      register: certificate
+
+    - name: Save the access to OpenStack
+      ansible.builtin.copy:
+        dest: "{{ data_dir }}/openstack/{{ item.name }}"
+        content: "{{ item.content }}"
+        mode: "0600"
+      loop:
+        - { name: ca.pem, content: "{{ certificate.content | b64decode }}" }
+        - { name: clouds.yaml, content: "{{ clouds | to_nice_yaml }}" }
+      vars:
+        clouds:
+          clouds:
+            lab:
+              auth:
+                auth_url: https://{{ openstack_ips.api }}:5000
+                username: admin
+                password: "{{ openstack_password }}"
+                project_name: admin
+                user_domain_name: Default
+                project_domain_name: Default
+              region_name: RegionOne
+              cacert: "{{ data_dir }}/openstack/ca.pem"
+      no_log: true
+      delegate_to: localhost
+      connection: local
+      become: false

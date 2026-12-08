@@ -1,0 +1,13 @@
+# Written by nexus-opc-lab.
+
+{% for role in ['control', 'network', 'monitoring', 'storage'] %}
+[{{ role }}]
+{{ inventory_hostname }} ansible_connection=local
+
+{% endfor %}
+[compute]
+compute
+
+[deployment]
+localhost ansible_connection=local
+

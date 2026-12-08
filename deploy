@@ -3,8 +3,8 @@
 # Deploy the lab on one machine. See docs/workflow.md.
 #
 # For now: boots the machine with nexus-seed, installs Debian and Proxmox VE,
-# creates the virtual machines, then installs Ceph. ALL the disks of the machine
-# are erased.
+# creates the virtual machines, then installs Ceph and OpenStack. ALL the disks of
+# the machine are erased.
 
 set -euo pipefail
 
@@ -28,11 +28,15 @@ die() {
 
 usage() {
     cat <<'EOF'
-Usage: ./deploy [--ip ADDRESS] [--name NAME] [--skip-boot]
+Usage: ./deploy [--openstack-ips FIRST-LAST] [--ip ADDRESS] [--name NAME] [--skip-boot]
 
 Deploy the lab on one machine. See docs/workflow.md.
 
 Options:
+  --openstack-ips FIRST-LAST
+                Addresses for OpenStack and its instances: at least 8, free on
+                the local network, that its DHCP server does not assign. Needed
+                the first time only
   --ip ADDRESS  Fixed address of the machine: a free one of the local network,
                 that its DHCP server does not assign (default: the address
                 received from DHCP, to reserve on the DHCP server)
@@ -50,11 +54,19 @@ usage_error() {
     exit 2
 }
 
+openstack_ips=""
 ip=""
 name=""
 skip_boot=""
 while [ "$#" -gt 0 ]; do
     case "$1" in
+        --openstack-ips)
+            if [ -z "${2:-}" ]; then
+                usage_error "--openstack-ips needs two addresses: FIRST-LAST"
+            fi
+            openstack_ips="$2"
+            shift
+            ;;
         --ip)
             if [[ ! "${2:-}" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
                 usage_error "--ip needs an IPv4 address"
@@ -137,14 +149,40 @@ Host *
     StrictHostKeyChecking yes
 EOF
 
-# The passwords of the machine and of Ceph, made once.
+# OpenStack's addresses: the controller's own, the one to reach OpenStack, then
+# those of the instances.
+openstack_dir="$DATA_DIR/openstack"
+openstack_file="$DATA_DIR/openstack-ips.json"
+if [ -n "$openstack_ips" ]; then
+    if [ -n "$skip_boot" ] && [ -f "$openstack_dir/clouds.yaml" ]; then
+        die "OpenStack is already installed: --openstack-ips only works with a new installation."
+    fi
+    python3 - "$openstack_ips" "$openstack_file" <<'EOF' || exit 2
+import ipaddress, json, sys
+
+try:
+    first, last = (ipaddress.IPv4Address(a.strip()) for a in sys.argv[1].split("-"))
+except ValueError:
+    sys.exit("deploy: --openstack-ips needs two IPv4 addresses: FIRST-LAST")
+if int(last) - int(first) + 1 < 8:
+    sys.exit("deploy: --openstack-ips needs at least 8 addresses")
+ips = {"controller": first, "api": first + 1, "first": first + 2, "last": last}
+with open(sys.argv[2], "w") as file:
+    json.dump({"openstack_ips": {name: str(ip) for name, ip in ips.items()}}, file, indent=2)
+    file.write("\n")
+EOF
+elif [ ! -f "$openstack_file" ]; then
+    usage_error "--openstack-ips is needed the first time"
+fi
+
+# The passwords of the machine, of Ceph and of OpenStack, made once.
 secrets="$DATA_DIR/secrets.json"
 python3 - "$secrets" <<'EOF'
 import json, os, secrets, sys
 
 path = sys.argv[1]
 values = json.load(open(path)) if os.path.exists(path) else {}
-missing = [name for name in ("root_password", "opc_password", "ceph_password") if name not in values]
+missing = [name for name in ("root_password", "opc_password", "ceph_password", "openstack_password") if name not in values]
 if missing:
     values.update({name: secrets.token_urlsafe(18) for name in missing})
     with open(path + ".new", "w") as file:
@@ -209,7 +247,7 @@ playbook() {
     scripts/progress "$1" "${hosts%%,*}" "$LOG" &
     progress=$!
     "$venv/bin/ansible-playbook" -i "$hosts," -u "$2" --ssh-common-args="-F '$1'" \
-        -e "@$secrets" \
+        -e "@$secrets" -e "@$openstack_file" \
         -e "{\"log\": \"$LOG\", \"data_dir\": \"$DATA_DIR\", \"ssh_dir\": \"$ssh_dir\", \"ip\": \"$ip\", \"machine_name\": \"${name:-nexus-opc-lab}\"}" \
         "ansible/$3"
     stop_progress
@@ -261,7 +299,7 @@ if [ -z "$installed" ]; then
     rm -f "$address_file"
     playbook "$seed_ssh" seed debian.yml
     # The virtual machines of a previous installation were erased.
-    rm -rf "$tofu_dir" "$ssh_dir/vms" "$ssh_dir/known_hosts_vms"
+    rm -rf "$tofu_dir" "$openstack_dir" "$ssh_dir/vms" "$ssh_dir/known_hosts_vms"
     mkdir "$tofu_dir"
     printf '\nThe machine restarts on Debian. This takes a few minutes.\n'
     address="$(cat "$address_file")"
@@ -311,10 +349,18 @@ tofu init -input=false -reconfigure -backend-config="path=$tofu_dir/terraform.tf
 # Show only what is done: the full plan is hundreds of lines long.
 tofu apply -input=false -auto-approve -no-color -parallelism=4 \
     -var-file="$tofu_dir/machine.tfvars.json" -var "ssh_public_key=$(cat "$ssh_dir/id_ed25519.pub")" |
+    tee "$sockets/apply" |
     sed -n -E '/(Creating|Still creating|Creation complete|Modifying|Modifications complete|Destroying)/p; /^(Plan|Apply complete|No changes)/p' ||
     die "cannot create the virtual machines."
 tofu output -json vms >"$tofu_dir/vms.json"
 close_tunnel
+
+# A new virtual machine has a new SSH key, even if its name is not new.
+if [ -f "$ssh_dir/known_hosts_vms" ]; then
+    sed -n 's/.*vm\["\(.*\)"\]: Creation complete.*/\1/p' "$sockets/apply" | while read -r vm; do
+        ssh-keygen -q -R "$vm" -f "$ssh_dir/known_hosts_vms" >/dev/null 2>&1 || true
+    done
+fi
 
 # Reach the virtual machines by name, through the machine.
 python3 - "$tofu_dir/vms.json" "$ssh_dir" "$address" >"$ssh_dir/vms" <<'EOF'
@@ -341,9 +387,20 @@ playbook "$lab_ssh" opc vms.yml "$vms"
 
 playbook "$lab_ssh" opc ceph.yml "$ceph_vms"
 
+# --- Step 4: install OpenStack ---------------------------------------------------
+
+mkdir -p "$openstack_dir"
+playbook "$lab_ssh" opc openstack.yml "controller,compute,${ceph_vms%%,*},$address"
+openstack_url="https://$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["openstack_ips"]["api"])' "$openstack_file")"
+
 cat <<EOF
 
-The virtual machines are ready: ${vms//,/, }
+OpenStack: $openstack_url
+
+  User      admin
+  Password  openstack_password, in $secrets
+
+The virtual machines: ${vms//,/, }
 
   SSH       ssh -F "$lab_ssh" ${vms%%,*}
 
