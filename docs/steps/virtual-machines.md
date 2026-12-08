@@ -24,7 +24,7 @@ Connect to one of them:
 ssh -F local_resources/data/ssh/config ceph1
 ```
 
-They also appear in the Proxmox VE web interface.
+They also appear in the Proxmox VE web interface. To group them by role, replace **Server View** with **Tag View**, at the top left.
 
 ## What is created
 

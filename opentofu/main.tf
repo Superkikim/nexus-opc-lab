@@ -18,6 +18,7 @@ locals {
 
   ceph = {
     for i, hdd in var.hdds : "ceph${i + 1}" => {
+      group  = "ceph"
       number = 41 + i
       cores  = 2
       memory = i < local.ssds ? 8 : 5
@@ -32,9 +33,9 @@ locals {
 
   # OpenStack and monitoring. null: what the others leave.
   others = {
-    controller = { number = 11, cores = 4, memory = 16, disk = null, hdd = null, ssd_disks = [] }
-    compute    = { number = 21, cores = floor(var.cores * 3 / 4), memory = null, disk = 40, hdd = null, ssd_disks = [] }
-    monitoring = { number = 31, cores = 2, memory = 4, disk = 40, hdd = null, ssd_disks = [] }
+    controller = { group = "openstack", number = 11, cores = 4, memory = 16, disk = null, hdd = null, ssd_disks = [] }
+    compute    = { group = "openstack", number = 21, cores = floor(var.cores * 3 / 4), memory = null, disk = 40, hdd = null, ssd_disks = [] }
+    monitoring = { group = "monitoring", number = 31, cores = 2, memory = 4, disk = 40, hdd = null, ssd_disks = [] }
   }
 
   planned     = merge(local.ceph, local.others)
@@ -73,6 +74,9 @@ resource "proxmox_virtual_environment_vm" "vm" {
   node_name = var.node
   name      = each.key
   vm_id     = 100 + each.value.number
+
+  # Groups the virtual machines in Proxmox VE's "Tag View".
+  tags = [each.value.group]
 
   machine         = "q35"
   scsi_hardware   = "virtio-scsi-single"
