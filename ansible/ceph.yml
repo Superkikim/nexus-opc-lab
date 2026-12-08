@@ -33,7 +33,7 @@
 
     - name: Install what Ceph needs (a few minutes)
       ansible.builtin.apt:
-        name: [podman, lvm2]
+        name: [podman, lvm2, logrotate]
         update_cache: true
         cache_valid_time: 86400
         lock_timeout: 600
