@@ -285,6 +285,9 @@
         - pull
         - deploy
         - post-deploy
+      register: step
+      loop_control:
+        break_when: step is failed
       changed_when: false
 
     - name: Remember that OpenStack is installed
