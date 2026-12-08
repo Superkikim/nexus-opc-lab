@@ -336,7 +336,7 @@
             python3 -c 'import sys, urllib.request; urllib.request.urlretrieve(*sys.argv[1:])' {{ debian_image.url }} debian.qcow2
             echo "{{ debian_image.sha512 }}  debian.qcow2" | sha512sum -c
             qemu-img convert -O raw debian.qcow2 debian.raw
-            openstack image create --public --disk-format raw --file debian.raw \
+            timeout 1800 openstack image create --public --disk-format raw --file debian.raw \
                 --property hw_disk_bus=scsi --property hw_scsi_model=virtio-scsi --property os_distro=debian debian
             rm debian.qcow2 debian.raw
         fi
