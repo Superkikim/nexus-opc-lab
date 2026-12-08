@@ -20,6 +20,14 @@
       changed_when: false
       failed_when: cloud_init.rc not in [0, 2]
 
+    # Otherwise, a change of their settings in Proxmox VE would change these keys.
+    - name: Make the virtual machines keep their SSH keys
+      ansible.builtin.copy:
+        dest: /etc/cloud/cloud.cfg.d/90-lab.cfg
+        content: "ssh_deletekeys: false\n"
+        mode: "0644"
+      become: true
+
     - name: Check the disks
       ansible.builtin.command: ls {{ disk_path }}{{ item.value }}
       loop: "{{ vms[inventory_hostname].disks | dict2items }}"
