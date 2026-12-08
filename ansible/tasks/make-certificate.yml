@@ -1,0 +1,17 @@
+# Make a self-signed certificate, for ten years, if there is none yet.
+#
+# Variables:
+#   certificate_dir      folder of cert.pem and key.pem
+#   certificate_name     what it is for
+#   certificate_address  address of the server
+
+- name: Make the certificate
+  ansible.builtin.shell: |
+    set -e
+    umask 077
+    cd {{ certificate_dir }}
+    openssl req -x509 -newkey rsa:3072 -nodes -days 3650 -subj "/CN=nexus-opc-lab {{ certificate_name }}" \
+        -addext "subjectAltName=IP:{{ certificate_address }}" \
+        -addext "keyUsage=critical,digitalSignature,keyCertSign" -keyout key.pem -out cert.pem
+  args:
+    creates: "{{ certificate_dir }}/cert.pem"

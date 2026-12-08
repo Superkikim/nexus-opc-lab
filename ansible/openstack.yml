@@ -217,16 +217,15 @@
           ansible.builtin.shell: cd /etc/kolla && {{ kolla_dir }}/bin/kolla-genpwd -p passwords.new && mv passwords.new passwords.yml
           changed_when: true
 
-    # Self-signed, for ten years.
     - name: Make OpenStack's certificate
-      ansible.builtin.shell: |
-        set -e
-        umask 077
-        cd /etc/kolla/certificates
-        openssl req -x509 -newkey rsa:3072 -nodes -days 3650 -subj "/CN=nexus-opc-lab OpenStack" \
-            -addext "subjectAltName=IP:{{ openstack_ips.api }}" \
-            -addext "keyUsage=critical,digitalSignature,keyCertSign" -keyout key.pem -out cert.pem
-        cat cert.pem key.pem >haproxy.pem
+      ansible.builtin.include_tasks: tasks/make-certificate.yml
+      vars:
+        certificate_dir: /etc/kolla/certificates
+        certificate_name: OpenStack
+        certificate_address: "{{ openstack_ips.api }}"
+
+    - name: Give the certificate to Kolla-Ansible
+      ansible.builtin.shell: umask 077 && cd /etc/kolla/certificates && cat cert.pem key.pem >haproxy.pem
       args:
         creates: /etc/kolla/certificates/haproxy.pem
 
