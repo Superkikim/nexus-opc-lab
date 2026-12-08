@@ -21,7 +21,7 @@ Applications run on top of the stack, and rely on the same automation and monito
 Two sets of tools cover all the layers:
 
 - **Automation:** OpenTofu creates the virtual machines and the OpenStack instances. Ansible installs and configures everything else; OpenStack is deployed with Kolla-Ansible.
-- **Monitoring:** Prometheus collects the metrics. Grafana displays them.
+- **Monitoring:** Prometheus collects the metrics, Loki the logs. Grafana displays them.
 
 ## Hardware
 

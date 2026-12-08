@@ -1,6 +1,6 @@
 # Workflow
 
-One command builds the lab on one machine, from bare metal to monitoring.
+One command builds the lab on one machine, from bare metal to Kubernetes.
 
 > **Status:** steps 0 to 4 are available. The others are planned.
 
@@ -14,8 +14,8 @@ flowchart TD
         D["Debian and Proxmox VE"] --> E["Virtual machines"]
         E --> F["Ceph"]
         F --> G["OpenStack"]
-        G --> H["Kubernetes"]
-        H --> I["Monitoring"]
+        G --> H["Monitoring"]
+        H --> I["Kubernetes"]
     end
     C --> D
 ```
@@ -29,10 +29,20 @@ flowchart TD
 | 2 | [Create the virtual machines](steps/virtual-machines.md) | Servers for Ceph and OpenStack |
 | 3 | [Install Ceph](steps/ceph.md) | Storage |
 | 4 | [Install OpenStack](steps/openstack.md) | A private cloud |
-| 5 | Install Kubernetes | Applications can be deployed |
-| 6 | Install Prometheus and Grafana | The lab is monitored |
+| 5 | [Install the monitoring](steps/monitoring.md) | One page shows how the lab is doing |
+| 6 | Install Kubernetes | Applications can be deployed |
 
 Steps without a link are not documented yet.
+
+## Reach the lab
+
+When it ends, `./deploy` shows the addresses of the lab's web pages. They are on the lab's own [network](architecture.md#network), to which it connects your computer. It may ask for your computer's password.
+
+After your computer restarts, connect it again:
+
+```sh
+./deploy --connect
+```
 
 ## If it stops
 

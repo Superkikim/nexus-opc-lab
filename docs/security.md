@@ -25,6 +25,8 @@ The virtual machines, Ceph and OpenStack are on the lab's own network. The machi
 
 OpenStack's web interface and API are encrypted. The password of `admin` is in the data directory.
 
+Grafana is encrypted, and its password is in the data directory. Prometheus and Loki, which have no password, only answer to the lab's network. The agent on each server can read all its logs, but is not root.
+
 Ceph has its own SSH key, to manage its virtual machines. The password of its web interface is in the data directory.
 
 OpenTofu has its own account in Proxmox VE, limited to virtual machines. Its token is in the data directory.

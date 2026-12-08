@@ -12,17 +12,9 @@ Nothing to run: `./deploy` continues from step 3. This is the longest step: up t
 
 If it stops, run it again: it continues where it stopped.
 
-At the end, `./deploy` connects your computer to the lab's [network](../architecture.md#network). It may ask for your computer's password.
-
-After your computer restarts, connect it again:
-
-```sh
-./deploy --connect
-```
-
 ## Check
 
-`./deploy` shows OpenStack's address when it ends. Open it in a browser, and accept its certificate: the login page appears.
+`./deploy` shows OpenStack's address when it ends. Open it in a browser, and accept its certificate: the login page appears. Your computer must be [connected to the lab](../workflow.md#reach-the-lab).
 
 The user is `admin`. Its password is `openstack_password` in `secrets.json`, in the [data directory](../workflow.md#where-your-data-goes).
 
@@ -61,4 +53,4 @@ To reach an instance, give it a floating IP: an address of the `external` networ
 
 ---
 
-Back to the [workflow](../workflow.md)
+Next: [Install the monitoring](monitoring.md)
