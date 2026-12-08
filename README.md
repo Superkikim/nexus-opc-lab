@@ -4,7 +4,7 @@
 
 The goal is an automated deployment, from bare metal to a Kubernetes cluster ready to run applications, documented so that anyone can rebuild it.
 
-> **Status:** early stage. The deployment is being built step by step: it reaches Ceph.
+> **Status:** early stage. The deployment is being built step by step: it reaches OpenStack.
 
 ![Architecture](docs/architecture.svg)
 
@@ -25,7 +25,7 @@ The goal is an automated deployment, from bare metal to a Kubernetes cluster rea
 | 1 | Debian and Proxmox VE installed, remotely over SSH | Ansible | Available |
 | 2 | Virtual machines created | OpenTofu, Ansible | Available |
 | 3 | Ceph storage cluster | Ansible | Available |
-| 4 | OpenStack cloud, using Ceph for storage | Kolla-Ansible | Planned |
+| 4 | OpenStack cloud, using Ceph for storage | Kolla-Ansible | Available |
 | 5 | Kubernetes cluster, on OpenStack instances | OpenTofu, Ansible | Planned |
 | 6 | Monitoring with Prometheus and Grafana | Ansible | Planned |
 
