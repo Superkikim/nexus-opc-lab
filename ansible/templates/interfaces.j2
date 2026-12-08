@@ -18,9 +18,9 @@ iface {{ lan_bridge }} inet static
 # Internet through the machine's own address (NAT).
 auto {{ internal_bridge }}
 iface {{ internal_bridge }} inet static
-    address {{ internal_network }}.1/24
+    address {{ internal_gateway }}/{{ internal_network | split('/') | last }}
     bridge-ports none
     bridge-stp off
     bridge-fd 0
     post-up echo 1 > /proc/sys/net/ipv4/ip_forward
-    post-up iptables -t nat -C POSTROUTING -s {{ internal_network }}.0/24 -o {{ lan_bridge }} -j MASQUERADE 2>/dev/null || iptables -t nat -A POSTROUTING -s {{ internal_network }}.0/24 -o {{ lan_bridge }} -j MASQUERADE
+    post-up iptables -t nat -C POSTROUTING -s {{ internal_network }} -o {{ lan_bridge }} -j MASQUERADE 2>/dev/null || iptables -t nat -A POSTROUTING -s {{ internal_network }} -o {{ lan_bridge }} -j MASQUERADE

@@ -20,7 +20,7 @@ locals {
     for i, hdd in var.hdds : "ceph${i + 1}" => {
       group  = "ceph"
       number = 41 + i
-      lan    = 0
+      cards  = 1
       cores  = 2
       memory = i < local.ssds ? 8 : 5
       disk   = 20
@@ -32,12 +32,12 @@ locals {
     }
   }
 
-  # OpenStack and monitoring. null: what the others leave. The controller is also
-  # on the local network, twice: for OpenStack itself, and for its instances.
+  # OpenStack and monitoring. null: what the others leave. The controller has a
+  # second network card, for OpenStack's instances.
   others = {
-    controller = { group = "openstack", number = 11, lan = 2, cores = 4, memory = 16, disk = null, hdd = null, ssd_disks = [] }
-    compute    = { group = "openstack", number = 21, lan = 0, cores = floor(var.cores * 3 / 4), memory = null, disk = 40, hdd = null, ssd_disks = [] }
-    monitoring = { group = "monitoring", number = 31, lan = 0, cores = 2, memory = 4, disk = 40, hdd = null, ssd_disks = [] }
+    controller = { group = "openstack", number = 11, cards = 2, cores = 4, memory = 16, disk = null, hdd = null, ssd_disks = [] }
+    compute    = { group = "openstack", number = 21, cards = 1, cores = floor(var.cores * 3 / 4), memory = null, disk = 40, hdd = null, ssd_disks = [] }
+    monitoring = { group = "monitoring", number = 31, cards = 1, cores = 2, memory = 4, disk = 40, hdd = null, ssd_disks = [] }
   }
 
   planned     = merge(local.ceph, local.others)
@@ -50,6 +50,8 @@ locals {
       disk   = vm.disk != null ? vm.disk : local.disk_left
     })
   }
+
+  addresses = { for name, vm in local.vms : name => cidrhost(var.internal_network, vm.number) }
 }
 
 # --- Their system ----------------------------------------------------------------
@@ -101,14 +103,10 @@ resource "proxmox_virtual_environment_vm" "vm" {
     dedicated = each.value.memory * 1024
   }
 
-  network_device {
-    bridge = var.internal_bridge
-  }
-
   dynamic "network_device" {
-    for_each = range(each.value.lan)
+    for_each = range(each.value.cards)
     content {
-      bridge = var.lan_bridge
+      bridge = var.internal_bridge
     }
   }
 
@@ -150,8 +148,8 @@ resource "proxmox_virtual_environment_vm" "vm" {
 
     ip_config {
       ipv4 {
-        address = "${var.internal_network}.${each.value.number}/24"
-        gateway = "${var.internal_network}.1"
+        address = "${local.addresses[each.key]}/${split("/", var.internal_network)[1]}"
+        gateway = var.internal_gateway
       }
     }
 

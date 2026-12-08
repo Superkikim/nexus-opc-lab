@@ -50,18 +50,18 @@ variable "debian_image" {
   type        = object({ url = string, sha512 = string })
 }
 
-variable "lan_bridge" {
-  description = "Bridge to the local network"
-  type        = string
-}
-
 variable "internal_bridge" {
   description = "Bridge of the internal network"
   type        = string
 }
 
 variable "internal_network" {
-  description = "Internal network, without its last number"
+  description = "Internal network"
+  type        = string
+}
+
+variable "internal_gateway" {
+  description = "Address of the machine on the internal network"
   type        = string
 }
 

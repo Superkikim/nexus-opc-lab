@@ -3,9 +3,10 @@
 # The bridge to the local network.
 lan_bridge: vmbr0
 
-# The internal network of the virtual machines, without its last number. The
-# machine itself is number 1.
-internal_network: 10.77.0
+# The internal network: the same in every lab. The machine itself is its gateway.
+internal_prefix: 10.77.0
+internal_network: "{{ internal_prefix }}.0/24"
+internal_gateway: "{{ internal_prefix }}.1"
 internal_bridge: vmbr1
 
 # On the SSDs: the LVM group of the mirror, and the name of Ceph's partition.
@@ -21,6 +22,9 @@ ssd_storages: [ssd1, ssd2]
 debian_image:
   url: https://cloud.debian.org/images/cloud/trixie/20261130-2678/debian-13-generic-amd64-20261130-2678.qcow2
   sha512: 34df5beb4e112480ee30c205083cc0890ca2b9f27471b15dcf183799c3c5a547ce0b5fa75fcf1447a353ba077a9da1fee2820ef147027a977c57ffc3f8fe7af0
+
+# The description of the machine, for OpenTofu.
+description_file: "{{ data_dir }}/opentofu/machine.tfvars.json"
 
 # The virtual machines, as OpenTofu created them. Debian names their disks after
 # their place in Proxmox VE, which OpenTofu chose.
@@ -43,6 +47,13 @@ default_class: standard
 openstack_release: "2026.1"
 kolla_version: 22.2.0
 ceph_openstack_user: openstack
+
+# OpenStack's addresses: for itself, to reach it, and those of the instances.
+openstack_ips:
+  internal: "{{ internal_prefix }}.9"
+  api: "{{ internal_prefix }}.10"
+  first: "{{ internal_prefix }}.100"
+  last: "{{ internal_prefix }}.199"
 
 # Start a long task: log it, and show the end of the log if it fails.
 log_task: |

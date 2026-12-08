@@ -13,7 +13,6 @@
 
   vars:
     local_dir: "{{ data_dir }}/opentofu"
-    description_file: "{{ local_dir }}/machine.tfvars.json"
     tofu_user: opentofu@pve
     # What OpenTofu may do: manage virtual machines, nothing else.
     tofu_privileges: >-
@@ -129,9 +128,9 @@
           vms_storage: "{{ vms_storage }}"
           ssd_storages: "{{ ssd_storages }}"
           debian_image: "{{ debian_image }}"
-          lan_bridge: "{{ lan_bridge }}"
           internal_bridge: "{{ internal_bridge }}"
           internal_network: "{{ internal_network }}"
+          internal_gateway: "{{ internal_gateway }}"
           dns_servers: "{{ net.dns | split }}"
           dns_domain: "{{ net.domain or 'lan' }}"
       delegate_to: localhost

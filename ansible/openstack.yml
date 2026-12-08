@@ -1,25 +1,14 @@
 # Install OpenStack with Kolla-Ansible, which runs on the controller and talks to
 # the compute node. See docs/steps/openstack.md.
 #
-# Hosts: controller, compute, a Ceph virtual machine, the machine itself.
+# Hosts: controller, compute, a Ceph virtual machine.
 #
 # Variables:
 #   data_dir            local data directory
 #   log                 log of the long tasks
-#   openstack_ips       addresses on the local network: controller (its own), api
-#                       (to reach OpenStack), first and last (of the instances)
 #   openstack_password  password of admin
 
 # --- What OpenStack relies on --------------------------------------------------
-
-- name: Read the local network
-  hosts: all[3]
-  gather_facts: false
-  vars_files: [vars.yml]
-
-  tasks:
-    - name: Read the network configuration
-      ansible.builtin.include_tasks: tasks/read-network.yml
 
 - name: Give OpenStack an access to Ceph
   hosts: all[2]
@@ -90,16 +79,15 @@
   vars_files: [vars.yml]
 
   vars:
-    net: "{{ hostvars[groups.all[3]].net }}"
-    # The interfaces of the controller: on the internal network, then on the local
-    # network, for OpenStack itself and for its instances.
-    internal_interface: eth0
-    lan_interface: eth1
-    instances_interface: eth2
+    # The interfaces of the controller: for OpenStack itself, and for its instances.
+    openstack_interface: eth0
+    instances_interface: eth1
     kolla_dir: /opt/kolla
     inventory_file: /etc/kolla/inventory
     # This file exists once OpenStack is installed with its current configuration.
     openstack_installed: /etc/kolla/nexus-opc-lab
+    # The network that makes instances reachable.
+    instances_network: external
     flavors:
       small: { cores: 2, memory: 2, disk: 20 }
       medium: { cores: 2, memory: 4, disk: 20 }
@@ -108,17 +96,30 @@
   tasks:
     # --- The controller ----------------------------------------------------
 
-    - name: Configure the controller's interfaces on the local network
+    - name: Find the network card of the instances
+      ansible.builtin.shell: |
+        for card in /sys/class/net/*; do
+            if [ -e "$card/device" ] && [ "${card##*/}" != {{ openstack_interface }} ]; then cat "$card/address"; fi
+        done
+      register: cards
+      changed_when: false
+      failed_when: cards.stdout_lines | length != 1
+
+    # OpenStack needs it on, without an address.
+    - name: Configure the interface of the instances
       ansible.builtin.copy:
         dest: /etc/netplan/60-lab.yaml
-        content: "{{ {'network': {'version': 2, 'ethernets': {lan_interface: card | combine(cards.0, {'addresses': [address]}), instances_interface: card | combine(cards.1)}}} | to_nice_json }}\n"
+        content: "{{ {'network': {'version': 2, 'ethernets': {instances_interface: card}}} | to_nice_json }}\n"
         mode: "0600"
       vars:
-        card: { dhcp4: false, dhcp6: false, accept-ra: false, link-local: [], optional: true }
-        address: "{{ openstack_ips.controller }}/{{ net.network | split('/') | last }}"
-        cards:
-          - { match: { macaddress: "{{ vms[inventory_hostname].lan_macs[0] | lower }}" }, set-name: "{{ lan_interface }}" }
-          - { match: { macaddress: "{{ vms[inventory_hostname].lan_macs[1] | lower }}" }, set-name: "{{ instances_interface }}" }
+        card:
+          match: { macaddress: "{{ cards.stdout }}" }
+          set-name: "{{ instances_interface }}"
+          dhcp4: false
+          dhcp6: false
+          accept-ra: false
+          link-local: []
+          optional: true
       register: interfaces
 
     - name: Apply this configuration
@@ -127,7 +128,7 @@
       changed_when: true
 
     - name: Check this configuration
-      ansible.builtin.shell: ip -br addr show dev {{ lan_interface }} | grep -F {{ openstack_ips.controller }} && ip link show up dev {{ instances_interface }} | grep .
+      ansible.builtin.shell: ip link show up dev {{ instances_interface }} | grep .
       register: checked
       until: checked.rc == 0
       retries: 15
@@ -313,12 +314,12 @@
             openstack volume type create --property volume_backend_name={{ class }} {{ class }}
         fi
         {% endfor %}
-        if missing network show lan; then
-            openstack network create --external --provider-network-type flat --provider-physical-network physnet1 lan
+        if missing network show {{ instances_network }}; then
+            openstack network create --external --provider-network-type flat --provider-physical-network physnet1 {{ instances_network }}
         fi
-        if missing subnet show lan; then
-            openstack subnet create --network lan --subnet-range {{ net.network }} --gateway {{ net.gateway }} \
-                --allocation-pool start={{ openstack_ips.first }},end={{ openstack_ips.last }} --no-dhcp lan
+        if missing subnet show {{ instances_network }}; then
+            openstack subnet create --network {{ instances_network }} --subnet-range {{ internal_network }} --gateway {{ internal_gateway }} \
+                --allocation-pool start={{ openstack_ips.first }},end={{ openstack_ips.last }} --no-dhcp {{ instances_network }}
         fi
         {% for name, flavor in flavors.items() %}
         if missing flavor show {{ name }}; then

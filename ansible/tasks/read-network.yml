@@ -9,7 +9,7 @@
     echo "gateway=$(ip -4 route show default | awk '{ print $3; exit }')"
     address=$(ip -4 -o addr show dev "$interface" scope global | awk '{ print $4; exit }')
     echo "address=$address"
-    echo "network=$(python3 -c 'import ipaddress, sys; print(ipaddress.ip_interface(sys.argv[1]).network)' "$address")"
+    echo "conflict=$(python3 -c 'import ipaddress, sys; a, b = (ipaddress.ip_interface(n).network for n in sys.argv[1:]); print(a.overlaps(b))' "$address" {{ internal_network }})"
     echo "mac=$(cat "/sys/class/net/$interface/address")"
     echo "dns=$(awk '$1 == "nameserver" { printf "%s ", $2 }' /etc/resolv.conf)"
     echo "domain=$(awk '$1 == "domain" || $1 == "search" { print $2; exit }' /etc/resolv.conf)"
@@ -33,24 +33,9 @@
 
 - name: Check that the internal network is not already the local one
   ansible.builtin.assert:
-    that: not net.address.startswith(internal_network ~ '.')
-    fail_msg: "The local network already uses {{ internal_network }}.x: change internal_network in ansible/vars.yml."
+    that: net.conflict == 'False'
+    fail_msg: "The local network already uses {{ internal_network }}: change internal_prefix in ansible/vars.yml."
     quiet: true
-
-- name: Check that OpenStack's addresses belong to the local network
-  ansible.builtin.shell: |
-    python3 - <<'EOF'
-    import ipaddress, sys
-    network = ipaddress.ip_network("{{ net.network }}")
-    first, last = (ipaddress.ip_address(a) for a in ("{{ openstack_ips.controller }}", "{{ openstack_ips.last }}"))
-    if first <= network.network_address or last >= network.broadcast_address:
-        sys.exit("%s-%s is not in the local network, %s." % (first, last, network))
-    for used in ("{{ net.address | split('/') | first }}", "{{ net.gateway }}", "{{ ip | default('') }}"):
-        if used and first <= ipaddress.ip_address(used) <= last:
-            sys.exit("%s-%s includes %s, which is already used." % (first, last, used))
-    EOF
-  check_mode: false
-  changed_when: false
 
 - name: Use the address given with --ip
   when:
