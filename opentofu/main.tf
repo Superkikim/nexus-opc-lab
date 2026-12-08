@@ -153,8 +153,8 @@ resource "proxmox_virtual_environment_vm" "vm" {
   serial_device {}
 
   lifecycle {
-    # Never erase a virtual machine by accident. To rebuild one, remove it in
-    # Proxmox VE, then run deploy.
+    # Never erase a virtual machine by accident. To rebuild one, except Ceph's,
+    # remove it in Proxmox VE, then run deploy.
     prevent_destroy = true
 
     # Disks are only created: their HDD, added later, must stay.

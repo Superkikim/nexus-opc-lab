@@ -46,8 +46,8 @@ There is one Ceph virtual machine per HDD.
 
 The hardware is read once, the first time: if a disk fails later, the virtual machines stay as they are.
 
-OpenTofu never erases a virtual machine. To rebuild one, remove it in Proxmox VE, then run `./deploy --skip-boot`.
+OpenTofu never erases a virtual machine. To rebuild one, remove it in Proxmox VE, then run `./deploy --skip-boot`. This does not work for Ceph's: they hold data.
 
 ---
 
-Back to the [workflow](../workflow.md)
+Next: [Install Ceph](ceph.md)

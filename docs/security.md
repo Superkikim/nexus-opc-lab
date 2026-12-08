@@ -21,6 +21,8 @@ ssh -F local_resources/data/ssh/config 192.168.1.50
 
 The virtual machines also have an `opc` account, which only accepts the lab's key. They are reached through the machine, not from the local network.
 
+Ceph has its own SSH key, to manage its virtual machines. Its web interface is only reachable through SSH; its password is in the data directory.
+
 OpenTofu has its own account in Proxmox VE, limited to virtual machines. Its token is in the data directory.
 
 ## Protection

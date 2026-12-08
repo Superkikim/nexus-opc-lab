@@ -27,7 +27,7 @@ flowchart TD
 | 0 | [Boot the machine](steps/boot.md) | The machine is reachable over SSH |
 | 1 | [Install Debian and Proxmox VE](steps/debian-proxmox.md) | The Proxmox VE web interface answers |
 | 2 | [Create the virtual machines](steps/virtual-machines.md) | Servers for Ceph and OpenStack |
-| 3 | Install Ceph | Storage |
+| 3 | [Install Ceph](steps/ceph.md) | Storage |
 | 4 | Install OpenStack | A private cloud |
 | 5 | Install Kubernetes | Applications can be deployed |
 | 6 | Install Prometheus and Grafana | The lab is monitored |
