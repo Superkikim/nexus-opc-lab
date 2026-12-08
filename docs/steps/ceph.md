@@ -10,11 +10,7 @@
 
 Nothing to run: `./deploy` continues from step 2.
 
-To start again from here later:
-
-```sh
-./deploy --skip-boot
-```
+If it stops, run it again: it continues where it stopped.
 
 ## Check
 

@@ -28,10 +28,13 @@ die() {
 
 usage() {
     cat <<'EOF'
-Usage: ./deploy [--ip ADDRESS] [--name NAME] [--skip-boot]
+Usage: ./deploy [--ip ADDRESS] [--name NAME] [--reinstall]
        ./deploy --connect
 
 Deploy the lab on one machine. See docs/workflow.md.
+
+If it stops before the end, run it again: it continues where it stopped, and
+remembers --ip and --name.
 
 Options:
   --ip ADDRESS  Fixed address of the machine: a free one of the local network,
@@ -39,8 +42,7 @@ Options:
                 received from DHCP, to reserve on the DHCP server)
   --name NAME   Name of the machine, set when it is installed
                 (default: nexus-opc-lab)
-  --skip-boot   Continue with the machine of the previous run, without booting
-                it again: installed, or still booted on the USB key
+  --reinstall   Start again from the USB key: everything on the machine is erased
   --connect     Only connect this computer to the lab: needed after it restarts
   -h, --help    Show this help
 EOF
@@ -54,7 +56,7 @@ usage_error() {
 
 ip=""
 name=""
-skip_boot=""
+reinstall=""
 connect=""
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -72,7 +74,7 @@ while [ "$#" -gt 0 ]; do
             name="$2"
             shift
             ;;
-        --skip-boot) skip_boot=1 ;;
+        --reinstall) reinstall=1 ;;
         --connect) connect=1 ;;
         -h | --help)
             usage
@@ -259,25 +261,60 @@ if [ -n "$connect" ]; then
     exit 0
 fi
 
-# Is Debian already installed? If it just was, only root can connect.
-installed=""
-if [ -n "$skip_boot" ] && [ -f "$address_file" ]; then
-    address="$(cat "$address_file")"
-    if current="$(on_machine "$lab_ssh" opc hostname 2>/dev/null ||
-        on_machine "$lab_ssh" root hostname 2>/dev/null)"; then
-        installed=1
-        printf 'Debian is already installed at %s.\n' "$address"
-        if [ -n "$name" ] && [ "$name" != "$current" ]; then
-            die "the machine is already installed as $current: --name only works with a new installation."
+# The address of the machine, once booted on the USB key and approved.
+approved_address() {
+    python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["address"])' "$machine"
+}
+
+# Remember an option for the next runs, and show its current value.
+# Arguments: option, value (empty if not given this time).
+remember() {
+    local file="$DATA_DIR/options/$1"
+    if [ -n "$2" ]; then
+        mkdir -p "$DATA_DIR/options"
+        printf '%s\n' "$2" >"$file"
+    fi
+    if [ -f "$file" ]; then
+        cat "$file"
+    fi
+}
+
+# Where did the previous run stop? Never install again by surprise: an installed
+# machine that does not answer may only be off.
+state=""
+if [ -z "$reinstall" ]; then
+    if [ -f "$address_file" ]; then
+        address="$(cat "$address_file")"
+        # If Debian was just installed, only root can connect.
+        if current="$(on_machine "$lab_ssh" opc hostname 2>/dev/null ||
+            on_machine "$lab_ssh" root hostname 2>/dev/null)"; then
+            state=installed
+            printf 'Debian is already installed at %s.\n' "$address"
+            if [ -n "$name" ] && [ "$name" != "$current" ]; then
+                die "the machine is already installed as $current: --name only works with a new installation."
+            fi
         fi
+    fi
+    if [ -z "$state" ] && [ -f "$machine" ]; then
+        address="$(approved_address)"
+        if on_machine "$seed_ssh" seed sudo -n true 2>/dev/null; then
+            state=booted
+            printf 'The machine is already booted on the USB key.\n'
+        fi
+    fi
+    if [ -z "$state" ] && [ -f "$address_file" ]; then
+        die "the machine installed at $(cat "$address_file") does not answer. Check that it is on, then run ./deploy again. To install it again, which erases everything: ./deploy --reinstall"
     fi
 fi
 
-if [ -z "$installed" ]; then
+ip="$(remember ip "$ip")"
+name="$(remember name "$name")"
+
+if [ "$state" != installed ]; then
 
     # --- Step 0: boot the machine --------------------------------------------
 
-    if [ -z "$skip_boot" ]; then
+    if [ "$state" != booted ]; then
         # Create a USB key the first time only, then use the keys already
         # created.
         command=create
@@ -285,10 +322,8 @@ if [ -z "$installed" ]; then
             command=receiver
         fi
         nexus-seed/nexus-seed "$command" --once --data-dir "$DATA_DIR" || exit $?
-    elif [ ! -f "$machine" ]; then
-        die "no machine approved yet: run ./deploy without --skip-boot."
     fi
-    address="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["address"])' "$machine")"
+    address="$(approved_address)"
 
     # The machine opens SSH a few seconds after its approval.
     wait_for_machine "$seed_ssh" seed "$SSH_TIMEOUT" sudo -n true
@@ -302,7 +337,6 @@ if [ -z "$installed" ]; then
 
     # --- Step 1: install Debian ----------------------------------------------
 
-    rm -f "$address_file"
     playbook "$seed_ssh" seed debian.yml
     # The virtual machines of a previous installation were erased.
     rm -rf "$tofu_dir" "$openstack_dir" "$ssh_dir/vms" "$ssh_dir/known_hosts_vms"

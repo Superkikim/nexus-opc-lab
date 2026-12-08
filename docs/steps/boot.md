@@ -33,7 +33,7 @@ Leave the USB key plugged in until Debian is installed.
 
 The machine keeps the address it receives from DHCP: reserve it on your DHCP server.
 
-To continue after an error, without booting the machine again, use `./deploy --skip-boot`.
+If `./deploy` stops, run it again: see [If it stops](../workflow.md#if-it-stops).
 
 ## Options
 
@@ -41,6 +41,8 @@ To continue after an error, without booting the machine again, use `./deploy --s
 |---|---|---|
 | The machine's address: a free one, that your DHCP server does not assign | `--ip 192.168.1.50` | The one received from DHCP |
 | Its name | `--name my-lab` | `nexus-opc-lab` |
+
+`./deploy` remembers them: give them only once.
 
 ## How it works
 

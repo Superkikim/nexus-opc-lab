@@ -20,10 +20,10 @@ Why the lab is built this way.
 | Decision | Why |
 |---|---|
 | nexus-seed boots the machine | It already brings a bare machine under control over SSH. It stays a separate project, used as a dependency. |
-| One command, few questions | The only manual part is booting and approving the machine. |
+| One command, few questions | The only manual part is booting and approving the machine. If something fails, the same command continues. It never installs the machine again unless asked to. |
 | The repository is universal | Anyone can clone it and deploy the same lab. Configuration, secrets and state stay out of Git, in a data directory. |
 | One data directory = one lab = one machine | Nothing to choose, nothing overwritten. A second machine uses another directory. |
 | `opc` administers the machine, not root | Root cannot be reached from the network, and what `opc` does with `sudo` is logged. Its `sudo` needs no password, for Ansible. |
 | OpenStack uses ready-made images | Kolla publishes them for tests only: a production cloud builds its own. For a lab, they save hours. |
 | These images are Rocky Linux's, on Debian servers | A new Ceph cluster only accepts AES-256 keys, because of [a flaw](https://docs.openstack.org/security-notes/OSSN-0108.html) in the older ones. The Ceph client of the Debian images does not know them yet. |
-| Rebuild rather than repair | Starting again from the USB key gives the same lab. |
+| Rebuild rather than repair | `./deploy --reinstall` gives the same lab, from the USB key. |

@@ -10,11 +10,7 @@
 
 Nothing to run: `./deploy` continues from step 3. This is the longest step: up to an hour.
 
-To start again from here later:
-
-```sh
-./deploy --skip-boot
-```
+If it stops, run it again: it continues where it stopped.
 
 At the end, `./deploy` connects your computer to the lab's [network](../architecture.md#network). It may ask for your computer's password.
 

@@ -34,6 +34,22 @@ flowchart TD
 
 Steps without a link are not documented yet.
 
+## If it stops
+
+Run it again. It continues where it stopped:
+
+```sh
+./deploy
+```
+
+To start from scratch, with the USB key:
+
+```sh
+./deploy --reinstall
+```
+
+**This erases everything on the machine.**
+
 ## Where your data goes
 
 Everything specific to your lab goes into one data directory: `local_resources/data` by default, ignored by Git.
