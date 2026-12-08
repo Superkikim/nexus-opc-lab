@@ -4,7 +4,7 @@
 
 The goal is an automated deployment, from bare metal to a Kubernetes cluster ready to run applications, documented so that anyone can rebuild it.
 
-> **Status:** early stage. The deployment is being built step by step: it reaches Proxmox VE.
+> **Status:** early stage. The deployment is being built step by step: it reaches the virtual machines.
 
 ![Architecture](docs/architecture.svg)
 
@@ -23,7 +23,7 @@ The goal is an automated deployment, from bare metal to a Kubernetes cluster rea
 |---|---|---|---|
 | 0 | Machine booted on a live system, reachable over SSH | [nexus-seed 0.1.1](https://github.com/Superkikim/nexus-seed/releases/tag/0.1.1) | Available |
 | 1 | Debian and Proxmox VE installed, remotely over SSH | Ansible | Available |
-| 2 | Virtual machines created | OpenTofu, Ansible | In progress |
+| 2 | Virtual machines created | OpenTofu, Ansible | Available |
 | 3 | Ceph storage cluster | Ansible | Planned |
 | 4 | OpenStack cloud, using Ceph for storage | Kolla-Ansible | Planned |
 | 5 | Kubernetes cluster, on OpenStack instances | OpenTofu, Ansible | Planned |

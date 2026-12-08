@@ -2,7 +2,7 @@
 
 One command builds the lab on one machine, from bare metal to monitoring.
 
-> **Status:** steps 0 and 1 are available, step 2 is in progress. The others are planned.
+> **Status:** steps 0 to 2 are available. The others are planned.
 
 ```mermaid
 flowchart TD
