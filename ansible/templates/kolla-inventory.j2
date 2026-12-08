@@ -1,8 +1,9 @@
 # Written by nexus-opc-lab.
 
+# Kolla-Ansible runs on the controller, but manages it with the system's Python.
 {% for role in ['control', 'network', 'monitoring', 'storage'] %}
 [{{ role }}]
-{{ inventory_hostname }} ansible_connection=local
+{{ inventory_hostname }} ansible_connection=local ansible_python_interpreter=/usr/bin/python3
 
 {% endfor %}
 [compute]
