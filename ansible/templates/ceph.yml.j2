@@ -1,0 +1,31 @@
+{# The Ceph cluster: its virtual machines, and the disks it uses. #}
+{% for name in ansible_play_hosts_all %}
+---
+service_type: host
+hostname: {{ name }}
+addr: {{ vms[name].address }}
+{% if loop.first %}
+labels: [_admin]
+{% endif %}
+{% endfor %}
+---
+service_type: mgr
+placement:
+  hosts: {{ ansible_play_hosts_all[:2] | to_json }}
+{% for class in ceph_classes.values() %}
+{% set hosts = vms | dict2items | selectattr('value.disks.' ~ class.disks, 'defined') | map(attribute='key') | list %}
+{% set disks = vms[hosts | first].disks %}
+---
+service_type: osd
+service_id: {{ class.disks }}
+placement:
+  hosts: {{ hosts | to_json }}
+spec:
+  crush_device_class: {{ class.disks }}
+  data_devices:
+    paths: ["{{ disk_path }}{{ disks[class.disks] }}"]
+{% if class.disks == 'hdd' %}
+  db_devices:
+    paths: ["{{ disk_path }}{{ disks.journal }}"]
+{% endif %}
+{% endfor %}

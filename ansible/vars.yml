@@ -18,3 +18,12 @@ ssd_storages: [ssd1, ssd2]
 # their place in Proxmox VE, which OpenTofu chose.
 vms: "{{ lookup('file', data_dir ~ '/opentofu/vms.json') | from_json }}"
 disk_path: /dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-
+
+# Ceph, and its installer: https://docs.ceph.com/en/latest/releases/
+ceph_version: 20.2.5
+cephadm_sha256: 4cc603527d44ad8e753e1ed8a8e65cdcc05584fed74d1407425e0ae17ae13f55
+
+# Ceph's storage classes: their disks, and the number of copies.
+ceph_classes:
+  fast: { disks: ssd, copies: 2 }
+  standard: { disks: hdd, copies: 3 }

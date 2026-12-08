@@ -3,7 +3,8 @@
 # Deploy the lab on one machine. See docs/workflow.md.
 #
 # For now: boots the machine with nexus-seed, installs Debian and Proxmox VE,
-# then creates the virtual machines. ALL the disks of the machine are erased.
+# creates the virtual machines, then installs Ceph. ALL the disks of the machine
+# are erased.
 
 set -euo pipefail
 
@@ -16,6 +17,9 @@ readonly RESTART_TIMEOUT=600
 
 # Log of the long tasks on the machine, followed by scripts/progress.
 readonly LOG=/var/log/lab-install.log
+
+# Port of Ceph's web interface.
+readonly CEPH_PORT=8443
 
 die() {
     printf 'deploy: error: %s\n' "$*" >&2
@@ -133,14 +137,14 @@ Host *
     StrictHostKeyChecking yes
 EOF
 
-# The passwords of the machine, made once.
+# The passwords of the machine and of Ceph, made once.
 secrets="$DATA_DIR/secrets.json"
 python3 - "$secrets" <<'EOF'
 import json, os, secrets, sys
 
 path = sys.argv[1]
 values = json.load(open(path)) if os.path.exists(path) else {}
-missing = [name for name in ("root_password", "opc_password") if name not in values]
+missing = [name for name in ("root_password", "opc_password", "ceph_password") if name not in values]
 if missing:
     values.update({name: secrets.token_urlsafe(18) for name in missing})
     with open(path + ".new", "w") as file:
@@ -197,13 +201,14 @@ wait_for_machine() {
     printf ' ready.\n'
 }
 
-# Run a playbook, showing the progress of the machine's long tasks.
+# Run a playbook, showing the progress of its long tasks on the first host.
 # Arguments: SSH configuration, user, playbook, and the hosts to run it on,
 # separated by commas (default: the machine).
 playbook() {
-    scripts/progress "$1" "$address" "$LOG" &
+    local hosts="${4:-$address}"
+    scripts/progress "$1" "${hosts%%,*}" "$LOG" &
     progress=$!
-    "$venv/bin/ansible-playbook" -i "${4:-$address}," -u "$2" --ssh-common-args="-F '$1'" \
+    "$venv/bin/ansible-playbook" -i "$hosts," -u "$2" --ssh-common-args="-F '$1'" \
         -e "@$secrets" \
         -e "{\"log\": \"$LOG\", \"data_dir\": \"$DATA_DIR\", \"ssh_dir\": \"$ssh_dir\", \"ip\": \"$ip\", \"machine_name\": \"${name:-nexus-opc-lab}\"}" \
         "ansible/$3"
@@ -326,9 +331,15 @@ for name, vm in json.load(open(path)).items():
 """)
 EOF
 vms="$(python3 -c 'import json, sys; print(",".join(json.load(open(sys.argv[1]))))' "$tofu_dir/vms.json")"
+# Ceph's virtual machines have the HDDs.
+ceph_vms="$(python3 -c 'import json, sys; print(",".join(name for name, vm in json.load(open(sys.argv[1])).items() if vm["hdd"]))' "$tofu_dir/vms.json")"
 
 playbook "$lab_ssh" opc vms-disks.yml
 playbook "$lab_ssh" opc vms.yml "$vms"
+
+# --- Step 3: install Ceph --------------------------------------------------------
+
+playbook "$lab_ssh" opc ceph.yml "$ceph_vms"
 
 cat <<EOF
 
@@ -336,13 +347,20 @@ The virtual machines are ready: ${vms//,/, }
 
   SSH       ssh -F "$lab_ssh" ${vms%%,*}
 
+Ceph: https://localhost:$CEPH_PORT, while this command runs:
+
+  ssh -F "$lab_ssh" -N -L $CEPH_PORT:localhost:$CEPH_PORT ${ceph_vms%%,*}
+
+  User      opc
+  Password  ceph_password, in $secrets
+
 Proxmox VE: https://$address:8006
 
   User      opc (Linux PAM)
   Password  opc_password, in $secrets
   SSH       ssh -F "$lab_ssh" $address
 
-The browser warns about the certificate: it is the machine's own, accept it.
+The browser warns about the certificates: they are the lab's own, accept them.
 EOF
 if [ -z "$ip" ]; then
     printf '\nReserve the address %s on your DHCP server, or use --ip.\n' "$address"

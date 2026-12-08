@@ -1,0 +1,198 @@
+# Install Ceph. Run on its virtual machines, through the machine: the first one
+# creates the cluster, then adds the others. See docs/steps/ceph.md.
+#
+# Variables:
+#   data_dir       local data directory
+#   log            log of the long tasks
+#   ceph_password  password of Ceph's web interface
+
+- name: Install Ceph
+  hosts: all
+  gather_facts: false
+  become: true
+  # What runs once runs on the first virtual machine, never on another one.
+  any_errors_fatal: true
+  vars_files: [vars.yml]
+
+  vars:
+    ceph_image: quay.io/ceph/ceph:v{{ ceph_version }}
+    # This file exists on the first virtual machine once the cluster does.
+    cluster_created: /etc/ceph/nexus-opc-lab
+    # One per disk: an OSD.
+    osd_count: "{{ vms.values() | map(attribute='disks') | map('list') | flatten | select('in', ceph_classes.values() | map(attribute='disks') | list) | length }}"
+    # Memory of an OSD, in GiB. Ceph would choose too much for these virtual machines.
+    osd_memory: 2
+    # Start a long task: log it, and show the end of the log if it fails.
+    log_task: |
+      exec 3>&2 >>{{ log }} 2>&1
+      trap '[ "$?" = 0 ] || tail -n 20 {{ log }} >&3' EXIT
+      set -e
+
+  tasks:
+    # --- The software ------------------------------------------------------
+
+    - name: Install what Ceph needs (a few minutes)
+      ansible.builtin.apt:
+        name: [podman, lvm2]
+        update_cache: true
+        cache_valid_time: 86400
+        lock_timeout: 600
+
+    - name: Install Ceph's installer
+      ansible.builtin.get_url:
+        url: https://download.ceph.com/rpm-{{ ceph_version }}/el9/noarch/cephadm
+        checksum: sha256:{{ cephadm_sha256 }}
+        dest: /usr/local/sbin/cephadm
+        mode: "0755"
+
+    - name: Install the ceph command
+      ansible.builtin.copy:
+        dest: /usr/local/sbin/ceph
+        content: |
+          #!/bin/sh
+          # Ceph runs in containers: so does its command.
+          exec cephadm shell -- ceph "$@"
+        mode: "0755"
+      run_once: true
+
+    - name: Download Ceph (a few minutes)
+      ansible.builtin.shell: |
+        {{ log_task }}
+        podman image exists {{ ceph_image }} || podman pull {{ ceph_image }}
+      changed_when: false
+
+    # --- The cluster -------------------------------------------------------
+
+    - name: Look for the cluster
+      ansible.builtin.stat:
+        path: "{{ cluster_created }}"
+      register: cluster
+      run_once: true
+
+    - name: Look for another cluster
+      ansible.builtin.shell: ls -d /var/lib/ceph/*-*-*-*-* 2>/dev/null || true
+      register: traces
+      changed_when: false
+
+    - name: Stop if the first virtual machine was rebuilt alone
+      ansible.builtin.assert:
+        that: ansible_play_hosts_all[1:] | map('extract', hostvars) | map(attribute='traces.stdout') | join == ''
+        fail_msg: "{{ inventory_hostname }} lost the Ceph cluster, which the other virtual machines still belong to. Start again from the USB key: ./deploy"
+        quiet: true
+      run_once: true
+      when: not cluster.stat.exists
+
+    - name: Create the cluster
+      run_once: true
+      when: not cluster.stat.exists
+      block:
+        # cephadm shows a first password for the web interface, replaced below.
+        # Monitoring comes later, for the whole lab.
+        - name: Create the cluster (a few minutes)
+          ansible.builtin.shell:
+            executable: /bin/bash
+            cmd: |
+              {{ log_task }}
+              set -o pipefail
+              # An interrupted run may have left half a cluster, without disks.
+              for dir in /var/lib/ceph/*-*-*-*-*; do
+                  if [ -d "$dir" ]; then cephadm rm-cluster --force --fsid "${dir##*/}"; fi
+              done
+              cephadm --image {{ ceph_image }} bootstrap --mon-ip {{ vms[inventory_hostname].address }} \
+                  --ssh-user "$SUDO_USER" --initial-dashboard-user "$SUDO_USER" --dashboard-password-noupdate \
+                  --skip-monitoring-stack --allow-overwrite 2>&1 | sed -u '/Password:/d'
+
+        - name: Set the password of the web interface
+          ansible.builtin.command:
+            cmd: cephadm shell -- ceph dashboard ac-user-set-password $SUDO_USER -i - --force-password
+            stdin: "{{ ceph_password }}"
+            stdin_add_newline: false
+          no_log: true
+
+        # Before the first disk.
+        - name: Limit Ceph's memory
+          ansible.builtin.command:
+            argv: [cephadm, shell, --, bash, -ec, "{{ script }}"]
+          vars:
+            script: |
+              ceph config set osd osd_memory_target_autotune false
+              ceph config set osd osd_memory_target {{ osd_memory * 1024 ** 3 }}
+
+        - name: Remember that the cluster is created
+          ansible.builtin.file:
+            path: "{{ cluster_created }}"
+            state: touch
+            mode: "0644"
+
+    # --- The other virtual machines, and the disks -------------------------
+
+    - name: Read Ceph's SSH key
+      ansible.builtin.slurp:
+        src: /etc/ceph/ceph.pub
+      register: ceph_key
+      run_once: true
+
+    - name: Let Ceph connect to its virtual machines
+      ansible.builtin.lineinfile:
+        path: ~/.ssh/authorized_keys
+        line: "{{ ceph_key.content | b64decode | trim }}"
+      become: false
+
+    - name: Describe the cluster to Ceph
+      ansible.builtin.command:
+        cmd: cephadm shell -- ceph orch apply -i -
+        stdin: "{{ lookup('template', 'ceph.yml.j2') }}"
+      changed_when: false
+      run_once: true
+
+    - name: Wait for the disks (a few minutes)
+      ansible.builtin.shell: |
+        {{ log_task }}
+        for _ in $(seq 90); do
+            up=$(ceph osd stat -f json 2>/dev/null | python3 -c 'import json, sys; print(json.load(sys.stdin)["num_up_osds"])') || up=0
+            echo "Disks ready: $up of {{ osd_count }}"
+            if [ "$up" -ge {{ osd_count }} ]; then exit 0; fi
+            sleep 10
+        done
+        ceph orch device ls
+        ceph health detail
+        exit 1
+      changed_when: false
+      run_once: true
+
+    # --- The storage classes -----------------------------------------------
+
+    # Each class is a pool, which only uses its own disks, and never keeps two
+    # copies in the same virtual machine. It works with one copy missing.
+    # Ceph's own pool, .mgr, also needs a class for Ceph to size the others.
+    - name: Create the storage classes
+      ansible.builtin.command:
+        argv: [cephadm, shell, --, bash, -ec, "{{ script }}"]
+      vars:
+        script: |
+          {% for name, class in ceph_classes.items() %}
+          ceph osd crush rule create-replicated {{ name }} default host {{ class.disks }}
+          ceph osd pool create {{ name }} 32 32 replicated {{ name }}
+          ceph osd pool set {{ name }} size {{ class.copies }}
+          ceph osd pool set {{ name }} min_size {{ class.copies - 1 }}
+          ceph osd pool set {{ name }} bulk true
+          rbd pool init {{ name }}
+          {% endfor %}
+          timeout 120 sh -c 'until ceph osd pool ls | grep -qx [.]mgr; do sleep 2; done'
+          ceph osd pool set .mgr crush_rule {{ ceph_classes | list | last }}
+      changed_when: false
+      run_once: true
+
+    - name: Wait until Ceph is healthy (a few minutes)
+      ansible.builtin.shell: |
+        {{ log_task }}
+        for _ in $(seq 60); do
+            health=$(ceph health 2>/dev/null) || true
+            echo "$health"
+            if [ "$health" = HEALTH_OK ]; then exit 0; fi
+            sleep 10
+        done
+        ceph health detail
+        exit 1
+      changed_when: false
+      run_once: true
