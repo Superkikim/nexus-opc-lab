@@ -13,6 +13,7 @@
 
   vars:
     local_dir: "{{ data_dir }}/opentofu"
+    description_file: "{{ local_dir }}/machine.tfvars.json"
     tofu_user: opentofu@pve
     # What OpenTofu may do: manage virtual machines, nothing else.
     tofu_privileges: >-
@@ -26,13 +27,16 @@
     # --- Storage -----------------------------------------------------------
 
     # The third partition of each SSD: see docs/architecture.md.
-    - name: Create the SSD storages of Ceph, ssd1 and ssd2
+    - name: Create the SSD storages of Ceph
       ansible.builtin.shell: |
         set -e
-        number=0
-        for partition in $(lsblk -nrpo NAME,PARTLABEL | awk '$2 == "ceph" { print $1 }' | sort); do
-            number=$((number + 1))
-            name=ssd$number
+        set -- {{ ssd_storages | join(' ') }}
+        partitions=$(lsblk -nrpo NAME,PARTLABEL | awk '$2 == "{{ ceph_partition }}" { print $1 }' | sort)
+        found=$(echo "$partitions" | wc -w)
+        [ "$found" = "$#" ] || { echo "Expected $# Ceph partitions, found $found." >&2; exit 1; }
+        for partition in $partitions; do
+            name=$1
+            shift
             if ! vgs "$name" >/dev/null 2>&1; then
                 vgcreate "$name" "$partition"
                 echo changed
@@ -42,9 +46,8 @@
                 echo changed
             fi
         done
-        [ "$number" = 2 ] || { echo "Expected 2 Ceph partitions, found $number." >&2; exit 1; }
-      register: ssd_storages
-      changed_when: "'changed' in ssd_storages.stdout_lines"
+      register: ssd_space
+      changed_when: "'changed' in ssd_space.stdout_lines"
 
     - name: Let Proxmox VE store system images
       ansible.builtin.command: pvesm set local --content iso,vztmpl,backup,import
@@ -97,36 +100,38 @@
 
     # --- The machine -------------------------------------------------------
 
-    # Once: the virtual machines must not change if a disk fails later.
+    - name: Read the network configuration
+      ansible.builtin.include_tasks: tasks/read-network.yml
+
     - name: Look for the description of the machine
       ansible.builtin.stat:
-        path: "{{ local_dir }}/machine.tfvars.json"
+        path: "{{ description_file }}"
       register: description
       delegate_to: localhost
       connection: local
       become: false
 
-    - name: Describe the machine
+    # Once: the virtual machines must not change if a disk fails later.
+    - name: Read the machine's hardware
+      ansible.builtin.script: files/describe-machine {{ system_group }}/{{ vms_storage }} {{ ssd_storages | join(' ') }}
+      register: hardware
+      changed_when: false
       when: not description.stat.exists
-      block:
-        - name: Read the network configuration
-          ansible.builtin.include_tasks: tasks/read-network.yml
 
-        - name: Read the machine's hardware
-          ansible.builtin.script: files/describe-machine
-          register: hardware
-          changed_when: false
-
-        - name: Save the description of the machine
-          ansible.builtin.copy:
-            content: "{{ hardware.stdout_lines | last | from_json | combine(network) | to_nice_json }}\n"
-            dest: "{{ local_dir }}/machine.tfvars.json"
-            mode: "0600"
-          vars:
-            network:
-              internal_network: "{{ internal_network }}"
-              dns_servers: "{{ net.dns | split }}"
-              dns_domain: "{{ net.domain or 'lan' }}"
-          delegate_to: localhost
-          connection: local
-          become: false
+    - name: Save the description of the machine
+      ansible.builtin.copy:
+        content: "{{ known | from_json | combine(settings) | to_nice_json }}\n"
+        dest: "{{ description_file }}"
+        mode: "0600"
+      vars:
+        known: "{{ lookup('file', description_file) if description.stat.exists else hardware.stdout_lines | last }}"
+        settings:
+          vms_storage: "{{ vms_storage }}"
+          ssd_storages: "{{ ssd_storages }}"
+          internal_bridge: "{{ internal_bridge }}"
+          internal_network: "{{ internal_network }}"
+          dns_servers: "{{ net.dns | split }}"
+          dns_domain: "{{ net.domain or 'lan' }}"
+      delegate_to: localhost
+      connection: local
+      become: false

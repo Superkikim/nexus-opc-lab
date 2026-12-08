@@ -1,7 +1,15 @@
-# Shared by the playbooks.
-# Output of the long tasks on the machine, followed by scripts/progress.
-log: /var/log/lab-install.log
+# Shared by the playbooks, and by OpenTofu: see vms-prepare.yml.
 
 # The internal network of the virtual machines, without its last number. The
 # machine itself is number 1.
 internal_network: 10.77.0
+internal_bridge: vmbr1
+
+# On the SSDs: the LVM group of the mirror, and the name of Ceph's partition.
+system_group: system
+ceph_partition: ceph
+
+# The storages of the virtual machines in Proxmox VE: their system disks, on the
+# mirror, then Ceph's space on each SSD.
+vms_storage: vms
+ssd_storages: [ssd1, ssd2]

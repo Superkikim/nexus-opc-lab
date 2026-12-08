@@ -155,7 +155,7 @@
         sgdisk
         -n 1:0:+{{ boot_size }} -t 1:EF00 -c 1:boot
         -n 2:0:+{{ system_size }} -t 2:FD00 -c 2:system
-        -n 3:0:0 -t 3:8300 -c 3:ceph
+        -n 3:0:0 -t 3:8300 -c 3:{{ ceph_partition }}
         /dev/{{ item }}
       loop: "{{ ssds }}"
       changed_when: true
@@ -179,14 +179,14 @@
         mdadm --create /dev/md0 --run --level=1 --raid-devices=2 --metadata=1.2 \
             --bitmap=internal --homehost=any --name=system {{ parts[0] }}2 {{ parts[1] }}2
         pvcreate -y -ff /dev/md0
-        vgcreate system /dev/md0
-        lvcreate -y -n root -L {{ root_size }} system
+        vgcreate {{ system_group }} /dev/md0
+        lvcreate -y -n root -L {{ root_size }} {{ system_group }}
       changed_when: true
 
     - name: Format
       ansible.builtin.shell: |
         set -e
-        mkfs.ext4 -q -F -L root /dev/mapper/system-root
+        mkfs.ext4 -q -F -L root /dev/mapper/{{ system_group }}-root
         mkfs.vfat -F 32 -n BOOT1 {{ parts[0] }}1
         mkfs.vfat -F 32 -n BOOT2 {{ parts[1] }}1
       changed_when: true
@@ -195,7 +195,7 @@
       ansible.builtin.shell: |
         set -e
         mkdir -p {{ target }}
-        mount -t ext4 /dev/mapper/system-root {{ target }}
+        mount -t ext4 /dev/mapper/{{ system_group }}-root {{ target }}
         mkdir -p {{ target }}/boot/efi {{ target }}/boot/efi2
         mount -t vfat {{ parts[0] }}1 {{ target }}/boot/efi
         mount -t vfat {{ parts[1] }}1 {{ target }}/boot/efi2
@@ -251,7 +251,7 @@
             {% endfor %}
         - path: etc/fstab
           content: |
-            /dev/mapper/system-root / ext4 errors=remount-ro 0 1
+            /dev/mapper/{{ system_group }}-root / ext4 errors=remount-ro 0 1
             UUID={{ boot_uuids.results[0].stdout }} /boot/efi vfat umask=0077,nofail 0 2
             UUID={{ boot_uuids.results[1].stdout }} /boot/efi2 vfat umask=0077,nofail 0 2
         - path: etc/apt/sources.list

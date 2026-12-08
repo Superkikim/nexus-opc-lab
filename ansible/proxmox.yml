@@ -35,14 +35,14 @@
         mode: "0644"
 
     - name: Look for the storage of the virtual machines
-      ansible.builtin.command: lvs --noheadings -o lv_name system
+      ansible.builtin.command: lvs --noheadings -o lv_name {{ system_group }}
       register: volumes
       changed_when: false
 
     # Some space is left for the volume's own data to grow.
     - name: Create the storage of the virtual machines
-      ansible.builtin.command: lvcreate -y --type thin-pool -l 95%FREE -n vms system
-      when: "'vms' not in volumes.stdout | split"
+      ansible.builtin.command: lvcreate -y --type thin-pool -l 95%FREE -n {{ vms_storage }} {{ system_group }}
+      when: "vms_storage not in volumes.stdout | split"
       changed_when: true
 
     - name: List the storages of Proxmox VE
@@ -51,8 +51,8 @@
       changed_when: false
 
     - name: Declare the storage of the virtual machines
-      ansible.builtin.command: pvesm add lvmthin vms --vgname system --thinpool vms --content images,rootdir
-      when: "storages.stdout is not search('(?m)^vms ')"
+      ansible.builtin.command: pvesm add lvmthin {{ vms_storage }} --vgname {{ system_group }} --thinpool {{ vms_storage }} --content images,rootdir
+      when: "storages.stdout is not search('(?m)^' ~ vms_storage ~ ' ')"
       changed_when: true
 
     - name: Wait for the web interface

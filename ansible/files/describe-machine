@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
 """Describe the machine in JSON, for OpenTofu: see opentofu/variables.tf.
 
+Usage: describe-machine VMS_VOLUME SSD_GROUP...
+
+Arguments: the LVM volume of the virtual machines' system disks, and the LVM
+groups of Ceph's space on the SSDs.
 Run on the machine, as root. Nothing is changed.
 """
 
 import json
 import os
 import subprocess
+import sys
 
 BY_ID = "/dev/disk/by-id"
 
@@ -28,6 +33,8 @@ def lasting_name(disk):
     return os.path.join(BY_ID, names[0])
 
 
+vms_volume, *ssd_groups = sys.argv[1:]
+
 disks = json.loads(run("lsblk", "--json", "--bytes", "--nodeps", "-o", "NAME,TYPE,ROTA,RM,TRAN,SIZE"))
 hdds = [lasting_name(disk["name"]) for disk in disks["blockdevices"]
         if disk["type"] == "disk" and disk["rota"] and not disk["rm"]
@@ -42,7 +49,7 @@ print(json.dumps({
     "node": os.uname().nodename,
     "cores": len(cores),
     "memory_gib": memory_kib // 1024 ** 2,
-    "vms_gib": lvm_gib("lvs", "lv_size", "system/vms"),
-    "ssd_gib": min(lvm_gib("vgs", "vg_size", name) for name in ("ssd1", "ssd2")),
+    "vms_gib": lvm_gib("lvs", "lv_size", vms_volume),
+    "ssd_gib": min(lvm_gib("vgs", "vg_size", name) for name in ssd_groups),
     "hdds": sorted(hdds),
 }))

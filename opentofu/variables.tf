@@ -35,6 +35,21 @@ variable "hdds" {
   }
 }
 
+variable "vms_storage" {
+  description = "Storage of the system disks in Proxmox VE"
+  type        = string
+}
+
+variable "ssd_storages" {
+  description = "Storages of Ceph's space on the SSDs in Proxmox VE"
+  type        = list(string)
+}
+
+variable "internal_bridge" {
+  description = "Bridge of the internal network"
+  type        = string
+}
+
 variable "internal_network" {
   description = "Internal network, without its last number"
   type        = string

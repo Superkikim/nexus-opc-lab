@@ -7,39 +7,46 @@ locals {
   host_memory = 8
   journal     = 20
 
-  # Ceph: one virtual machine per HDD. The first two also have an SSD disk.
-  # Journals go to one SSD, then to the other. Both SSD disks have the same size:
+  # Where Proxmox VE attaches Ceph's disks: scsi0 is the system disk.
+  slots = { journal = "scsi1", ssd = "scsi2", hdd = "scsi3" }
+
+  # Ceph: one virtual machine per HDD. The first ones also have an SSD disk each.
+  # Journals go to one SSD, then to the other. The SSD disks have the same size:
   # what the journals leave.
-  ssd_disk = var.ssd_gib - local.journal * ceil(length(var.hdds) / 2)
+  ssds     = length(var.ssd_storages)
+  ssd_disk = var.ssd_gib - local.journal * ceil(length(var.hdds) / local.ssds)
 
   ceph = {
-    for i in range(length(var.hdds)) : "ceph${i + 1}" => {
+    for i, hdd in var.hdds : "ceph${i + 1}" => {
       number = 41 + i
       cores  = 2
-      memory = i < 2 ? 8 : 5
+      memory = i < local.ssds ? 8 : 5
       disk   = 20
+      hdd    = hdd
       ssd_disks = concat(
-        [{ name = "journal", storage = "ssd${i % 2 + 1}", size = local.journal }],
-        i < 2 ? [{ name = "ssd", storage = "ssd${i + 1}", size = local.ssd_disk }] : [],
+        [{ name = "journal", storage = var.ssd_storages[i % local.ssds], size = local.journal }],
+        i < local.ssds ? [{ name = "ssd", storage = var.ssd_storages[i], size = local.ssd_disk }] : [],
       )
     }
   }
 
-  # OpenStack and monitoring. The compute node gets the memory left by the others,
-  # by blocks of 4 GiB, and the controller gets the disk space.
-  ceph_memory = sum([for vm in local.ceph : vm.memory])
-  ceph_disk   = sum([for vm in local.ceph : vm.disk])
-
-  memory_left = var.memory_gib - local.host_memory - local.ceph_memory - 16 - 4
-  disk_left   = var.vms_gib - local.ceph_disk - 40 - 40
-
+  # OpenStack and monitoring. null: what the others leave.
   others = {
-    controller = { number = 11, cores = 4, memory = 16, disk = local.disk_left, ssd_disks = [] }
-    compute    = { number = 21, cores = floor(var.cores * 3 / 4), memory = floor(local.memory_left / 4) * 4, disk = 40, ssd_disks = [] }
-    monitoring = { number = 31, cores = 2, memory = 4, disk = 40, ssd_disks = [] }
+    controller = { number = 11, cores = 4, memory = 16, disk = null, hdd = null, ssd_disks = [] }
+    compute    = { number = 21, cores = floor(var.cores * 3 / 4), memory = null, disk = 40, hdd = null, ssd_disks = [] }
+    monitoring = { number = 31, cores = 2, memory = 4, disk = 40, hdd = null, ssd_disks = [] }
   }
 
-  vms = merge(local.ceph, local.others)
+  planned     = merge(local.ceph, local.others)
+  memory_left = var.memory_gib - local.host_memory - sum([for vm in local.planned : vm.memory if vm.memory != null])
+  disk_left   = var.vms_gib - sum([for vm in local.planned : vm.disk if vm.disk != null])
+
+  vms = {
+    for name, vm in local.planned : name => merge(vm, {
+      memory = vm.memory != null ? vm.memory : floor(local.memory_left / 4) * 4
+      disk   = vm.disk != null ? vm.disk : local.disk_left
+    })
+  }
 }
 
 # --- Their system ----------------------------------------------------------------
@@ -86,13 +93,13 @@ resource "proxmox_virtual_environment_vm" "vm" {
   }
 
   network_device {
-    bridge = "vmbr1"
+    bridge = var.internal_bridge
   }
 
   # The system disk, a copy of the Debian image.
   disk {
     interface    = "scsi0"
-    datastore_id = "vms"
+    datastore_id = var.vms_storage
     import_from  = proxmox_download_file.debian.id
     size         = each.value.disk
     iothread     = true
@@ -104,7 +111,7 @@ resource "proxmox_virtual_environment_vm" "vm" {
   dynamic "disk" {
     for_each = each.value.ssd_disks
     content {
-      interface    = "scsi${disk.key + 1}"
+      interface    = local.slots[disk.value.name]
       datastore_id = disk.value.storage
       file_format  = "raw"
       size         = disk.value.size
@@ -118,7 +125,7 @@ resource "proxmox_virtual_environment_vm" "vm" {
 
   # What Debian sets up when it first starts (cloud-init).
   initialization {
-    datastore_id = "vms"
+    datastore_id = var.vms_storage
 
     user_account {
       username = "opc"

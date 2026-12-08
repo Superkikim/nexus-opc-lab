@@ -14,7 +14,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 readonly SSH_TIMEOUT=60
 readonly RESTART_TIMEOUT=600
 
-# Log of the long tasks on the machine: see ansible/vars.yml.
+# Log of the long tasks on the machine, followed by scripts/progress.
 readonly LOG=/var/log/lab-install.log
 
 die() {
@@ -205,7 +205,7 @@ playbook() {
     progress=$!
     "$venv/bin/ansible-playbook" -i "${4:-$address}," -u "$2" --ssh-common-args="-F '$1'" \
         -e "@$secrets" \
-        -e "{\"data_dir\": \"$DATA_DIR\", \"ssh_dir\": \"$ssh_dir\", \"ip\": \"$ip\", \"machine_name\": \"${name:-nexus-opc-lab}\"}" \
+        -e "{\"log\": \"$LOG\", \"data_dir\": \"$DATA_DIR\", \"ssh_dir\": \"$ssh_dir\", \"ip\": \"$ip\", \"machine_name\": \"${name:-nexus-opc-lab}\"}" \
         "ansible/$3"
     stop_progress
 }
@@ -334,7 +334,7 @@ cat <<EOF
 
 The virtual machines are ready: ${vms//,/, }
 
-  SSH       ssh -F "$lab_ssh" ceph1
+  SSH       ssh -F "$lab_ssh" ${vms%%,*}
 
 Proxmox VE: https://$address:8006
 

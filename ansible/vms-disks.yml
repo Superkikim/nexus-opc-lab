@@ -1,5 +1,5 @@
-# Give the HDDs to the Ceph virtual machines: the first one to ceph1, the second
-# one to ceph2... Proxmox VE reserves this to root: OpenTofu cannot do it.
+# Give the HDDs to the virtual machines, as OpenTofu planned it. Proxmox VE
+# reserves this to root: OpenTofu cannot do it.
 #
 # Variables:
 #   data_dir  local data directory
@@ -8,10 +8,11 @@
   hosts: all
   gather_facts: false
   become: true
+  vars_files: [vars.yml]
 
   vars:
-    hdds: "{{ (lookup('file', data_dir ~ '/opentofu/machine.tfvars.json') | from_json).hdds }}"
     vms: "{{ lookup('file', data_dir ~ '/opentofu/vms.json') | from_json }}"
+    vms_with_hdd: "{{ vms | dict2items | selectattr('value.hdd') }}"
 
   tasks:
     # The content of these disks belongs to the virtual machines.
@@ -21,23 +22,20 @@
         content: |
           # Written by nexus-opc-lab. The first three are from Proxmox VE.
           devices {
-              global_filter = [ "r|/dev/zd.*|", "r|/dev/rbd.*|", "r|/dev/nbd.*|"{% for hdd in hdds %}, "r|^{{ hdd }}$|"{% endfor %} ]
+              global_filter = [ "r|/dev/zd.*|", "r|/dev/rbd.*|", "r|/dev/nbd.*|"{% for vm in vms_with_hdd %}, "r|^{{ vm.value.hdd }}$|"{% endfor %} ]
           }
         mode: "0644"
 
     - name: Check this configuration
-      ansible.builtin.command: vgs system ssd1 ssd2
+      ansible.builtin.command: vgs {{ ssd_storages | join(' ') }}
       changed_when: false
 
     - name: Give each HDD to its virtual machine
       ansible.builtin.shell: |
-        qm config {{ vm.id }} | grep -q '^scsi3:' && exit 0
-        qm set {{ vm.id }} --scsi3 {{ item }},serial=hdd,iothread=1,backup=0 && echo changed
-      loop: "{{ hdds }}"
+        qm config {{ item.value.id }} | grep -q '^{{ item.value.disks.hdd }}:' && exit 0
+        qm set {{ item.value.id }} --{{ item.value.disks.hdd }} {{ item.value.hdd }},serial=hdd,iothread=1,backup=0 && echo changed
+      loop: "{{ vms_with_hdd }}"
       loop_control:
-        index_var: index
-        label: ceph{{ index + 1 }}
-      vars:
-        vm: "{{ vms['ceph' ~ (index + 1)] }}"
+        label: "{{ item.key }}"
       register: given
       changed_when: "'changed' in given.stdout_lines"
