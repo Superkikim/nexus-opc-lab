@@ -16,9 +16,10 @@
       changed_when: false
       failed_when: cloud_init.rc not in [0, 2]
 
-    # Each disk is recognized by the serial number given to it.
+    # Each disk is recognized by its place in Proxmox VE: scsi1 is the journal,
+    # scsi2 the SSD and scsi3 the HDD.
     - name: Check the disks of the Ceph virtual machines
-      ansible.builtin.command: ls /dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_{{ item }}
-      loop: "{{ ['hdd', 'journal'] + (['ssd'] if inventory_hostname in ['ceph1', 'ceph2'] else []) }}"
+      ansible.builtin.command: ls /dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-{{ item }}
+      loop: "{{ ['scsi1', 'scsi3'] + (['scsi2'] if inventory_hostname in ['ceph1', 'ceph2'] else []) }}"
       when: inventory_hostname is match('ceph')
       changed_when: false
