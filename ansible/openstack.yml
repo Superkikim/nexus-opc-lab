@@ -274,7 +274,8 @@
           touch {{ full_log }} && chmod 600 {{ full_log }}
           {{ log_task }}
           set -o pipefail
-          export PATH={{ kolla_dir }}/bin:$PATH HOME=/root
+          # Keep OpenStack's passwords out of the servers' logs, as in ansible.cfg.
+          export PATH={{ kolla_dir }}/bin:$PATH HOME=/root ANSIBLE_NO_TARGET_SYSLOG=True
           kolla-ansible {{ item }} -i {{ inventory_file }} 2>&1 | tee -a {{ full_log }} | grep --line-buffered -E '^(TASK|fatal|failed|ERROR|\[ERROR\])'
       vars:
         full_log: /var/log/kolla-ansible.log
