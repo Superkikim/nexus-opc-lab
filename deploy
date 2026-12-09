@@ -133,7 +133,8 @@ if ! cmp -s ansible/requirements.txt "$venv/requirements.txt"; then
 fi
 
 # OpenTofu, in the project too.
-scripts/get-opentofu local_resources/opentofu
+tofu_home=local_resources/opentofu
+scripts/get-opentofu "$tofu_home"
 
 # The data directory holds secrets: what is created there is private.
 umask 077
@@ -408,11 +409,11 @@ export PROXMOX_VE_ENDPOINT="https://127.0.0.1:$port/"
 export PROXMOX_VE_INSECURE=true
 PROXMOX_VE_API_TOKEN="$(cat "$token_file")"
 export PROXMOX_VE_API_TOKEN
-export TF_DATA_DIR="$PWD/local_resources/opentofu/data"
+export TF_DATA_DIR="$PWD/$tofu_home/data"
 export TF_IN_AUTOMATION=1
 
 tofu() {
-    local_resources/opentofu/tofu -chdir=opentofu "$@"
+    "$tofu_home/tofu" -chdir=opentofu "$@"
 }
 
 printf '\nCreating the virtual machines (a few minutes)...\n'
