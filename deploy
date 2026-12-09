@@ -18,6 +18,9 @@ readonly RESTART_TIMEOUT=600
 # Log of the long tasks on the machine, followed by scripts/progress.
 readonly LOG=/var/log/lab-install.log
 
+# A mark on the machine while it restarts: it disappears with the restart.
+readonly RESTART_MARK=/run/lab-restarting
+
 # The machine's name, unless --name gives another one.
 readonly DEFAULT_NAME=nexus-opc-lab
 
@@ -246,7 +249,7 @@ playbook() {
         log "$LOG" ip "$ip" machine_name "${name:-$DEFAULT_NAME}" address_file "$address_file" ssh_dir "$ssh_dir" \
         description_file "$description" token_file "$token_file" vms_file "$vms_file" \
         openstack_dir "$openstack_dir" openstack_url_file "$openstack_url_file" \
-        ssd_gb "$SSD_GB" min_ssd_gb "$MIN_SSD_GB" \
+        ssd_gb "$SSD_GB" min_ssd_gb "$MIN_SSD_GB" restart_mark "$RESTART_MARK" \
         admin_user "$ADMIN_USER" proxmox_port "$PROXMOX_PORT" ceph_port "$CEPH_PORT" \
         controller_vm "$CONTROLLER_VM" compute_vm "$COMPUTE_VM" monitoring_vm "$MONITORING_VM")"
     scripts/progress "$1" "$2" "${hosts%%,*}" "$LOG" &
@@ -390,7 +393,7 @@ fi
 # The machine restarts if its network changes.
 playbook "$lab_ssh" "$ADMIN_USER" network.yml
 address="$(cat "$address_file")"
-wait_for_machine "$lab_ssh" "$ADMIN_USER" "$RESTART_TIMEOUT" test ! -e /run/lab-restarting
+wait_for_machine "$lab_ssh" "$ADMIN_USER" "$RESTART_TIMEOUT" test ! -e "$RESTART_MARK"
 
 playbook "$lab_ssh" "$ADMIN_USER" proxmox.yml
 playbook "$lab_ssh" "$ADMIN_USER" hardening.yml

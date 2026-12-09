@@ -4,6 +4,7 @@
 # Variables:
 #   ip            address of the machine (default: the one received from DHCP)
 #   address_file  local file where the machine's address is saved
+#   restart_mark  file made on the machine when it restarts
 
 - name: Configure the network
   hosts: all
@@ -36,6 +37,6 @@
 
     # The mark disappears with the restart: deploy waits until it is gone.
     - name: Restart the machine
-      ansible.builtin.shell: touch /run/lab-restarting && systemd-run --on-active=2 --timer-property=AccuracySec=1s systemctl reboot
+      ansible.builtin.shell: touch {{ restart_mark }} && systemd-run --on-active=2 --timer-property=AccuracySec=1s systemctl reboot
       changed_when: true
       when: written is changed
