@@ -12,7 +12,10 @@
 
 Nothing to run: `./deploy` continues from step 0.
 
-It asks for a confirmation only if the disks are not empty.
+It asks you to confirm, twice:
+
+1. After the machine report: press Enter to install Debian, or Ctrl-C to stop.
+2. Only if the disks hold data: it lists them, then you type `ERASE`.
 
 ## Check
 
