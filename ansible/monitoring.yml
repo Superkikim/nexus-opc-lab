@@ -22,6 +22,8 @@
     # The users in the containers.
     grafana_uid: "472"
     exporter_uid: "65534"
+    # OpenStack's certificate, as the OpenStack exporter sees it.
+    exporter_ca: /etc/openstack/ca.pem
 
   tasks:
     # --- The software ------------------------------------------------------
@@ -115,7 +117,7 @@
         - { dest: openstack/ca.pem, content: "{{ lookup('file', data_dir ~ '/openstack/ca.pem') }}\n", owner: "{{ exporter_uid }}" }
         - { dest: grafana.env, content: "GF_SECURITY_ADMIN_PASSWORD={{ grafana_password }}\n", owner: root }
       vars:
-        clouds: "{{ lookup('file', data_dir ~ '/openstack/clouds.yaml') | from_yaml | combine({'clouds': {'lab': {'cacert': '/etc/openstack/ca.pem'}}}, recursive=true) }}"
+        clouds: "{{ lookup('file', data_dir ~ '/openstack/clouds.yaml') | from_yaml | combine({'clouds': {'lab': {'cacert': exporter_ca}}}, recursive=true) }}"
       register: access
       no_log: true
 
