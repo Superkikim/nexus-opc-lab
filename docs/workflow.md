@@ -2,7 +2,7 @@
 
 One command builds the lab on one machine, from bare metal to Kubernetes (planned).
 
-> **Status:** steps 0 to 5 are available. The others are planned.
+> **Status:** steps 0 to 5 are available. Step 6, Kubernetes, is planned.
 
 ```mermaid
 flowchart TD
