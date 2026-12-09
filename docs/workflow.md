@@ -76,7 +76,7 @@ After the confirmation, nothing is asked until the end. A first run takes about 
 
 ## Reach the lab
 
-When it ends, `./deploy` shows the addresses of the lab's web pages. They are on the lab's own [network](architecture.md#network), to which it connects your computer. It may ask for your computer's password.
+When it ends, `./deploy` shows the addresses of the lab's web pages. They are on the lab's internal [network](architecture.md#network), and `./deploy` connects your computer to it. It may ask for your computer's password.
 
 After your computer restarts, connect it again:
 

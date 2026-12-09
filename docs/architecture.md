@@ -11,7 +11,7 @@ Applications run on top of the stack, and rely on the same automation and monito
 | Layer | Role |
 |---|---|
 | Bare metal | A single physical machine |
-| Debian | Host operating system |
+| Debian | Operating system of the machine |
 | Proxmox VE | Hypervisor: runs the virtual machines, with KVM |
 | Virtual machines | Stand in for the physical servers of a larger deployment: Ceph nodes, OpenStack controller and compute nodes, monitoring |
 | Ceph | Distributed storage for OpenStack: images, volumes and instance disks |
@@ -37,7 +37,7 @@ Two sets of tools cover all the layers:
 
 The [machine report](steps/boot.md#check) checks them before anything is installed.
 
-A separate computer, the deployment machine, runs nexus-seed, Ansible and OpenTofu.
+Your computer, a separate one, runs nexus-seed, Ansible and OpenTofu: see [what it needs](workflow.md#before-you-start).
 
 ## Storage
 
@@ -68,17 +68,17 @@ The lab connects to an ordinary local network (LAN) through one network card. Th
 
 | Network | Connection | Use |
 |---|---|---|
-| LAN | Bridge on the network card | Access to the host and to Proxmox VE |
-| Internal, `10.77.0.0/24` | Inside the host only | Everything else: virtual machines, Ceph, OpenStack and its instances |
+| LAN | Bridge on the network card | Access to the machine and to Proxmox VE |
+| Internal, `10.77.0.0/24` | Inside the machine only | Everything else: virtual machines, Ceph, OpenStack and its instances |
 
-The host is the router between the two:
+The machine is the router between the two:
 
 - It gives the internal network access to the Internet, through NAT.
-- The deployment machine reaches the internal network through it: `./deploy` adds the route.
+- Your computer reaches the internal network through it: `./deploy` adds the route.
 
 | Addresses | Use |
 |---|---|
-| `10.77.0.1` | The host |
+| `10.77.0.1` | The machine |
 | `10.77.0.9`, `10.77.0.10` | OpenStack: for itself, and to reach it |
 | `10.77.0.11` to `10.77.0.99` | Virtual machines |
 | `10.77.0.100` to `10.77.0.199` | OpenStack instances (floating IPs) |
