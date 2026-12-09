@@ -16,7 +16,7 @@ The key and the passwords are in the [data directory](workflow.md#where-your-dat
 To connect:
 
 ```sh
-ssh -F local_resources/data/ssh/config 192.168.1.50
+ssh -F local_resources/data/ssh/config <machine address>
 ```
 
 The virtual machines also have an `opc` account, which only accepts the lab's key.
