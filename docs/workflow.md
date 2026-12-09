@@ -76,7 +76,9 @@ After the confirmation, nothing is asked until the end. A first run takes about 
 
 ## Reach the lab
 
-When it ends, `./deploy` shows the addresses of the lab's web pages. They are on the lab's internal [network](architecture.md#network), and `./deploy` connects your computer to it. It may ask for your computer's password.
+When it ends, `./deploy` shows the addresses of the lab's web pages. Most are on the lab's internal [network](architecture.md#network), and `./deploy` connects your computer to it. It may ask for your computer's password.
+
+On the internal network, your computer reaches only OpenStack, its instances, Grafana and Ceph's web interface. SSH to the virtual machines goes through the machine. See [Security](security.md#access).
 
 After your computer restarts, connect it again:
 
@@ -95,7 +97,12 @@ Run it again. It continues where it stopped:
 To find out why it stopped:
 
 - Ansible shows the error. For a long task, `./deploy` also shows the last lines of its log.
-- The full log of the long tasks is `/var/log/lab-install.log`, on the server that ran the task: the machine or a virtual machine.
+- The full log of the long tasks is `/var/log/lab-install.log`, on the server that ran the task: the machine or a virtual machine. Only root reads it. For example, on `ceph1`:
+
+  ```sh
+  ssh -F local_resources/data/ssh/config ceph1 sudo tail -n 50 /var/log/lab-install.log
+  ```
+
 - For OpenStack, the full log of Kolla-Ansible is `/var/log/kolla-ansible.log`, on `controller`:
 
   ```sh
