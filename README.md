@@ -26,7 +26,7 @@ The goal is an automated deployment, from bare metal to a Kubernetes cluster rea
 | 2 | Virtual machines created | OpenTofu, Ansible | Available |
 | 3 | Ceph storage cluster | Ansible | Available |
 | 4 | OpenStack cloud, using Ceph for storage | Kolla-Ansible | Available |
-| 5 | Monitoring with Prometheus, Loki and Grafana | Ansible | Planned |
+| 5 | Monitoring with Prometheus, Loki and Grafana | Ansible | Available |
 | 6 | Kubernetes cluster, on OpenStack instances | OpenTofu, Ansible | Planned |
 
 ## License
