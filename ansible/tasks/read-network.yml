@@ -1,5 +1,6 @@
 # Read the network configuration of the machine into "net", with the address
-# given with --ip, if any ("ip"). Nothing is changed.
+# given with --ip, if any ("ip"). Without a DNS domain, the lab uses "lan".
+# Nothing is changed.
 
 - name: Read the network configuration
   ansible.builtin.shell: |
@@ -12,7 +13,8 @@
     echo "conflict=$(python3 -c 'import ipaddress, sys; a, b = (ipaddress.ip_interface(n).network for n in sys.argv[1:]); print(a.overlaps(b))' "$address" {{ internal_network }})"
     echo "mac=$(cat "/sys/class/net/$interface/address")"
     echo "dns=$(awk '$1 == "nameserver" { printf "%s ", $2 }' /etc/resolv.conf)"
-    echo "domain=$(awk '$1 == "domain" || $1 == "search" { print $2; exit }' /etc/resolv.conf)"
+    domain=$(awk '$1 == "domain" || $1 == "search" { print $2; exit }' /etc/resolv.conf)
+    echo "domain=${domain:-lan}"
   register: network_lines
   check_mode: false
   changed_when: false

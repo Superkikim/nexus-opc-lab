@@ -132,7 +132,7 @@
           internal_network: "{{ internal_network }}"
           internal_gateway: "{{ internal_gateway }}"
           dns_servers: "{{ net.dns | split }}"
-          dns_domain: "{{ net.domain or 'lan' }}"
+          dns_domain: "{{ net.domain }}"
       delegate_to: localhost
       connection: local
       become: false

@@ -244,7 +244,7 @@
           content: "{{ lookup('template', 'hosts.j2') }}"
         - path: etc/resolv.conf
           content: |
-            search {{ net.domain or 'lan' }}
+            search {{ net.domain }}
             {% for server in net.dns | split %}
             nameserver {{ server }}
             {% endfor %}
