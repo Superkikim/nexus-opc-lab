@@ -1,6 +1,6 @@
 # Workflow
 
-One command builds the lab on one machine, from bare metal to Kubernetes.
+One command builds the lab on one machine, from bare metal to Kubernetes (planned).
 
 > **Status:** steps 0 to 5 are available. The others are planned.
 
@@ -16,7 +16,7 @@ flowchart TD
         E --> F["Ceph"]
         F --> G["OpenStack"]
         G --> H["Monitoring"]
-        H --> I["Kubernetes"]
+        H --> I["Kubernetes (planned)"]
     end
     C2 --> D
 ```
@@ -56,7 +56,7 @@ The first time, `./deploy` downloads nexus-seed, Ansible and OpenTofu into the p
 | 3 | [Install Ceph](steps/ceph.md) | Storage |
 | 4 | [Install OpenStack](steps/openstack.md) | A private cloud |
 | 5 | [Install the monitoring](steps/monitoring.md) | One page shows how the lab is doing |
-| 6 | Install Kubernetes | Applications can be deployed |
+| 6 | Install Kubernetes (planned) | Applications can be deployed |
 
 Steps without a link are not documented yet.
 
@@ -121,6 +121,8 @@ To move it, create `local_resources/.env`:
 ```sh
 DATA_DIR=/path/to/my-lab
 ```
+
+In the commands of this documentation, `local_resources/data` stands for your data directory: if you moved it, use its path instead.
 
 **Keep this directory as long as the machine runs:** it holds its passwords and SSH keys, and what OpenTofu knows of its virtual machines.
 
