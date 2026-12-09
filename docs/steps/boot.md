@@ -40,7 +40,7 @@ If `./deploy` stops, run it again: see [If it stops](../workflow.md#if-it-stops)
 
 | To choose | Add | Default |
 |---|---|---|
-| The machine's address: a free one, that your DHCP server does not assign | `--ip 192.168.1.50` | The one received from DHCP |
+| The machine's address: a free one that your DHCP server does not assign | `--ip 192.168.1.50` | The one received from DHCP |
 | Its name | `--name my-lab` | `nexus-opc-lab` |
 
 `./deploy` remembers them: give them only once.

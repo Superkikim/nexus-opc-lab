@@ -1,4 +1,4 @@
-# Step 5: Install the monitoring
+# Step 5: Install monitoring
 
 **Result:** one page shows how the whole lab is doing.
 

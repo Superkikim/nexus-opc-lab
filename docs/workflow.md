@@ -55,7 +55,7 @@ The first time, `./deploy` downloads nexus-seed, Ansible and OpenTofu into the p
 | 2 | [Create the virtual machines](steps/virtual-machines.md) | Servers for Ceph and OpenStack |
 | 3 | [Install Ceph](steps/ceph.md) | Storage |
 | 4 | [Install OpenStack](steps/openstack.md) | A private cloud |
-| 5 | [Install the monitoring](steps/monitoring.md) | One page shows how the lab is doing |
+| 5 | [Install monitoring](steps/monitoring.md) | One page shows how the lab is doing |
 | 6 | Install Kubernetes (planned) | Applications can be deployed |
 
 Steps without a link are not documented yet.

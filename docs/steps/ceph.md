@@ -43,7 +43,7 @@ Two copies are never in the same virtual machine: the storage still works if one
 2. `cephadm` creates the cluster on `ceph1`, then adds the other Ceph virtual machines.
 3. Ceph takes its disks. Each disk is run by a process, an OSD.
 4. Ansible creates the storage classes: in Ceph, pools.
-5. Ceph gives its metrics, for the [monitoring](monitoring.md).
+5. Ceph gives its metrics, for [monitoring](monitoring.md).
 
 To see Ceph handle a failure:
 

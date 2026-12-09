@@ -70,4 +70,4 @@ In the web interface, or with the `openstack` command:
 
 ---
 
-Next: [Install the monitoring](monitoring.md)
+Next: [Install monitoring](monitoring.md)
