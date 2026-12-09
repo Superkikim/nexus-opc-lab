@@ -24,6 +24,13 @@ There is also a command line, on the controller:
 ssh -F local_resources/data/ssh/config controller sudo openstack service list
 ```
 
+Or from your computer, with the OpenStack client (for example: `pipx install python-openstackclient`). `./deploy` saved its access, the cloud `lab`, in the data directory:
+
+```sh
+export OS_CLIENT_CONFIG_FILE=local_resources/data/openstack/clouds.yaml
+openstack --os-cloud lab service list
+```
+
 ## What is created
 
 | For the instances | Name |
@@ -33,7 +40,15 @@ ssh -F local_resources/data/ssh/config controller sudo openstack service list
 | Network to reach them | `external` |
 | Storage classes of the volumes (types) | `fast`, `standard` (default): see [Ceph](ceph.md#what-is-created) |
 
-To reach an instance, give it a floating IP: an address of the `external` network.
+## First instance
+
+In the web interface, or with the `openstack` command:
+
+1. Create a network and a subnet for your project, and a router with its gateway on the `external` network.
+2. In the `default` security group, allow SSH (TCP port 22) and ping (ICMP).
+3. Import your SSH public key as a key pair.
+4. Start an instance: image `debian`, a size, your network and your key pair.
+5. Give it a floating IP: an address of the `external` network. Then connect: `ssh debian@<floating IP>`.
 
 ## How it works
 
