@@ -51,6 +51,7 @@
         dest: /etc/docker/daemon.json
         content: "{{ {'log-driver': 'journald'} | to_nice_json }}\n"
         mode: "0644"
+      notify: Restart Docker
 
     - name: Install Docker (a few minutes)
       ansible.builtin.apt:
@@ -202,6 +203,12 @@
         name: nftables
         state: reloaded
 
+    # The containers start again by themselves.
+    - name: Restart Docker
+      ansible.builtin.systemd_service:
+        name: docker
+        state: restarted
+
 - name: Send the metrics and the logs
   hosts: all
   gather_facts: false
@@ -289,14 +296,23 @@
   gather_facts: false
   vars_files: [vars.yml]
 
-  tasks:
+  vars:
     # The servers, Ceph and OpenStack.
+    expected: "{{ groups.all | length + ceph_mgrs | length + ceph_vms | length + 1 }}"
+    up: "{{ sources.json.data.result[0].value[1] | default(0) | int }}"
+
+  tasks:
     - name: Wait for all the metrics (a few minutes)
       ansible.builtin.uri:
         url: http://localhost:{{ prometheus_port }}/api/v1/query?query={{ 'count(up == 1) or vector(0)' | urlencode }}
       register: sources
-      until: sources.json.data.result[0].value[1] | int >= expected
+      until: up | int >= expected | int
       retries: 30
       delay: 10
-      vars:
-        expected: "{{ groups.all | length + ceph_mgrs | length + ceph_vms | length + 1 }}"
+      failed_when: false
+
+    - name: Check that all the metrics arrive
+      ansible.builtin.assert:
+        that: up | int >= expected | int
+        fail_msg: "Only {{ up }} of {{ expected }} sources of metrics are up."
+        quiet: true
