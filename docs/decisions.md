@@ -28,4 +28,5 @@ Why the lab is built this way.
 | `opc` administers the machine, not root | Root cannot be reached from the network, and what `opc` does with `sudo` is logged. Its `sudo` needs no password, for Ansible. |
 | OpenStack uses ready-made images | Kolla publishes them for tests only: a production cloud builds its own. For a lab, they save hours. |
 | These images are Rocky Linux's, on Debian servers | A new Ceph cluster only accepts AES-256 keys, because of [a flaw](https://docs.openstack.org/security-notes/OSSN-0108.html) in the older ones. The Ceph client of the Debian images does not know them yet. |
+| The machine needs a CPU of level x86-64-v3 | The OpenStack images are built on Rocky Linux 10, which needs it: most CPUs since 2015 have it. `scripts/machine-report` checks it before installing. |
 | Rebuild rather than repair | `./deploy --reinstall` gives the same lab, from the USB key. |

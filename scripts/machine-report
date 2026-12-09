@@ -18,7 +18,7 @@ from pathlib import Path
 # the sizes reported by a machine are below the ones it is sold with.
 MIN_CORES = 16
 MIN_MEMORY_GIB = 60     # 64 GB machine
-MIN_SSDS = 2
+SSDS = 2                # exactly: the system's mirror, see ansible/debian.yml
 MIN_SSD_GB = 450        # 500 GB SSD
 MIN_HDDS = 3
 
@@ -33,6 +33,13 @@ PROBE = r"""
 apk info -e smartmontools >/dev/null || sudo apk add -q smartmontools >&2 || exit 1
 if [ -d /sys/firmware/efi ]; then echo "firmware	UEFI"; else echo "firmware	BIOS"; fi
 if grep -qEw 'svm|vmx' /proc/cpuinfo; then echo "virtualization	yes"; else echo "virtualization	no"; fi
+# The CPU level x86-64-v3, which includes v2: see docs/decisions.md.
+level=yes
+flags=" $(grep -m 1 '^flags' /proc/cpuinfo | cut -d: -f2) "
+for flag in cx16 lahf_lm popcnt sse4_1 sse4_2 ssse3 avx avx2 bmi1 bmi2 f16c fma abm movbe xsave; do
+    case "$flags" in *" $flag "*) ;; *) level=no ;; esac
+done
+echo "x86-64-v3	$level"
 if wget -q -T 10 -t 2 -O /dev/null http://deb.debian.org/debian/dists/stable/Release; then
     echo "internet	yes"; else echo "internet	no"; fi
 for disk in "$@"; do
@@ -121,8 +128,9 @@ def build(machine, facts):
 
     checks = [  # name, found, needed, met
         ("CPU", plural(cores, "core"), "%d cores" % MIN_CORES, cores >= MIN_CORES),
+        ("CPU level", "x86-64-v3" if facts["x86-64-v3"] == "yes" else "older", "x86-64-v3", facts["x86-64-v3"] == "yes"),
         ("Memory", "%.0f GiB" % memory, "64 GB", memory >= MIN_MEMORY_GIB),
-        ("SSDs", "%d of 500 GB or more" % len(ssds), "%d" % MIN_SSDS, len(ssds) >= MIN_SSDS),
+        ("SSDs", "%d of 500 GB or more" % len(ssds), "exactly %d" % SSDS, len(ssds) == SSDS),
         ("HDDs", "%d" % len(hdds), "%d" % MIN_HDDS, len(hdds) >= MIN_HDDS),
         ("Virtualization", facts["virtualization"], "yes", facts["virtualization"] == "yes"),
         ("Firmware", facts["firmware"], "UEFI", facts["firmware"] == "UEFI"),
