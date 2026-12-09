@@ -68,6 +68,7 @@ alloy_version: 1.22.0
 alloy_sha256: 29ca37327c02e30ff7cc3a1e0ff3779217f26092a1adc29ff4738f6a9e4370e3
 prometheus_port: 9090
 loki_port: 3100
+grafana_port: 443
 servers_dashboard:
   revision: 46
   sha256: e58ddc5dc535d4c901f94da9648bc3e3d5ae7b6f78e98e185bce8b289961cea3

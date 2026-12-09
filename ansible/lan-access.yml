@@ -1,0 +1,61 @@
+# Choose what the local network reaches on the internal network, through the
+# machine: only what is meant for people. Run once the virtual machines exist.
+# See docs/security.md.
+#
+# Variables:
+#   data_dir   local data directory
+#   ceph_port  port of Ceph's web interface
+
+- name: Filter what the local network reaches
+  hosts: all
+  gather_facts: false
+  become: true
+  vars_files: [vars.yml]
+
+  tasks:
+    - name: Install nftables
+      ansible.builtin.apt:
+        name: nftables
+        lock_timeout: 600
+
+    # Proxmox VE's firewall does not filter what the machine routes. This table
+    # is apart from its rules, and from the NAT of the internal network.
+    - name: Let the local network reach OpenStack, its instances, Grafana and Ceph's web interface
+      ansible.builtin.copy:
+        dest: /etc/nftables.conf
+        content: |
+          #!/usr/sbin/nft -f
+          # Written by nexus-opc-lab. Only this table: Proxmox VE keeps its own rules.
+          table inet lab
+          delete table inet lab
+          table inet lab {
+              chain forward {
+                  type filter hook forward priority filter; policy accept;
+                  iifname "{{ lan_bridge }}" oifname "{{ internal_bridge }}" jump from_lan
+              }
+
+              chain from_lan {
+                  ct state established,related accept
+                  meta l4proto { icmp, ipv6-icmp } accept
+                  ip daddr { {{ openstack_ips.api }}, {{ openstack_ips.first }}-{{ openstack_ips.last }} } accept
+                  ip daddr {{ vms.monitoring.address }} tcp dport {{ grafana_port }} accept
+                  ip daddr { {{ ceph_mgrs | map('extract', vms, 'address') | join(', ') }} } tcp dport {{ ceph_port }} accept
+                  drop
+              }
+          }
+        mode: "0755"
+        validate: nft -c -f %s
+      notify: Apply the filter
+
+    # It loads the file above at every start.
+    - name: Turn nftables on
+      ansible.builtin.systemd_service:
+        name: nftables
+        state: started
+        enabled: true
+
+  handlers:
+    - name: Apply the filter
+      ansible.builtin.systemd_service:
+        name: nftables
+        state: reloaded

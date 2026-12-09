@@ -184,7 +184,7 @@
       loop:
         - http://localhost:{{ prometheus_port }}/-/ready
         - http://localhost:{{ loki_port }}/ready
-        - https://localhost/api/health
+        - https://localhost:{{ grafana_port }}/api/health
       register: answer
       until: answer.status == 200
       retries: 30

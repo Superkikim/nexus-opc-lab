@@ -21,7 +21,18 @@ ssh -F local_resources/data/ssh/config 192.168.1.50
 
 The virtual machines also have an `opc` account, which only accepts the lab's key.
 
-The virtual machines, Ceph and OpenStack are on the lab's own network. The machine is its router, and does not filter: **anyone on the local network can reach it by adding a route.** SSH keys and passwords protect what is there.
+The virtual machines, Ceph and OpenStack are on the lab's own network, and the machine is its router. Anyone on the local network can add a route to it, but only reaches what is meant for people:
+
+| What | Where | Ports |
+|---|---|---|
+| OpenStack: web interface and API | Its public address, `10.77.0.10` | All |
+| OpenStack's instances | Their floating IPs, `10.77.0.100` to `10.77.0.199` | All: their security groups filter |
+| Grafana | The `monitoring` virtual machine | 443 |
+| Ceph's web interface | `ceph1` and `ceph2` | 8443 |
+
+They also answer to ping. The rest of the lab's network, such as OpenStack's own services and databases, Prometheus and Loki, only answers inside the lab. SSH to the virtual machines goes through the machine. The lab itself reaches the local network and the Internet freely.
+
+**A limit of the lab:** OpenStack's instances are on the same network as the lab's servers. An instance can reach OpenStack's own services and Ceph, and not all of them have a password. Run only instances you trust.
 
 OpenStack's web interface and API are encrypted. The password of `admin` is in the data directory.
 
@@ -35,7 +46,7 @@ OpenTofu has its own account in Proxmox VE, limited to virtual machines. Its tok
 
 | What | How |
 |---|---|
-| Firewall | On the machine itself, only SSH and Proxmox VE (web interface and consoles) are reachable, from the local network only. The machine also answers to ping. |
+| Firewall | On the machine itself, only SSH and Proxmox VE (web interface and consoles) are reachable, from the local network only. The machine also answers to ping. What it routes from the local network to the lab is filtered too: see above. |
 | Failed logins | After 5 failed logins to the web interface, the address is banned for 10 minutes. |
 | Updates | Debian's security updates are installed every day. |
 

@@ -15,6 +15,7 @@ Why the lab is built this way.
 | One Ceph node per HDD | Every HDD adds capacity. With four nodes or more, Ceph repairs itself when one is lost. |
 | A simple network, no Spine-Leaf | Spine-Leaf is too heavy for a lab. One network card and an ordinary local network are enough. |
 | The lab has its own network, always the same | No addresses to find on the local network. The price: a route to add on the computer that uses the lab, which `./deploy` does. |
+| The machine filters what it routes with its own nftables table | Proxmox VE's firewall only filters what reaches the machine itself, not what it routes to the lab. A separate table leaves its rules untouched. |
 
 ## Deployment
 

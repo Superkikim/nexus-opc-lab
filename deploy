@@ -218,7 +218,7 @@ playbook() {
     progress=$!
     "$venv/bin/ansible-playbook" -i "$hosts," -u "$2" --ssh-common-args="-F '$1'" \
         -e "@$secrets" \
-        -e "{\"log\": \"$LOG\", \"data_dir\": \"$DATA_DIR\", \"ssh_dir\": \"$ssh_dir\", \"ip\": \"$ip\", \"machine_name\": \"${name:-nexus-opc-lab}\"}" \
+        -e "{\"log\": \"$LOG\", \"data_dir\": \"$DATA_DIR\", \"ssh_dir\": \"$ssh_dir\", \"ip\": \"$ip\", \"machine_name\": \"${name:-nexus-opc-lab}\", \"ceph_port\": $CEPH_PORT}" \
         "ansible/$3"
     stop_progress
 }
@@ -424,6 +424,8 @@ vm_address() {
     python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))[sys.argv[2]]["address"])' "$tofu_dir/vms.json" "$1"
 }
 
+# The local network only reaches what is meant for people.
+playbook "$lab_ssh" opc lan-access.yml
 playbook "$lab_ssh" opc vms-disks.yml
 playbook "$lab_ssh" opc vms.yml "$vms"
 

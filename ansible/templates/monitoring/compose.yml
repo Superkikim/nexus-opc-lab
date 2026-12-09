@@ -66,7 +66,7 @@ services:
       GF_NEWS_NEWS_FEED_ENABLED: "false"
     # The password.
     env_file: grafana.env
-    ports: ["443:3000"]
+    ports: ["[[ grafana_port ]]:3000"]
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/etc/grafana/dashboards:ro
