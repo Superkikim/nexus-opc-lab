@@ -59,8 +59,8 @@
       ansible.builtin.apt:
         name: [docker.io, docker-compose, nftables, openssl]
         update_cache: true
-        cache_valid_time: 86400
-        lock_timeout: 600
+        cache_valid_time: "{{ apt_cache_time }}"
+        lock_timeout: "{{ apt_lock_timeout }}"
 
     # Prometheus and Loki have no password. Grafana has one: it is for people.
     # The machine and the virtual machines send their metrics and logs, not
@@ -246,7 +246,7 @@
         - name: Install the agent
           ansible.builtin.apt:
             deb: "{{ agent_file }}"
-            lock_timeout: 600
+            lock_timeout: "{{ apt_lock_timeout }}"
 
         - name: Remove the download
           ansible.builtin.file:

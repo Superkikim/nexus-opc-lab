@@ -87,6 +87,11 @@ servers_dashboard:
   revision: 46
   sha256: e58ddc5dc535d4c901f94da9648bc3e3d5ae7b6f78e98e185bce8b289961cea3
 
+# apt, in seconds: how long to wait for another installation to finish, and how
+# old its list of packages may be.
+apt_lock_timeout: 600
+apt_cache_time: 86400
+
 # Start a long task: log it, and show the end of the log if it fails. Only root
 # reads the log: scripts/progress uses sudo.
 log_task: |

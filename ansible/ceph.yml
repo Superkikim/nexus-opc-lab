@@ -30,8 +30,8 @@
       ansible.builtin.apt:
         name: [podman, lvm2, logrotate]
         update_cache: true
-        cache_valid_time: 86400
-        lock_timeout: 600
+        cache_valid_time: "{{ apt_cache_time }}"
+        lock_timeout: "{{ apt_lock_timeout }}"
 
     - name: Install Ceph's installer
       ansible.builtin.get_url:

@@ -140,8 +140,8 @@
       ansible.builtin.apt:
         name: [git, openssl, python3-venv, qemu-utils]
         update_cache: true
-        cache_valid_time: 86400
-        lock_timeout: 600
+        cache_valid_time: "{{ apt_cache_time }}"
+        lock_timeout: "{{ apt_lock_timeout }}"
 
     - name: Install Kolla-Ansible (a few minutes)
       ansible.builtin.shell: |
