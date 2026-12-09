@@ -1,4 +1,4 @@
-# Install the monitoring: Prometheus (metrics), Loki (logs) and Grafana (to see
+# Install monitoring: Prometheus (metrics), Loki (logs) and Grafana (to see
 # them), in containers. An agent on every server, Alloy, sends its metrics and logs.
 # See docs/steps/monitoring.md.
 #
@@ -113,7 +113,7 @@
         - { src: dashboards.yml, dest: grafana/provisioning/dashboards/lab.yml }
       register: configuration
 
-    - name: Configure the access to OpenStack and the password of Grafana
+    - name: Configure access to OpenStack and Grafana's password
       ansible.builtin.copy:
         dest: "{{ monitoring_dir }}/{{ item.dest }}"
         content: "{{ item.content }}"
@@ -291,7 +291,7 @@
       changed_when: false
       when: inventory_hostname not in vms
 
-- name: Check the monitoring
+- name: Check the monitoring stack
   hosts: monitoring
   gather_facts: false
   vars_files: [vars.yml]

@@ -3,7 +3,7 @@
 # Deploy the lab on one machine. See docs/workflow.md.
 #
 # For now: boots the machine with nexus-seed, installs Debian and Proxmox VE,
-# creates the virtual machines, then installs Ceph, OpenStack and the monitoring.
+# creates the virtual machines, then installs Ceph, OpenStack and monitoring.
 # ALL the disks of the machine are erased.
 
 set -euo pipefail
@@ -441,7 +441,7 @@ mkdir -p "$openstack_dir"
 playbook "$lab_ssh" opc openstack.yml "controller,compute,${ceph_vms%%,*}"
 openstack_url="$(cat "$openstack_dir/url")"
 
-# --- Step 5: install the monitoring ----------------------------------------------
+# --- Step 5: install monitoring --------------------------------------------------
 
 playbook "$lab_ssh" opc monitoring.yml "monitoring,$vms,$address"
 

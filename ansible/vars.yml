@@ -59,7 +59,8 @@ openstack_ips:
   first: "{{ internal_prefix }}.100"
   last: "{{ internal_prefix }}.199"
 
-# The monitoring, where it receives metrics and logs, and the dashboard of the servers.
+# Monitoring: its versions, where it receives metrics and logs, and the dashboard
+# of the servers.
 prometheus_version: 3.16.0
 loki_version: 3.7.11
 grafana_version: 13.3.3

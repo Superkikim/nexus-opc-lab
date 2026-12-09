@@ -97,9 +97,10 @@
                   --ssh-user "$SUDO_USER" --initial-dashboard-user "$SUDO_USER" --dashboard-password-noupdate \
                   --skip-monitoring-stack --allow-overwrite 2>&1 | sed -u '/Password:/d'
 
+        # Only here: a new ceph_password is not applied to an existing cluster.
         - name: Set the password of the web interface
-          ansible.builtin.command:
-            cmd: cephadm shell -- ceph dashboard ac-user-set-password $SUDO_USER -i - --force-password
+          ansible.builtin.shell:
+            cmd: cephadm shell -- ceph dashboard ac-user-set-password "$SUDO_USER" -i - --force-password
             stdin: "{{ ceph_password }}"
             stdin_add_newline: false
           no_log: true

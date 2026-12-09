@@ -354,14 +354,14 @@
         fi
       changed_when: false
 
-    # --- The access from here ----------------------------------------------
+    # --- Access from this computer -----------------------------------------
 
     - name: Read OpenStack's certificate
       ansible.builtin.slurp:
         src: /etc/kolla/certificates/cert.pem
       register: certificate
 
-    - name: Save the access to OpenStack
+    - name: Save how to reach OpenStack
       ansible.builtin.copy:
         dest: "{{ data_dir }}/openstack/{{ item.name }}"
         content: "{{ item.content }}"
