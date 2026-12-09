@@ -83,12 +83,14 @@
     # used here, where it fails.
     - name: Turn off the services that are not needed
       ansible.builtin.shell: |
+        set -e
         for unit in rpcbind.socket rpcbind.service netavark-firewalld-reload.service; do
             systemctl is-enabled "$unit" 2>/dev/null | grep -q '^masked' && continue
-            systemctl mask --now "$unit" 2>&1 && echo changed
-            systemctl reset-failed "$unit" 2>/dev/null
+            systemctl mask "$unit"
+            if systemctl is-active -q "$unit"; then systemctl stop "$unit"; fi
+            if systemctl is-failed -q "$unit"; then systemctl reset-failed "$unit"; fi
+            echo changed
         done
-        exit 0
       register: services
       changed_when: "'changed' in services.stdout"
 

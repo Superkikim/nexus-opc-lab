@@ -14,6 +14,7 @@
   vars:
     local_dir: "{{ data_dir }}/opentofu"
     tofu_user: opentofu@pve
+    tofu_role: OpenTofu
     # What OpenTofu may do: manage virtual machines, nothing else.
     tofu_privileges: >-
       VM.Allocate VM.Audit VM.PowerMgmt
@@ -57,10 +58,10 @@
     - name: Give OpenTofu a limited account
       ansible.builtin.shell: |
         set -e
-        pveum role add OpenTofu 2>/dev/null || true
-        pveum role modify OpenTofu --privs '{{ tofu_privileges | split | join(',') }}'
+        pveum role list --output-format json | grep -q '"{{ tofu_role }}"' || pveum role add {{ tofu_role }}
+        pveum role modify {{ tofu_role }} --privs '{{ tofu_privileges | split | join(',') }}'
         pveum user list --output-format json | grep -q '"{{ tofu_user }}"' || pveum user add {{ tofu_user }}
-        pveum acl modify / --users {{ tofu_user }} --roles OpenTofu
+        pveum acl modify / --users {{ tofu_user }} --roles {{ tofu_role }}
       changed_when: false
 
     - name: Look for OpenTofu's token on the machine
