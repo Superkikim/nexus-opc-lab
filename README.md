@@ -29,6 +29,17 @@ The goal is an automated deployment, from bare metal to a Kubernetes cluster rea
 | 5 | Monitoring with Prometheus, Loki and Grafana | Ansible | Available |
 | 6 | Kubernetes cluster, on OpenStack instances | OpenTofu, Ansible | Planned |
 
+## Built with
+
+- [Debian](https://www.debian.org) and [Proxmox VE](https://www.proxmox.com/en/proxmox-virtual-environment)
+- [Ceph](https://ceph.io)
+- [OpenStack](https://www.openstack.org), installed with [Kolla-Ansible](https://docs.openstack.org/kolla-ansible/latest/)
+- [OpenTofu](https://opentofu.org) and [Ansible](https://www.ansible.com)
+- [Prometheus](https://prometheus.io), [Loki](https://grafana.com/oss/loki/), [Grafana](https://grafana.com/oss/grafana/) and [Alloy](https://grafana.com/docs/alloy/latest/)
+- [nexus-seed](https://github.com/Superkikim/nexus-seed)
+
+Exact versions are pinned in the code, mostly in [`ansible/vars.yml`](ansible/vars.yml).
+
 ## License
 
 [MIT](LICENSE)
