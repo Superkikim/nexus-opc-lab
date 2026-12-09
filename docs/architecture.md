@@ -75,7 +75,7 @@ The machine is the router between the two:
 
 - It gives the internal network access to the Internet, through NAT.
 - Your computer reaches the internal network through it: `./deploy` adds the route.
-- From the local network, it lets through only OpenStack's public address, the floating IPs, Grafana (port 443) and Ceph's web interface (port 8443). See [Security](security.md#access).
+- From the local network, it lets through only OpenStack's public address, the floating IPs, Grafana (port 443), Ceph's web interface (port 8443) and ping. See [Security](security.md#access).
 
 | Addresses | Use |
 |---|---|

@@ -21,7 +21,7 @@ ssh -F local_resources/data/ssh/config <machine address>
 
 The virtual machines also have an `opc` account, which only accepts the lab's key.
 
-The virtual machines, Ceph and OpenStack are on the lab's own network, and the machine is its router. Anyone on the local network can add a route to it, but only reaches what is meant for people:
+The virtual machines, Ceph and OpenStack are on the internal network, and the machine is its router. Anyone on the local network can add a route to it, but only reaches what is meant for people:
 
 | What | Where | Ports |
 |---|---|---|
@@ -30,9 +30,9 @@ The virtual machines, Ceph and OpenStack are on the lab's own network, and the m
 | Grafana | The `monitoring` virtual machine | 443 |
 | Ceph's web interface | `ceph1` and `ceph2` | 8443 |
 
-They also answer ping. The rest of the lab's network, such as OpenStack's own services and databases, Prometheus and Loki, only answers inside the lab. SSH to the virtual machines goes through the machine. The lab itself reaches the local network and the Internet freely.
+Ping also gets through, to any address. Nothing else of the internal network can be reached from the local network: not OpenStack's own services and databases, nor Prometheus and Loki. SSH to the virtual machines goes through the machine. The internal network itself reaches the local network and the Internet freely.
 
-**A limit of the lab:** OpenStack's instances are on the same network as the lab's servers. An instance can reach OpenStack's own services and Ceph, and not all of them have a password. Run only instances you trust.
+**A limit of the lab:** this filter only applies to the local network. OpenStack's instances are on the internal network, next to the lab's servers. An instance can reach OpenStack's own services and Ceph, and not all of them have a password. Run only instances you trust.
 
 OpenStack's web interface and API are encrypted. The password of `admin` is in the data directory.
 
@@ -48,7 +48,7 @@ OpenTofu has its own account in Proxmox VE, limited to virtual machines. Its tok
 
 | What | How |
 |---|---|
-| Firewall | On the machine itself, only SSH and Proxmox VE (web interface and consoles) are reachable, from the local network only. The machine also answers ping. What it routes from the local network to the lab is filtered too: see above. |
+| Firewall | On the machine itself, only SSH and Proxmox VE (web interface and consoles) are reachable, from the local network only. The machine also answers ping. What it routes from the local network to the internal network is filtered too: see above. |
 | Failed logins | After 5 failed logins to the web interface, the address is banned for 10 minutes. |
 | Updates | Debian's security updates are installed every day. |
 
