@@ -4,7 +4,7 @@
 
 The goal is an automated deployment, from bare metal to a Kubernetes cluster ready to run applications, documented so that anyone can rebuild it.
 
-> **Status:** early stage. The deployment is being built step by step: it reaches OpenStack.
+> **Status:** steps 0 to 5 are available, up to monitoring. Kubernetes is planned.
 
 ![Architecture](docs/architecture.svg)
 
