@@ -39,7 +39,7 @@ readonly MIN_SSD_GB=450
 readonly MIN_HDDS=3
 
 # The virtual machines that are not Ceph's: OpenStack's controller and compute
-# node, and the monitoring. OpenTofu gives them these names.
+# node, and the monitoring. OpenTofu creates them with these names.
 readonly CONTROLLER_VM=controller
 readonly COMPUTE_VM=compute
 readonly MONITORING_VM=monitoring
