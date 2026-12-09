@@ -7,6 +7,14 @@
   vars_files: [vars.yml]
 
   tasks:
+    - name: Look for Proxmox VE
+      ansible.builtin.command:
+        argv: [dpkg-query, -W, -f, "${Status}", proxmox-ve]
+      register: proxmox
+      changed_when: false
+      failed_when: false
+
+    # Once: its updates are for you to choose when. See hardening.yml.
     # Proxmox VE needs a mail server: for local mail only.
     - name: Install Proxmox VE (several minutes)
       ansible.builtin.shell: |
@@ -25,6 +33,7 @@
         apt-get -q -y -o Dpkg::Options::=--force-confold install proxmox-ve postfix open-iscsi thin-provisioning-tools
         rm -f pve-enterprise.* ceph.*
       changed_when: true
+      when: proxmox.stdout != 'install ok installed'
 
     - name: Set the language
       ansible.builtin.copy:
