@@ -35,7 +35,7 @@ Two sets of tools cover all the layers:
 | HDDs | Three | One more Ceph node per HDD, which needs about 5 GB of memory |
 | Network card | One | Not used |
 
-These are estimates, to be confirmed as the lab is built.
+The [machine report](steps/boot.md#check) checks them before anything is installed.
 
 A separate computer, the deployment machine, runs nexus-seed, Ansible and OpenTofu.
 
@@ -50,6 +50,8 @@ The two SSDs are partitioned the same way:
 | 3 | The rest | No, Ceph keeps its own copies | Ceph: journals of the HDDs, and fast storage |
 
 Each HDD is given whole to its own virtual machine, a Ceph node. Its journal, on an SSD, speeds up its writes.
+
+The journal is what Ceph calls the BlueStore DB and WAL: the disk's index and its write-ahead log.
 
 Applications choose between two storage classes:
 
