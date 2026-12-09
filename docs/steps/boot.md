@@ -26,7 +26,12 @@
 
 ## Check
 
-The machine's screen shows `APPROVED`. Your computer then shows the **machine report**: whether the machine meets the [requirements](../architecture.md#hardware), and the health of its disks. It is saved as `machine-report.md` in the [data directory](../workflow.md#where-your-data-goes).
+The machine's screen shows `APPROVED`. Your computer then shows the **machine report**:
+
+- Whether the machine meets the [requirements](../architecture.md#hardware): CPU cores and level, memory, exactly two SSDs, HDDs, virtualization, UEFI and Internet access.
+- The health of its disks.
+
+It is saved as `machine-report.md` in the [data directory](../workflow.md#where-your-data-goes).
 
 The report only advises. This is a lab: old or worn disks are welcome.
 
