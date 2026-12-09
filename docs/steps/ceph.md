@@ -45,7 +45,12 @@ Two copies are never in the same virtual machine: the storage still works if one
 4. Ansible creates the storage classes: in Ceph, pools.
 5. Ceph gives its metrics, for the [monitoring](monitoring.md).
 
-To see Ceph repair itself, stop `ceph3` in Proxmox VE, and run the check again from time to time.
+To see Ceph handle a failure:
+
+1. Stop `ceph3` in Proxmox VE, then run the check again. It shows `HEALTH_WARN`: some data is *degraded*, with one copy missing. The storage still works.
+2. Start `ceph3` again. Ceph catches up, and returns to `HEALTH_OK`.
+
+With three HDDs, Ceph has nowhere else to make the missing copy. With four or more, it makes it again on the others, by itself.
 
 ---
 
