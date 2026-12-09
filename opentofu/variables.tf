@@ -71,11 +71,13 @@ variable "internal_gateway" {
 }
 
 variable "dns_servers" {
-  type = list(string)
+  description = "DNS servers of the local network"
+  type        = list(string)
 }
 
 variable "dns_domain" {
-  type = string
+  description = "DNS domain of the local network"
+  type        = string
 }
 
 # Given by deploy.
