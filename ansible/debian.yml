@@ -9,6 +9,7 @@
 #   min_ssd_gb       smallest size accepted for them, as the machine reports it
 #   ssh_dir          local folder of the lab's SSH key (id_ed25519.pub), where
 #                    the machine's host key is saved (known_hosts)
+#   host_key_alias   name under which the machine's host key is saved
 #   root_password    password of root, for the console and Proxmox VE
 #   erase_confirmed  true to erase the disks without asking
 
@@ -370,7 +371,7 @@
 
     - name: Trust the machine's new SSH host key
       ansible.builtin.copy:
-        content: "lab {{ (host_key.content | b64decode | split)[:2] | join(' ') }}\n"
+        content: "{{ host_key_alias }} {{ (host_key.content | b64decode | split)[:2] | join(' ') }}\n"
         dest: "{{ ssh_dir }}/known_hosts"
         mode: "0600"
       delegate_to: localhost

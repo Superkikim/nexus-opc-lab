@@ -157,8 +157,8 @@ openstack_dir="$DATA_DIR/openstack"         # how to reach OpenStack
 openstack_url_file="$openstack_dir/url"
 
 # The lab's own SSH key: the one of nexus-seed only serves to install.
-# The machine's host key is recorded under the name "lab", as its address can
-# change.
+# The machine's host key is recorded under one name, as its address can change.
+host_key_alias=lab
 mkdir -p "$ssh_dir" "$tofu_dir"
 if [ ! -f "$ssh_dir/id_ed25519" ]; then
     ssh-keygen -q -t ed25519 -N '' -C nexus-opc-lab -f "$ssh_dir/id_ed25519"
@@ -171,7 +171,7 @@ Host *
     User $ADMIN_USER
     IdentityFile "$ssh_dir/id_ed25519"
     IdentitiesOnly yes
-    HostKeyAlias lab
+    HostKeyAlias $host_key_alias
     UserKnownHostsFile "$ssh_dir/known_hosts"
     StrictHostKeyChecking yes
 EOF
@@ -246,7 +246,8 @@ wait_for_machine() {
 playbook() {
     local hosts="${4:-$address}" variables
     variables="$(python3 -c 'import json, sys; print(json.dumps(dict(zip(sys.argv[1::2], sys.argv[2::2]))))' \
-        log "$LOG" ip "$ip" machine_name "${name:-$DEFAULT_NAME}" address_file "$address_file" ssh_dir "$ssh_dir" \
+        log "$LOG" ip "$ip" machine_name "${name:-$DEFAULT_NAME}" address_file "$address_file" \
+        ssh_dir "$ssh_dir" host_key_alias "$host_key_alias" \
         description_file "$description" token_file "$token_file" vms_file "$vms_file" \
         openstack_dir "$openstack_dir" openstack_url_file "$openstack_url_file" \
         ssd_gb "$SSD_GB" min_ssd_gb "$MIN_SSD_GB" restart_mark "$RESTART_MARK" \
