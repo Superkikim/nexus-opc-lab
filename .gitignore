@@ -4,7 +4,6 @@ local_resources/
 # Secrets
 .env
 .env.*
-!.env.example
 *.pem
 *.key
 id_rsa*
@@ -19,7 +18,6 @@ vault_pass*
 .terraform/
 *.tfvars
 *.tfvars.json
-!*.tfvars.example
 *.tfplan
 
 # OpenStack, Ceph and Kubernetes credentials
@@ -33,7 +31,6 @@ admin.conf
 
 # Ansible
 *.retry
-ansible/.ansible/
 .ansible/
 
 # Python
@@ -59,5 +56,5 @@ venv/
 .vscode/
 .idea/
 
-# Claude Code (local settings)
+# Local tool settings
 .claude/settings.local.json
