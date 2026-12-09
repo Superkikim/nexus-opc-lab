@@ -25,6 +25,13 @@ readonly SEED_USER=seed
 # logs in to the web interfaces. Its password is opc_password, in secrets.json.
 readonly ADMIN_USER=opc
 
+# The disks the lab needs: exactly two SSDs of SSD_GB, and at least MIN_HDDS
+# HDDs. A machine reports sizes a little below the ones it is sold with: an SSD
+# is accepted from MIN_SSD_GB. See docs/architecture.md.
+readonly SSD_GB=500
+readonly MIN_SSD_GB=450
+readonly MIN_HDDS=3
+
 # The virtual machines that are not Ceph's: OpenStack's controller and compute
 # node, and the monitoring. OpenTofu gives them these names.
 readonly CONTROLLER_VM=controller
@@ -235,6 +242,7 @@ playbook() {
         log "$LOG" ip "$ip" machine_name "${name:-nexus-opc-lab}" address_file "$address_file" ssh_dir "$ssh_dir" \
         description_file "$description" token_file "$token_file" vms_file "$vms_file" \
         openstack_dir "$openstack_dir" openstack_url_file "$openstack_url_file" \
+        ssd_gb "$SSD_GB" min_ssd_gb "$MIN_SSD_GB" \
         admin_user "$ADMIN_USER" proxmox_port "$PROXMOX_PORT" ceph_port "$CEPH_PORT" \
         controller_vm "$CONTROLLER_VM" compute_vm "$COMPUTE_VM" monitoring_vm "$MONITORING_VM")"
     scripts/progress "$1" "$2" "${hosts%%,*}" "$LOG" &
@@ -350,7 +358,7 @@ if [ "$state" != installed ]; then
     wait_for_machine "$seed_ssh" "$SEED_USER" "$SSH_TIMEOUT" sudo -n true
 
     printf 'Checking the machine...\n'
-    scripts/machine-report "$DATA_DIR"
+    scripts/machine-report "$machine" "$seed_ssh" "$DATA_DIR/machine-report.md" "$SSD_GB" "$MIN_SSD_GB" "$MIN_HDDS"
 
     # The last chance to read the report: installing Debian erases the disks.
     printf '\nThe machine is ready. Press Enter to install Debian, or Ctrl-C to stop. '
@@ -409,7 +417,7 @@ tofu init -input=false -reconfigure -backend-config="path=$tofu_dir/terraform.tf
     die "cannot prepare OpenTofu."
 # Show only what is done: the full plan is hundreds of lines long.
 tofu apply -input=false -auto-approve -no-color -parallelism=4 -var-file="$description" \
-    -var "ssh_public_key=$(cat "$ssh_dir/id_ed25519.pub")" -var "admin_user=$ADMIN_USER" \
+    -var "ssh_public_key=$(cat "$ssh_dir/id_ed25519.pub")" -var "admin_user=$ADMIN_USER" -var "min_hdds=$MIN_HDDS" \
     -var "controller_vm=$CONTROLLER_VM" -var "compute_vm=$COMPUTE_VM" -var "monitoring_vm=$MONITORING_VM" |
     tee "$sockets/apply" |
     sed -n -E '/(Creating|Still creating|Creation complete|Modifying|Modifications complete|Destroying|Destruction complete)/p; /^(Plan|Apply complete|No changes)/p' ||

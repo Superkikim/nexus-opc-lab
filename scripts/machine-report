@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Check the approved machine over SSH, and write a report on its state.
 
-Usage: machine-report DATA_DIR
+Usage: machine-report MACHINE SSH_CONFIG REPORT SSD_GB MIN_SSD_GB MIN_HDDS
 
-The machine runs the nexus-seed live system. Nothing is written to its disks.
-The report is shown, and saved as DATA_DIR/machine-report.md.
+MACHINE: the approved machine (JSON), which SSH_CONFIG reaches. It runs the
+nexus-seed live system. Nothing is written to its disks.
+REPORT: where the report is saved. It is also shown.
+SSD_GB, MIN_SSD_GB, MIN_HDDS: the disks the lab needs, given by deploy: the
+installation checks them too.
 Python 3 standard library only.
 """
 
@@ -14,13 +17,12 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-# What the lab needs: see docs/architecture.md. A little less is accepted, as
-# the sizes reported by a machine are below the ones it is sold with.
+# What the lab needs, besides the disks: see docs/architecture.md. A little
+# less is accepted, as the sizes reported by a machine are below the ones it is
+# sold with.
 MIN_CORES = 16
 MIN_MEMORY_GIB = 60     # 64 GB machine
 SSDS = 2                # exactly: the system's mirror, see ansible/debian.yml
-MIN_SSD_GB = 450        # 500 GB SSD
-MIN_HDDS = 3
 
 HOURS_PER_YEAR = 8766
 OLD_YEARS = 5           # years powered on
@@ -49,9 +51,9 @@ done
 """
 
 
-def probe(data_dir, address, disks):
+def probe(ssh_config, address, disks):
     """Run PROBE on the machine, and return its facts."""
-    command = ["ssh", "-F", str(data_dir / "controller" / "ssh_config"), "-o", "BatchMode=yes",
+    command = ["ssh", "-F", ssh_config, "-o", "BatchMode=yes",
                "-o", "ConnectTimeout=5", address, "sh", "-s", "--"] + disks
     result = subprocess.run(command, input=PROBE, stdout=subprocess.PIPE, universal_newlines=True)
     if result.returncode != 0:
@@ -109,7 +111,7 @@ def size(value):
     return "%.1f TB" % (value / 1e12) if value >= 1e12 else "%.0f GB" % (value / 1e9)
 
 
-def build(machine, facts):
+def build(machine, facts, ssd_gb, min_ssd_gb, min_hdds):
     """The report, as lines of Markdown."""
     disks = []
     for disk in machine["disks"]:
@@ -121,7 +123,7 @@ def build(machine, facts):
         disks.append(dict(disk, level=level, reasons=reasons,
                           kind="HDD" if facts["rotational " + disk["name"]] == "1" else "SSD",
                           use="%.1f years" % (hours / HOURS_PER_YEAR) if hours is not None else "?"))
-    ssds = [d for d in disks if d["kind"] == "SSD" and d["size_bytes"] >= MIN_SSD_GB * 1e9]
+    ssds = [d for d in disks if d["kind"] == "SSD" and d["size_bytes"] >= min_ssd_gb * 1e9]
     hdds = [d for d in disks if d["kind"] == "HDD"]
     cores = machine["cpu"]["cores"]
     memory = machine["memory_bytes"] / 1024 ** 3
@@ -130,8 +132,8 @@ def build(machine, facts):
         ("CPU", plural(cores, "core"), "%d cores" % MIN_CORES, cores >= MIN_CORES),
         ("CPU level", "x86-64-v3" if facts["x86-64-v3"] == "yes" else "older", "x86-64-v3", facts["x86-64-v3"] == "yes"),
         ("Memory", "%.0f GiB" % memory, "64 GB", memory >= MIN_MEMORY_GIB),
-        ("SSDs", "%d of 500 GB or more" % len(ssds), "exactly %d" % SSDS, len(ssds) == SSDS),
-        ("HDDs", "%d" % len(hdds), "%d" % MIN_HDDS, len(hdds) >= MIN_HDDS),
+        ("SSDs", "%d of %d GB or more" % (len(ssds), ssd_gb), "exactly %d" % SSDS, len(ssds) == SSDS),
+        ("HDDs", "%d" % len(hdds), "%d" % min_hdds, len(hdds) >= min_hdds),
         ("Virtualization", facts["virtualization"], "yes", facts["virtualization"] == "yes"),
         ("Firmware", facts["firmware"], "UEFI", facts["firmware"] == "UEFI"),
         ("Internet", facts["internet"], "yes", facts["internet"] == "yes"),
@@ -169,15 +171,16 @@ def build(machine, facts):
 
 
 def main():
-    if len(sys.argv) != 2:
+    if len(sys.argv) != 7:
         sys.exit(__doc__)
-    data_dir = Path(sys.argv[1])
-    record = json.loads((data_dir / "receiver" / "approved.json").read_text())
+    machine_file, ssh_config, path = sys.argv[1:4]
+    ssd_gb, min_ssd_gb, min_hdds = (int(value) for value in sys.argv[4:])
+    record = json.loads(Path(machine_file).read_text())
     machine = record["machine"]
     names = [disk["name"] for disk in machine["disks"] if not disk["usb"]]
-    report = "\n".join(build(machine, probe(data_dir, record["address"], names))) + "\n"
-    path = data_dir / "machine-report.md"
-    path.write_text(report, encoding="utf-8")
+    facts = probe(ssh_config, record["address"], names)
+    report = "\n".join(build(machine, facts, ssd_gb, min_ssd_gb, min_hdds)) + "\n"
+    Path(path).write_text(report, encoding="utf-8")
     print("\n%s\nReport saved in %s" % (report, path))
 
 

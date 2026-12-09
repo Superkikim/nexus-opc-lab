@@ -30,8 +30,8 @@ variable "hdds" {
   type        = list(string)
 
   validation {
-    condition     = length(var.hdds) >= 3
-    error_message = "The lab needs at least three HDDs."
+    condition     = length(var.hdds) >= var.min_hdds
+    error_message = "The lab needs at least ${var.min_hdds} HDDs."
   }
 }
 
@@ -78,6 +78,11 @@ variable "dns_domain" {
 variable "admin_user" {
   description = "The account that administers the virtual machines"
   type        = string
+}
+
+variable "min_hdds" {
+  description = "Number of HDDs the lab needs at least"
+  type        = number
 }
 
 variable "controller_vm" {
