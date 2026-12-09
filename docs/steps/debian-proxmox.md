@@ -31,6 +31,8 @@ The user is `opc`. Its password is `opc_password` in `secrets.json`, in the [dat
 4. The machine restarts on Debian.
 5. Ansible installs Proxmox VE, then [secures the machine](../security.md).
 
+Proxmox VE is installed and upgraded only once. Later runs leave its updates to you: see [Security](../security.md#protection).
+
 The machine keeps the gateway, DNS server and domain it received from DHCP when it booted on the USB key. If they change, it does not follow.
 
 ---
