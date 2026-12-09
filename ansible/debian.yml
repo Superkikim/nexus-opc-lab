@@ -26,7 +26,7 @@
     system_size: 300G
     root_size: 40G
     target: /mnt/lab
-    proxmox_key_url: https://enterprise.proxmox.com/debian/proxmox-archive-keyring-trixie.gpg
+    proxmox_key_url: https://enterprise.proxmox.com/debian/proxmox-archive-keyring-{{ debian_release }}.gpg
     proxmox_key_sha256: 136673be77aba35dcce385b28737689ad64fd785a797e57897589aed08db6e45
     # The kernel is the one of Proxmox VE: Debian's is too old to open a mirror
     # created by the kernel of the live system.
@@ -394,4 +394,3 @@
       async: 60
       poll: 0
       changed_when: true
-      when: restart | default(true) | bool
