@@ -1,4 +1,8 @@
 # Install Proxmox VE on Debian. See docs/steps/debian-proxmox.md.
+#
+# Variables:
+#   log           log of the long tasks
+#   proxmox_port  port of the web interface
 
 - name: Install Proxmox VE
   hosts: all
@@ -64,7 +68,7 @@
 
     - name: Wait for the web interface
       ansible.builtin.uri:
-        url: https://127.0.0.1:8006/
+        url: https://127.0.0.1:{{ proxmox_port }}/
         validate_certs: false
       register: web
       until: web.status == 200

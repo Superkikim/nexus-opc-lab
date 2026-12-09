@@ -1,5 +1,8 @@
 # Secure the machine, once Proxmox VE is installed. See docs/security.md.
 # Run as opc, which proves that opc can connect before root is kept out.
+#
+# Variables:
+#   proxmox_port  port of the web interface
 
 - name: Secure the machine
   hosts: all
@@ -131,7 +134,7 @@
           [proxmox]
           enabled = true
           backend = systemd
-          port = 8006
+          port = {{ proxmox_port }}
           maxretry = 5
           findtime = 10m
           bantime = 10m
