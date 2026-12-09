@@ -219,6 +219,9 @@
 
   vars:
     agent_file: /var/tmp/alloy.deb
+    # The version of its package, as dpkg shows it.
+    agent_package: "{{ alloy_version }}-1"
+    agent_config: /etc/alloy/config.alloy
 
   tasks:
     # --- The agent ---------------------------------------------------------
@@ -231,11 +234,11 @@
       failed_when: false
 
     - name: Install the agent
-      when: agent.stdout != alloy_version ~ '-1'
+      when: agent.stdout != agent_package
       block:
         - name: Download the agent
           ansible.builtin.get_url:
-            url: https://github.com/grafana/alloy/releases/download/v{{ alloy_version }}/alloy-{{ alloy_version }}-1.amd64.deb
+            url: https://github.com/grafana/alloy/releases/download/v{{ alloy_version }}/alloy-{{ agent_package }}.amd64.deb
             checksum: sha256:{{ alloy_sha256 }}
             dest: "{{ agent_file }}"
             mode: "0644"
@@ -263,8 +266,8 @@
         content: "{{ item.content }}"
         mode: "0644"
       loop:
-        - { dest: /etc/alloy/config.alloy, content: "{{ lookup('template', 'monitoring/config.alloy.j2') }}" }
-        - { dest: /etc/default/alloy, content: "CONFIG_FILE=/etc/alloy/config.alloy\nCUSTOM_ARGS=--disable-reporting\nRESTART_ON_UPGRADE=true\n" }
+        - { dest: "{{ agent_config }}", content: "{{ lookup('template', 'monitoring/config.alloy.j2') }}" }
+        - { dest: /etc/default/alloy, content: "CONFIG_FILE={{ agent_config }}\nCUSTOM_ARGS=--disable-reporting\nRESTART_ON_UPGRADE=true\n" }
         - { dest: /etc/systemd/system/alloy.service.d/lab.conf, content: "[Service]\nAmbientCapabilities=CAP_DAC_READ_SEARCH\n" }
       loop_control:
         label: "{{ item.dest }}"
