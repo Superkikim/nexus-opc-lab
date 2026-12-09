@@ -14,6 +14,7 @@
   vars:
     tofu_user: opentofu@pve
     tofu_role: OpenTofu
+    tofu_token: lab
     # What OpenTofu may do: manage virtual machines, nothing else.
     tofu_privileges: >-
       VM.Allocate VM.Audit VM.PowerMgmt
@@ -79,16 +80,16 @@
     # Proxmox VE only shows a token when it creates it.
     - name: Create OpenTofu's token
       ansible.builtin.shell: |
-        pveum user token remove {{ tofu_user }} lab >/dev/null 2>&1
-        pveum user token add {{ tofu_user }} lab --privsep 0 --output-format json
+        pveum user token remove {{ tofu_user }} {{ tofu_token }} >/dev/null 2>&1
+        pveum user token add {{ tofu_user }} {{ tofu_token }} --privsep 0 --output-format json
       register: token
       no_log: true
       changed_when: true
-      when: not local_token.stat.exists or 'lab' not in tokens.stdout | from_json | map(attribute='tokenid')
+      when: not local_token.stat.exists or tofu_token not in tokens.stdout | from_json | map(attribute='tokenid')
 
     - name: Save OpenTofu's token
       ansible.builtin.copy:
-        content: "{{ tofu_user }}!lab={{ (token.stdout | from_json).value }}\n"
+        content: "{{ tofu_user }}!{{ tofu_token }}={{ (token.stdout | from_json).value }}\n"
         dest: "{{ token_file }}"
         mode: "0600"
       no_log: true
