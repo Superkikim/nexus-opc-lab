@@ -6,7 +6,7 @@ Why the lab is built this way.
 
 | Decision | Why |
 |---|---|
-| Virtual machines stand in for servers | Ceph and OpenStack usually run on physical servers. In virtual machines, they can be broken and rebuilt without reinstalling the host. The price: OpenStack instances are nested virtual machines, which are slower. |
+| Virtual machines stand in for servers | Ceph and OpenStack usually run on physical servers. In virtual machines, they can be broken and rebuilt without reinstalling the machine. The price: OpenStack instances are nested virtual machines, which are slower. |
 | Ceph is a separate cluster | It can be rebuilt or studied without OpenStack. Kubernetes gets its persistent volumes from OpenStack, which stores them in Ceph. |
 | A single machine | A lab should fit on one computer. Ceph survives the loss of one of its nodes, but nothing survives the loss of the machine. |
 | The machine is dedicated to the lab | All its disks can be used, with nothing to preserve and no risk of erasing the wrong one. |
@@ -14,7 +14,7 @@ Why the lab is built this way.
 | Monitoring is outside OpenStack | It must still work when OpenStack does not. |
 | One Ceph node per HDD | Every HDD adds capacity. With four nodes or more, Ceph repairs itself when one is lost. |
 | A simple network, no Spine-Leaf | Spine-Leaf, a two-layer data-center switch design, is too heavy for a lab. One network card and an ordinary local network are enough. |
-| The lab has its own network, always the same | No addresses to find on the local network. The price: a route to add on the computer that uses the lab, which `./deploy` does. |
+| The lab has its own network, always the same | No addresses to find on the local network. The price: a route to add on your computer, which `./deploy` does. |
 | The machine filters what it routes with its own nftables table | Proxmox VE's firewall only filters what reaches the machine itself, not what it routes to the lab. A separate table leaves its rules untouched. |
 
 ## Deployment
