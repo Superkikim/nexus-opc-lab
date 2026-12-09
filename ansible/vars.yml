@@ -1,6 +1,8 @@
 # Shared by the playbooks, and by OpenTofu: see vms-prepare.yml.
 
-# The bridge to the local network.
+# The machine's network card, under a fixed name, and its bridge to the local
+# network.
+lan_card: nic0
 lan_bridge: vmbr0
 
 # The internal network: the same in every lab. The machine itself is its gateway.

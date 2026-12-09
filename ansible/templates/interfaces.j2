@@ -3,14 +3,14 @@
 auto lo
 iface lo inet loopback
 
-iface nic0 inet manual
+iface {{ lan_card }} inet manual
 
 # The local network.
 auto {{ lan_bridge }}
 iface {{ lan_bridge }} inet static
     address {{ net.address }}
     gateway {{ net.gateway }}
-    bridge-ports nic0
+    bridge-ports {{ lan_card }}
     bridge-stp off
     bridge-fd 0
 

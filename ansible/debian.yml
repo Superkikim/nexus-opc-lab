@@ -268,13 +268,13 @@
             Components: pve-no-subscription
             Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg
         # The network card gets a fixed name, whatever the kernel.
-        - path: etc/systemd/network/50-nic0.link
+        - path: etc/systemd/network/50-{{ lan_card }}.link
           content: |
             [Match]
             PermanentMACAddress={{ net.mac }}
 
             [Link]
-            Name=nic0
+            Name={{ lan_card }}
         # The address, received from DHCP or given with --ip, is fixed.
         - path: etc/network/interfaces
           content: "{{ lookup('template', 'interfaces.j2') }}"
