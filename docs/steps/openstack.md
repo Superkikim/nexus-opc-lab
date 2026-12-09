@@ -68,6 +68,8 @@ In the web interface, or with the `openstack` command:
 
 3. Ansible creates what the instances need.
 
+If you [rebuild](virtual-machines.md#how-it-works) `compute`, the next `./deploy` installs OpenStack's services again: a full Kolla-Ansible run, up to an hour.
+
 ---
 
 Next: [Install monitoring](monitoring.md)
