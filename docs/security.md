@@ -38,7 +38,7 @@ OpenStack's web interface and API are encrypted. The password of `admin` is in t
 
 Grafana is encrypted, and its password is in the data directory. Prometheus and Loki, which have no password, only answer to the lab's servers: the machine and the virtual machines, not OpenStack's instances. The agent on each server is not root, but can read every file there, without changing any: OpenStack's log files belong to its containers. The `monitoring` virtual machine holds the password of OpenStack's `admin`: the OpenStack exporter needs an administrator to see the whole cloud.
 
-Ansible and Kolla-Ansible do not copy what their tasks receive, passwords included, to the servers' logs. Their own logs on the servers, of the installation, only root can read.
+Ansible and Kolla-Ansible do not copy what their tasks receive, passwords included, to the servers' logs. Only root can read the installation logs on the servers.
 
 Ceph has its own SSH key, to manage its virtual machines. The password of its web interface is in the data directory.
 
