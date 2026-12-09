@@ -12,7 +12,7 @@
 #   ssh_public_key_file  local file of the lab's public SSH key
 #   known_hosts_file     local file where the machine's host key is saved
 #   host_key_alias       name under which the machine's host key is saved
-#   root_password        password of root, for the console and Proxmox VE
+#   root_password        password of root, for the console only
 #   erase_confirmed      true to erase the disks without asking
 
 - name: Install Debian

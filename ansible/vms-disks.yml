@@ -1,5 +1,5 @@
 # Give the HDDs to the virtual machines, as OpenTofu planned it. Proxmox VE
-# reserves this to root: OpenTofu cannot do it.
+# reserves this to root: OpenTofu cannot do it. See docs/steps/virtual-machines.md.
 #
 # Variables:
 #   vms_file  the virtual machines, as OpenTofu created them
