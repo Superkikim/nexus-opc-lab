@@ -40,6 +40,11 @@ variable "vms_storage" {
   type        = string
 }
 
+variable "images_storage" {
+  description = "Storage of the system images in Proxmox VE"
+  type        = string
+}
+
 variable "ssd_storages" {
   description = "Storages of Ceph's space on the SSDs in Proxmox VE"
   type        = list(string)

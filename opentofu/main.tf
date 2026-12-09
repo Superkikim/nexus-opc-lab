@@ -59,7 +59,7 @@ locals {
 # Debian, ready to start.
 resource "proxmox_download_file" "debian" {
   node_name    = var.node
-  datastore_id = "local"
+  datastore_id = var.images_storage
   content_type = "import"
 
   url                = var.debian_image.url

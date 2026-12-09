@@ -49,7 +49,7 @@
       changed_when: "'changed' in ssd_space.stdout_lines"
 
     - name: Let Proxmox VE store system images
-      ansible.builtin.command: pvesm set local --content iso,vztmpl,backup,import
+      ansible.builtin.command: pvesm set {{ images_storage }} --content iso,vztmpl,backup,import
       changed_when: false
 
     # --- OpenTofu's access -------------------------------------------------
@@ -126,6 +126,7 @@
         known: "{{ lookup('file', description_file) if description.stat.exists else hardware.stdout_lines | last }}"
         settings:
           vms_storage: "{{ vms_storage }}"
+          images_storage: "{{ images_storage }}"
           ssd_storages: "{{ ssd_storages }}"
           debian_image: "{{ debian_image }}"
           internal_bridge: "{{ internal_bridge }}"

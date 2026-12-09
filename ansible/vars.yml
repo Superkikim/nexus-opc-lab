@@ -21,6 +21,9 @@ ceph_partition: ceph
 vms_storage: vms
 ssd_storages: [ssd1, ssd2]
 
+# Proxmox VE's own storage, which keeps the system images.
+images_storage: local
+
 # The system of the virtual machines, and of OpenStack's instances.
 debian_image:
   url: https://cloud.debian.org/images/cloud/trixie/20261130-2678/debian-13-generic-amd64-20261130-2678.qcow2
