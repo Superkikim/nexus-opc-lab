@@ -26,7 +26,7 @@ The user is `opc`. Its password is `opc_password` in `secrets.json`, in the [dat
 ## How it works
 
 1. Ansible reads the machine's description, saved in step 0.
-2. It selects the two system SSDs. If the choice is not obvious, it stops and says why.
+2. It selects the two SSDs of 500 GB or more. If there are not exactly two, it stops and says why.
 3. It [partitions them](../architecture.md#storage), mirrors the system and installs Debian.
 4. The machine restarts on Debian.
 5. Ansible installs Proxmox VE, then [secures the machine](../security.md).
