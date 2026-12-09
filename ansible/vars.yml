@@ -56,6 +56,9 @@ ceph_openstack_user: openstack
 openstack_ca: "{{ openstack_dir }}/ca.pem"
 openstack_clouds: "{{ openstack_dir }}/clouds.yaml"
 
+# OpenStack's name in clouds.yaml, for the openstack command and the exporter.
+cloud_name: lab
+
 # OpenStack's addresses: for itself, to reach it, and those of the instances.
 openstack_ips:
   internal: "{{ internal_prefix }}.9"

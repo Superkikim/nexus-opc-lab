@@ -46,7 +46,7 @@ services:
       - --disable-metric=neutron-vpn_ipsec_policies
       - --disable-metric=neutron-vpn_services
       - --disable-metric=neutron-vpn_siteconnections
-      - lab
+      - [[ cloud_name ]]
     user: "[[ exporter_uid ]]"
     volumes: ["./openstack:[[ exporter_ca | dirname ]]:ro"]
     restart: always

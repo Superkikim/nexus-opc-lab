@@ -377,17 +377,17 @@
         - { dest: "{{ openstack_url_file }}", content: "https://{{ openstack_ips.api }}\n" }
       vars:
         clouds:
-          clouds:
-            lab:
-              auth:
-                auth_url: https://{{ openstack_ips.api }}:5000
-                username: admin
-                password: "{{ openstack_password }}"
-                project_name: admin
-                user_domain_name: Default
-                project_domain_name: Default
-              region_name: RegionOne
-              cacert: "{{ openstack_ca }}"
+          clouds: "{{ {cloud_name: cloud} }}"
+        cloud:
+          auth:
+            auth_url: https://{{ openstack_ips.api }}:5000
+            username: admin
+            password: "{{ openstack_password }}"
+            project_name: admin
+            user_domain_name: Default
+            project_domain_name: Default
+          region_name: RegionOne
+          cacert: "{{ openstack_ca }}"
       no_log: true
       delegate_to: localhost
       connection: local
