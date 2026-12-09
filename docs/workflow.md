@@ -20,6 +20,31 @@ flowchart TD
     C --> D
 ```
 
+## Before you start
+
+Your computer runs `./deploy`. It needs:
+
+- [ ] macOS or Linux. Not Windows.
+- [ ] `git`, `ssh` and `curl`
+- [ ] `python3`, with its `venv` module (package `python3-venv` on Debian and Ubuntu)
+- [ ] The right to use `sudo`: `./deploy` adds a route to the lab
+- [ ] Internet access
+- [ ] A firewall that lets nexus-seed's receiver accept incoming TCP connections, on ports 49152 to 65535. On macOS, allow `python3` when asked.
+- [ ] To stay on and awake during the whole run: turn off sleep
+
+nexus-seed also needs a few tools. It offers to install them; on macOS, it needs [Homebrew](https://brew.sh). See [nexus-seed's installation](https://github.com/Superkikim/nexus-seed/blob/0.1.1/docs/installation.md).
+
+The machine has its own checklist: see [step 0](steps/boot.md#before-you-start).
+
+Get the lab:
+
+```sh
+git clone https://github.com/Superkikim/nexus-opc-lab
+cd nexus-opc-lab
+```
+
+The first time, `./deploy` downloads nexus-seed, Ansible and OpenTofu into the project.
+
 ## Steps
 
 | Step | What happens | Result |
