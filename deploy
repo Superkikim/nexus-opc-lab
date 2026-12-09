@@ -146,6 +146,7 @@ DATA_DIR="$(cd "$DATA_DIR" && pwd)"
 
 machine="$DATA_DIR/receiver/approved.json"  # the machine, booted on the USB key
 address_file="$DATA_DIR/address"            # its address, once Debian is installed
+options_dir="$DATA_DIR/options"             # the options given before
 seed_ssh="$DATA_DIR/controller/ssh_config"
 ssh_dir="$DATA_DIR/ssh"                     # the lab's own SSH key, and how to reach it
 lab_ssh="$ssh_dir/config"
@@ -198,6 +199,8 @@ EOF
 
 # Ansible keeps its SSH sockets in a folder with a short path: it is limited.
 sockets="$(mktemp -d /tmp/lab.XXXXXX)"
+tunnel="$sockets/tunnel"   # deploy's own SSH connection, to Proxmox VE
+applied="$sockets/apply"   # what OpenTofu did
 progress=""
 trap 'stop_progress; close_tunnel; rm -rf "$sockets"' EXIT
 
@@ -215,8 +218,8 @@ stop_progress() {
 }
 
 close_tunnel() {
-    if [ -S "$sockets/tunnel" ]; then
-        ssh -S "$sockets/tunnel" -O exit "$address" 2>/dev/null || true
+    if [ -S "$tunnel" ]; then
+        ssh -S "$tunnel" -O exit "$address" 2>/dev/null || true
     fi
 }
 
@@ -310,9 +313,9 @@ approved_address() {
 # Remember an option for the next runs, and show its current value.
 # Arguments: option, value (empty if not given this time).
 remember() {
-    local file="$DATA_DIR/options/$1"
+    local file="$options_dir/$1"
     if [ -n "$2" ]; then
-        mkdir -p "$DATA_DIR/options"
+        mkdir -p "$options_dir"
         printf '%s\n' "$2" >"$file"
     fi
     if [ -f "$file" ]; then
@@ -410,7 +413,7 @@ playbook "$lab_ssh" "$ADMIN_USER" vms-prepare.yml
 # OpenTofu talks to Proxmox VE through SSH, which already trusts the machine:
 # its certificate does not matter.
 port="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
-ssh -f -N -M -S "$sockets/tunnel" -F "$lab_ssh" -o BatchMode=yes -o ExitOnForwardFailure=yes \
+ssh -f -N -M -S "$tunnel" -F "$lab_ssh" -o BatchMode=yes -o ExitOnForwardFailure=yes \
     -L "127.0.0.1:$port:127.0.0.1:$PROXMOX_PORT" "$address" || die "cannot reach Proxmox VE through SSH."
 
 export PROXMOX_VE_ENDPOINT="https://127.0.0.1:$port/"
@@ -431,7 +434,7 @@ tofu init -input=false -reconfigure -backend-config="path=$tofu_dir/terraform.tf
 tofu apply -input=false -auto-approve -no-color -parallelism=4 -var-file="$description" \
     -var "ssh_public_key=$(cat "$ssh_key.pub")" -var "admin_user=$ADMIN_USER" -var "min_hdds=$MIN_HDDS" \
     -var "controller_vm=$CONTROLLER_VM" -var "compute_vm=$COMPUTE_VM" -var "monitoring_vm=$MONITORING_VM" |
-    tee "$sockets/apply" |
+    tee "$applied" |
     sed -n -E '/(Creating|Still creating|Creation complete|Modifying|Modifications complete|Destroying|Destruction complete)/p; /^(Plan|Apply complete|No changes)/p' ||
     die "cannot create the virtual machines."
 tofu output -json vms >"$vms_file"
@@ -441,7 +444,7 @@ unset PROXMOX_VE_API_TOKEN PROXMOX_VE_ENDPOINT PROXMOX_VE_INSECURE
 
 # A new virtual machine has a new SSH key, even if its name is not new.
 if [ -f "$vms_known_hosts" ]; then
-    sed -n 's/.*vm\["\(.*\)"\]: Creation complete.*/\1/p' "$sockets/apply" | while read -r vm; do
+    sed -n 's/.*vm\["\(.*\)"\]: Creation complete.*/\1/p' "$applied" | while read -r vm; do
         ssh-keygen -q -R "$vm" -f "$vms_known_hosts" >/dev/null 2>&1 || true
     done
 fi
