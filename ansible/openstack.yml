@@ -260,11 +260,19 @@
 
     # --- OpenStack ---------------------------------------------------------
 
-    - name: Install again if the configuration changed
+    # A rebuilt compute node has none of OpenStack's services.
+    - name: Look for OpenStack on the compute node
+      ansible.builtin.command: docker container inspect --format ok nova_compute
+      register: compute_node
+      delegate_to: compute
+      changed_when: false
+      failed_when: false
+
+    - name: Install again if the configuration changed, or the compute node is new
       ansible.builtin.file:
         path: "{{ openstack_installed }}"
         state: absent
-      when: configuration is changed
+      when: configuration is changed or compute_node.rc != 0
 
     - name: Install OpenStack (up to an hour)
       ansible.builtin.shell:
