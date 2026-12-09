@@ -7,11 +7,13 @@
 #   data_dir            local data directory
 #   log                 log of the long tasks
 #   openstack_password  password of admin
+#   controller_vm       name of the controller
+#   compute_vm          name of the compute node
 
 # --- The servers ---------------------------------------------------------------
 
 - name: Prepare OpenStack's virtual machines
-  hosts: controller:compute
+  hosts: "{{ controller_vm }}:{{ compute_vm }}"
   gather_facts: false
   become: true
   vars_files: [vars.yml]
@@ -39,7 +41,7 @@
         mode: "0700"
 
 - name: Install OpenStack
-  hosts: controller
+  hosts: "{{ controller_vm }}"
   gather_facts: false
   become: true
   vars_files: [vars.yml]
@@ -112,7 +114,7 @@
       delegate_to: "{{ item.host }}"
       loop:
         - { host: "{{ inventory_hostname }}", file: /root/.ssh/id_ed25519.pub }
-        - { host: compute, file: /etc/ssh/ssh_host_ed25519_key.pub }
+        - { host: "{{ compute_vm }}", file: /etc/ssh/ssh_host_ed25519_key.pub }
       register: keys
 
     - name: Let the controller connect to the compute node
@@ -121,12 +123,12 @@
         line: "{{ keys.results[0].content | b64decode | trim }}"
         create: true
         mode: "0600"
-      delegate_to: compute
+      delegate_to: "{{ compute_vm }}"
 
     - name: Make the controller recognize the compute node
       ansible.builtin.copy:
         dest: /root/.ssh/known_hosts
-        content: "compute {{ keys.results[1].content | b64decode | trim }}\n"
+        content: "{{ compute_vm }} {{ keys.results[1].content | b64decode | trim }}\n"
         mode: "0600"
 
     # --- Kolla-Ansible -----------------------------------------------------
@@ -266,7 +268,7 @@
     - name: Look for OpenStack on the compute node
       ansible.builtin.command: docker container inspect --format ok nova_compute
       register: compute_node
-      delegate_to: compute
+      delegate_to: "{{ compute_vm }}"
       changed_when: false
       failed_when: false
 

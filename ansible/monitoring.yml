@@ -8,9 +8,10 @@
 #   data_dir          local data directory
 #   log               log of the long tasks
 #   grafana_password  password of Grafana
+#   monitoring_vm     name of the monitoring virtual machine
 
 - name: Install Prometheus, Loki and Grafana
-  hosts: monitoring
+  hosts: "{{ monitoring_vm }}"
   gather_facts: false
   become: true
   vars_files: [vars.yml]
@@ -281,7 +282,7 @@
     - name: Make Proxmox VE send its metrics
       ansible.builtin.shell: |
         id=/cluster/metrics/server/lab
-        set -- --server {{ vms.monitoring.address }} --port {{ prometheus_port }} \
+        set -- --server {{ vms[monitoring_vm].address }} --port {{ prometheus_port }} \
             --otel-protocol http --otel-path /api/v1/otlp/v1/metrics --otel-timeout 2
         if pvesh get $id >/dev/null 2>&1; then
             pvesh set $id "$@"
@@ -292,7 +293,7 @@
       when: inventory_hostname not in vms
 
 - name: Check the monitoring stack
-  hosts: monitoring
+  hosts: "{{ monitoring_vm }}"
   gather_facts: false
   vars_files: [vars.yml]
 

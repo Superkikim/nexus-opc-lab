@@ -80,6 +80,21 @@ variable "admin_user" {
   type        = string
 }
 
+variable "controller_vm" {
+  description = "Name of OpenStack's controller"
+  type        = string
+}
+
+variable "compute_vm" {
+  description = "Name of OpenStack's compute node"
+  type        = string
+}
+
+variable "monitoring_vm" {
+  description = "Name of the monitoring virtual machine"
+  type        = string
+}
+
 variable "ssh_public_key" {
   description = "The lab's SSH key, which opens the virtual machines"
   type        = string

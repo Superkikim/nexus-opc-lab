@@ -3,8 +3,9 @@
 # See docs/security.md.
 #
 # Variables:
-#   data_dir   local data directory
-#   ceph_port  port of Ceph's web interface
+#   data_dir       local data directory
+#   ceph_port      port of Ceph's web interface
+#   monitoring_vm  name of the monitoring virtual machine
 
 - name: Filter what the local network reaches
   hosts: all
@@ -38,7 +39,7 @@
                   ct state established,related accept
                   meta l4proto { icmp, ipv6-icmp } accept
                   ip daddr { {{ openstack_ips.api }}, {{ openstack_ips.first }}-{{ openstack_ips.last }} } accept
-                  ip daddr {{ vms.monitoring.address }} tcp dport {{ grafana_port }} accept
+                  ip daddr {{ vms[monitoring_vm].address }} tcp dport {{ grafana_port }} accept
                   ip daddr { {{ ceph_mgrs | map('extract', vms, 'address') | join(', ') }} } tcp dport {{ ceph_port }} accept
                   drop
               }

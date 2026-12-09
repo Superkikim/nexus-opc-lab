@@ -33,7 +33,7 @@ prometheus.scrape "server" {
 
 prometheus.remote_write "monitoring" {
 	endpoint {
-		url = "http://{{ vms.monitoring.address }}:{{ prometheus_port }}/api/v1/write"
+		url = "http://{{ vms[monitoring_vm].address }}:{{ prometheus_port }}/api/v1/write"
 	}
 }
 
@@ -105,6 +105,6 @@ loki.relabel "openstack" {
 
 loki.write "monitoring" {
 	endpoint {
-		url = "http://{{ vms.monitoring.address }}:{{ loki_port }}/loki/api/v1/push"
+		url = "http://{{ vms[monitoring_vm].address }}:{{ loki_port }}/loki/api/v1/push"
 	}
 }
