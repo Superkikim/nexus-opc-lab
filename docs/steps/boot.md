@@ -45,6 +45,8 @@ If `./deploy` stops, run it again: see [If it stops](../workflow.md#if-it-stops)
 
 `./deploy` remembers them: give them only once.
 
+`--name` only works before Debian is installed, or with `--reinstall`.
+
 ## How it works
 
 This step runs [nexus-seed](https://github.com/Superkikim/nexus-seed). Once the machine is approved, it saves the machine's description (address, disks, network cards) as `receiver/approved.json` in the [data directory](../workflow.md#where-your-data-goes), then stops. The next step reads that file.
