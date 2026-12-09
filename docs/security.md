@@ -30,13 +30,13 @@ The virtual machines, Ceph and OpenStack are on the lab's own network, and the m
 | Grafana | The `monitoring` virtual machine | 443 |
 | Ceph's web interface | `ceph1` and `ceph2` | 8443 |
 
-They also answer to ping. The rest of the lab's network, such as OpenStack's own services and databases, Prometheus and Loki, only answers inside the lab. SSH to the virtual machines goes through the machine. The lab itself reaches the local network and the Internet freely.
+They also answer ping. The rest of the lab's network, such as OpenStack's own services and databases, Prometheus and Loki, only answers inside the lab. SSH to the virtual machines goes through the machine. The lab itself reaches the local network and the Internet freely.
 
 **A limit of the lab:** OpenStack's instances are on the same network as the lab's servers. An instance can reach OpenStack's own services and Ceph, and not all of them have a password. Run only instances you trust.
 
 OpenStack's web interface and API are encrypted. The password of `admin` is in the data directory.
 
-Grafana is encrypted, and its password is in the data directory. Prometheus and Loki, which have no password, only answer to the lab's servers: the machine and the virtual machines, not OpenStack's instances. The agent on each server is not root, but can read every file there, without changing any: OpenStack's log files belong to its containers. The `monitoring` virtual machine holds the password of OpenStack's `admin`: the OpenStack exporter needs an administrator to see the whole cloud.
+Grafana is encrypted, and its password is in the data directory. Prometheus and Loki, which have no password, only answer the lab's servers: the machine and the virtual machines, not OpenStack's instances. The agent on each server is not root, but can read every file there, without changing any: OpenStack's log files belong to its containers. The `monitoring` virtual machine holds the password of OpenStack's `admin`: the OpenStack exporter needs an administrator to see the whole cloud.
 
 Ansible and Kolla-Ansible do not copy what their tasks receive, passwords included, to the servers' logs. Only root can read the installation logs on the servers.
 
@@ -48,7 +48,7 @@ OpenTofu has its own account in Proxmox VE, limited to virtual machines. Its tok
 
 | What | How |
 |---|---|
-| Firewall | On the machine itself, only SSH and Proxmox VE (web interface and consoles) are reachable, from the local network only. The machine also answers to ping. What it routes from the local network to the lab is filtered too: see above. |
+| Firewall | On the machine itself, only SSH and Proxmox VE (web interface and consoles) are reachable, from the local network only. The machine also answers ping. What it routes from the local network to the lab is filtered too: see above. |
 | Failed logins | After 5 failed logins to the web interface, the address is banned for 10 minutes. |
 | Updates | Debian's security updates are installed every day. |
 
