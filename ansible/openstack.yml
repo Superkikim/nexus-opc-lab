@@ -1,46 +1,12 @@
 # Install OpenStack with Kolla-Ansible, which runs on the controller and talks to
 # the compute node. See docs/steps/openstack.md.
 #
-# Hosts: controller, compute, a Ceph virtual machine.
+# Hosts: controller, compute, and the first Ceph virtual machine.
 #
 # Variables:
 #   data_dir            local data directory
 #   log                 log of the long tasks
 #   openstack_password  password of admin
-
-# --- What OpenStack relies on --------------------------------------------------
-
-- name: Give OpenStack an access to Ceph
-  hosts: all[2]
-  gather_facts: false
-  become: true
-  vars_files: [vars.yml]
-
-  tasks:
-    - name: Create OpenStack's account in Ceph
-      ansible.builtin.command:
-        argv:
-          - cephadm
-          - shell
-          - --
-          - ceph
-          - auth
-          - get-or-create
-          - client.{{ ceph_openstack_user }}
-          - mon
-          - profile rbd
-          - mgr
-          - profile rbd
-          - osd
-          - "{{ ceph_classes | map('regex_replace', '^', 'profile rbd pool=') | join(', ') }}"
-      register: ceph_key
-      no_log: true
-      changed_when: false
-
-    - name: Read how to reach Ceph
-      ansible.builtin.command: cephadm shell -- ceph config generate-minimal-conf
-      register: ceph_configuration
-      changed_when: false
 
 # --- The servers ---------------------------------------------------------------
 
@@ -229,10 +195,47 @@
       args:
         creates: /etc/kolla/certificates/haproxy.pem
 
+    # --- Access to Ceph ----------------------------------------------------
+
+    - name: Create OpenStack's account in Ceph
+      ansible.builtin.command:
+        argv:
+          - cephadm
+          - shell
+          - --
+          - ceph
+          - auth
+          - get-or-create
+          - client.{{ ceph_openstack_user }}
+          - mon
+          - profile rbd
+          - mgr
+          - profile rbd
+          - osd
+          - "{{ ceph_classes | map('regex_replace', '^', 'profile rbd pool=') | join(', ') }}"
+      register: ceph_key
+      delegate_to: "{{ ceph_vms | first }}"
+      no_log: true
+      changed_when: false
+
+    - name: Read how to reach Ceph
+      ansible.builtin.command: cephadm shell -- ceph config generate-minimal-conf
+      register: ceph_configuration
+      delegate_to: "{{ ceph_vms | first }}"
+      changed_when: false
+
+    # --- OpenStack's configuration -----------------------------------------
+
     - name: Read Kolla-Ansible's list of roles
       ansible.builtin.command: sed -n '/^\[baremetal:children\]/,$p' {{ kolla_dir }}/share/kolla-ansible/ansible/inventory/multinode
       register: kolla_roles
       changed_when: false
+
+    - name: Check Kolla-Ansible's list of roles
+      ansible.builtin.assert:
+        that: kolla_roles.stdout | length > 0
+        fail_msg: "No list of roles in Kolla-Ansible's example inventory: its format changed."
+        quiet: true
 
     - name: Write OpenStack's configuration
       ansible.builtin.copy:
@@ -250,10 +253,9 @@
         - { dest: "/etc/kolla/config/cinder/cinder-volume/{{ keyring }}", content: "{{ ceph_keyring }}" }
         - { dest: "/etc/kolla/config/nova/{{ keyring }}", content: "{{ ceph_keyring }}" }
       vars:
-        ceph: "{{ hostvars[groups.all[2]] }}"
         # Kolla-Ansible does not accept Ceph's indentation.
-        ceph_conf: "{{ ceph.ceph_configuration.stdout | regex_replace('(?m)^[ \t]+', '') }}\n"
-        ceph_keyring: "{{ ceph.ceph_key.stdout | regex_replace('(?m)^[ \t]+', '') }}\n"
+        ceph_conf: "{{ ceph_configuration.stdout | regex_replace('(?m)^[ \t]+', '') }}\n"
+        ceph_keyring: "{{ ceph_key.stdout | regex_replace('(?m)^[ \t]+', '') }}\n"
         keyring: ceph.client.{{ ceph_openstack_user }}.keyring
       register: configuration
       no_log: true
@@ -341,7 +343,9 @@
             # An interrupted run may have left half an image.
             openstack image delete debian 2>/dev/null || true
             cd /var/tmp
-            python3 -c 'import sys, urllib.request; urllib.request.urlretrieve(*sys.argv[1:])' {{ debian_image.url }} debian.qcow2
+            # Stop if the download stalls for a minute.
+            python3 -c 'import shutil, sys, urllib.request; shutil.copyfileobj(urllib.request.urlopen(sys.argv[1], timeout=60), open(sys.argv[2], "wb"))' \
+                {{ debian_image.url }} debian.qcow2
             echo "{{ debian_image.sha512 }}  debian.qcow2" | sha512sum -c
             qemu-img convert -O raw debian.qcow2 debian.raw
             timeout 1800 openstack image create --public --disk-format raw --file debian.raw \
