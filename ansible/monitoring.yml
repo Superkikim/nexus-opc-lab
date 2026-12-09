@@ -294,7 +294,8 @@
       until: up | int >= expected | int
       retries: 30
       delay: 10
-      failed_when: false
+      # The next task says what is missing.
+      ignore_errors: true
 
     - name: Check that all the metrics arrive
       ansible.builtin.assert:
