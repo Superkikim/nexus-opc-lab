@@ -28,7 +28,7 @@ scrape_configs:
 {% for name in ceph_vms %}
           - [[ vms[name].address ]]:9926
 {% endfor %}
-        labels: { cluster: lab }
+        labels: { cluster: [[ metrics_cluster ]] }
 
   - job_name: openstack
     scrape_interval: 1m
