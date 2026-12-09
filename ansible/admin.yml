@@ -3,9 +3,10 @@
 # hardening.yml closes SSH to root.
 #
 # Variables:
-#   admin_user    the account
-#   opc_password  its password, for the Proxmox VE web interface: SSH refuses it
-#   ssh_dir       local folder of the lab's SSH key (id_ed25519.pub)
+#   admin_user           the account
+#   opc_password         its password, for the Proxmox VE web interface: SSH
+#                        refuses it
+#   ssh_public_key_file  local file of the lab's public SSH key
 
 - name: Create the administration account
   hosts: all
@@ -39,7 +40,7 @@
 
     - name: Let the lab's SSH key in
       ansible.builtin.copy:
-        src: "{{ ssh_dir }}/id_ed25519.pub"
+        src: "{{ ssh_public_key_file }}"
         dest: /home/{{ admin_user }}/.ssh/authorized_keys
         owner: "{{ admin_user }}"
         group: "{{ admin_user }}"

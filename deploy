@@ -149,6 +149,10 @@ address_file="$DATA_DIR/address"            # its address, once Debian is instal
 seed_ssh="$DATA_DIR/controller/ssh_config"
 ssh_dir="$DATA_DIR/ssh"                     # the lab's own SSH key, and how to reach it
 lab_ssh="$ssh_dir/config"
+ssh_key="$ssh_dir/id_ed25519"
+known_hosts="$ssh_dir/known_hosts"          # the machine's host key
+vms_ssh="$ssh_dir/vms"                      # the virtual machines, and their host keys
+vms_known_hosts="$ssh_dir/known_hosts_vms"
 tofu_dir="$DATA_DIR/opentofu"               # what OpenTofu needs and remembers
 description="$tofu_dir/machine.tfvars.json" # the machine, as Proxmox VE sees it
 token_file="$tofu_dir/token"                # OpenTofu's access to Proxmox VE
@@ -160,19 +164,19 @@ openstack_url_file="$openstack_dir/url"
 # The machine's host key is recorded under one name, as its address can change.
 host_key_alias=lab
 mkdir -p "$ssh_dir" "$tofu_dir"
-if [ ! -f "$ssh_dir/id_ed25519" ]; then
-    ssh-keygen -q -t ed25519 -N '' -C nexus-opc-lab -f "$ssh_dir/id_ed25519"
+if [ ! -f "$ssh_key" ]; then
+    ssh-keygen -q -t ed25519 -N '' -C nexus-opc-lab -f "$ssh_key"
 fi
 cat >"$lab_ssh" <<EOF
 # The virtual machines, once created.
-Include "$ssh_dir/vms"
+Include "$vms_ssh"
 
 Host *
     User $ADMIN_USER
-    IdentityFile "$ssh_dir/id_ed25519"
+    IdentityFile "$ssh_key"
     IdentitiesOnly yes
     HostKeyAlias $host_key_alias
-    UserKnownHostsFile "$ssh_dir/known_hosts"
+    UserKnownHostsFile "$known_hosts"
     StrictHostKeyChecking yes
 EOF
 
@@ -247,7 +251,7 @@ playbook() {
     local hosts="${4:-$address}" variables
     variables="$(python3 -c 'import json, sys; print(json.dumps(dict(zip(sys.argv[1::2], sys.argv[2::2]))))' \
         log "$LOG" ip "$ip" machine_name "${name:-$DEFAULT_NAME}" address_file "$address_file" \
-        ssh_dir "$ssh_dir" host_key_alias "$host_key_alias" \
+        ssh_public_key_file "$ssh_key.pub" known_hosts_file "$known_hosts" host_key_alias "$host_key_alias" \
         description_file "$description" token_file "$token_file" vms_file "$vms_file" \
         openstack_dir "$openstack_dir" openstack_url_file "$openstack_url_file" \
         ssd_gb "$SSD_GB" min_ssd_gb "$MIN_SSD_GB" restart_mark "$RESTART_MARK" \
@@ -376,7 +380,7 @@ if [ "$state" != installed ]; then
 
     playbook "$seed_ssh" "$SEED_USER" debian.yml
     # The virtual machines of a previous installation were erased.
-    rm -rf "$tofu_dir" "$openstack_dir" "$ssh_dir/vms" "$ssh_dir/known_hosts_vms"
+    rm -rf "$tofu_dir" "$openstack_dir" "$vms_ssh" "$vms_known_hosts"
     mkdir "$tofu_dir"
     printf '\nThe machine restarts on Debian. This takes a few minutes.\n'
     address="$(cat "$address_file")"
@@ -425,7 +429,7 @@ tofu init -input=false -reconfigure -backend-config="path=$tofu_dir/terraform.tf
     die "cannot prepare OpenTofu."
 # Show only what is done: the full plan is hundreds of lines long.
 tofu apply -input=false -auto-approve -no-color -parallelism=4 -var-file="$description" \
-    -var "ssh_public_key=$(cat "$ssh_dir/id_ed25519.pub")" -var "admin_user=$ADMIN_USER" -var "min_hdds=$MIN_HDDS" \
+    -var "ssh_public_key=$(cat "$ssh_key.pub")" -var "admin_user=$ADMIN_USER" -var "min_hdds=$MIN_HDDS" \
     -var "controller_vm=$CONTROLLER_VM" -var "compute_vm=$COMPUTE_VM" -var "monitoring_vm=$MONITORING_VM" |
     tee "$sockets/apply" |
     sed -n -E '/(Creating|Still creating|Creation complete|Modifying|Modifications complete|Destroying|Destruction complete)/p; /^(Plan|Apply complete|No changes)/p' ||
@@ -436,23 +440,23 @@ close_tunnel
 unset PROXMOX_VE_API_TOKEN PROXMOX_VE_ENDPOINT PROXMOX_VE_INSECURE
 
 # A new virtual machine has a new SSH key, even if its name is not new.
-if [ -f "$ssh_dir/known_hosts_vms" ]; then
+if [ -f "$vms_known_hosts" ]; then
     sed -n 's/.*vm\["\(.*\)"\]: Creation complete.*/\1/p' "$sockets/apply" | while read -r vm; do
-        ssh-keygen -q -R "$vm" -f "$ssh_dir/known_hosts_vms" >/dev/null 2>&1 || true
+        ssh-keygen -q -R "$vm" -f "$vms_known_hosts" >/dev/null 2>&1 || true
     done
 fi
 
 # Reach the virtual machines by name, through the machine.
-python3 - "$vms_file" "$ssh_dir" "$address" >"$ssh_dir/vms" <<'EOF'
+python3 - "$vms_file" "$vms_known_hosts" "$address" >"$vms_ssh" <<'EOF'
 import json, sys
 
-path, ssh_dir, machine = sys.argv[1:]
+path, known_hosts, machine = sys.argv[1:]
 for name, vm in json.load(open(path)).items():
     print(f"""Host {name}
     HostName {vm["address"]}
     HostKeyAlias {name}
     ProxyJump {machine}
-    UserKnownHostsFile "{ssh_dir}/known_hosts_vms"
+    UserKnownHostsFile "{known_hosts}"
     StrictHostKeyChecking accept-new
 """)
 EOF

@@ -2,16 +2,18 @@
 # ALL the disks of the machine are erased. See docs/steps/debian-proxmox.md.
 #
 # Variables:
-#   address_file     local file where the machine's address is saved
-#   ip               address of the machine (default: the one received from DHCP)
-#   machine_name     name of the machine
-#   ssd_gb           size of the two system SSDs, as sold
-#   min_ssd_gb       smallest size accepted for them, as the machine reports it
-#   ssh_dir          local folder of the lab's SSH key (id_ed25519.pub), where
-#                    the machine's host key is saved (known_hosts)
-#   host_key_alias   name under which the machine's host key is saved
-#   root_password    password of root, for the console and Proxmox VE
-#   erase_confirmed  true to erase the disks without asking
+#   address_file         local file where the machine's address is saved
+#   ip                   address of the machine (default: the one received from
+#                        DHCP)
+#   machine_name         name of the machine
+#   ssd_gb               size of the two system SSDs, as sold
+#   min_ssd_gb           smallest size accepted for them, as the machine
+#                        reports it
+#   ssh_public_key_file  local file of the lab's public SSH key
+#   known_hosts_file     local file where the machine's host key is saved
+#   host_key_alias       name under which the machine's host key is saved
+#   root_password        password of root, for the console and Proxmox VE
+#   erase_confirmed      true to erase the disks without asking
 
 - name: Install Debian
   hosts: all
@@ -327,7 +329,7 @@
 
     - name: Let the lab's SSH key in
       ansible.builtin.copy:
-        src: "{{ ssh_dir }}/id_ed25519.pub"
+        src: "{{ ssh_public_key_file }}"
         dest: "{{ target }}/root/.ssh/authorized_keys"
         mode: "0600"
 
@@ -373,7 +375,7 @@
     - name: Trust the machine's new SSH host key
       ansible.builtin.copy:
         content: "{{ host_key_alias }} {{ (host_key.content | b64decode | split)[:2] | join(' ') }}\n"
-        dest: "{{ ssh_dir }}/known_hosts"
+        dest: "{{ known_hosts_file }}"
         mode: "0600"
       delegate_to: localhost
       connection: local
