@@ -10,6 +10,7 @@
   hosts: all
   gather_facts: false
   become: true
+  vars_files: [vars.yml]
 
   tasks:
     # --- SSH ---------------------------------------------------------------
@@ -18,7 +19,7 @@
     # machines.
     - name: Let only the administration account in over SSH, with a key
       ansible.builtin.copy:
-        dest: /etc/ssh/sshd_config.d/lab.conf
+        dest: "{{ ssh_settings }}"
         content: |
           PermitRootLogin no
           AllowUsers {{ admin_user }}

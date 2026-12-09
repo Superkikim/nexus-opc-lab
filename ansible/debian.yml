@@ -279,7 +279,7 @@
         # The address, received from DHCP or given with --ip, is fixed.
         - path: etc/network/interfaces
           content: "{{ lookup('template', 'interfaces.j2') }}"
-        - path: etc/ssh/sshd_config.d/lab.conf
+        - path: "{{ ssh_settings | relpath('/') }}"
           content: |
             PermitRootLogin prohibit-password
             PasswordAuthentication no
