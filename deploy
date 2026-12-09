@@ -464,8 +464,9 @@ for name, vm in json.load(open(path)).items():
 """)
 EOF
 vms="$(python3 -c 'import json, sys; print(",".join(json.load(open(sys.argv[1]))))' "$vms_file")"
-# Ceph's virtual machines have the HDDs.
-ceph_vms="$(python3 -c 'import json, sys; print(",".join(name for name, vm in json.load(open(sys.argv[1])).items() if vm["hdd"]))' "$vms_file")"
+# Ceph's virtual machines have the HDDs, in the order of their addresses, as
+# in vars.yml.
+ceph_vms="$(python3 -c 'import ipaddress, json, sys; vms = json.load(open(sys.argv[1])); print(",".join(sorted((name for name, vm in vms.items() if vm["hdd"]), key=lambda name: ipaddress.ip_address(vms[name]["address"]))))' "$vms_file")"
 
 vm_address() {
     python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))[sys.argv[2]]["address"])' "$vms_file" "$1"
