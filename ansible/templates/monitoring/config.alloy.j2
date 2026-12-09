@@ -27,7 +27,7 @@ discovery.relabel "server" {
 
 prometheus.scrape "server" {
 	targets         = discovery.relabel.server.output
-	scrape_interval = "15s"
+	scrape_interval = "{{ metrics_interval }}"
 	forward_to      = [prometheus.remote_write.monitoring.receiver]
 }
 

@@ -8,7 +8,7 @@ datasources:
     type: prometheus
     url: http://prometheus:[[ prometheus_port ]]
     isDefault: true
-    jsonData: { timeInterval: 15s }
+    jsonData: { timeInterval: [[ metrics_interval ]] }
 
   - name: Loki
     uid: loki

@@ -1,7 +1,7 @@
 # Written by nexus-opc-lab.
 
 global:
-  scrape_interval: 15s
+  scrape_interval: [[ metrics_interval ]]
   evaluation_interval: 15s
 
 rule_files: [rules.yml]
