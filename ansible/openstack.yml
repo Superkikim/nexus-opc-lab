@@ -22,6 +22,18 @@
   vars_files: [vars.yml]
 
   tasks:
+    # OpenTofu chose the addresses of the virtual machines: see opentofu/main.tf.
+    # Addresses compare like version numbers.
+    - name: Check that the virtual machines leave OpenStack its addresses
+      ansible.builtin.assert:
+        that:
+          - item not in [openstack_ips.internal, openstack_ips.api]
+          - not (item is version(openstack_ips.first, '>=') and item is version(openstack_ips.last, '<='))
+        fail_msg: "{{ item }}, the address of a virtual machine, is one of OpenStack's: see openstack_ips in ansible/vars.yml."
+        quiet: true
+      loop: "{{ vms.values() | map(attribute='address') }}"
+      run_once: true
+
     # Debian gives them a local address under their own name, which OpenStack
     # does not accept. cloud-init writes the file again at every start.
     - name: Give them each other's address
