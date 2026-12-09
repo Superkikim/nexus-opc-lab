@@ -9,6 +9,7 @@ flowchart TD
     subgraph you [You]
         A["Run ./deploy"] --> B["Boot the machine on the USB key"]
         B --> C["Type the approval code"]
+        C --> C2["Confirm the installation"]
     end
     subgraph auto [Automatic]
         D["Debian and Proxmox VE"] --> E["Virtual machines"]
@@ -17,7 +18,7 @@ flowchart TD
         G --> H["Monitoring"]
         H --> I["Kubernetes"]
     end
-    C --> D
+    C2 --> D
 ```
 
 ## Before you start
@@ -58,6 +59,20 @@ The first time, `./deploy` downloads nexus-seed, Ansible and OpenTofu into the p
 | 6 | Install Kubernetes | Applications can be deployed |
 
 Steps without a link are not documented yet.
+
+## What it asks you
+
+In this order:
+
+1. The first time only: nexus-seed may offer to install its tools, then asks which USB key to erase. It may ask for your computer's password.
+2. The first time only: scan the QR code with your authenticator app.
+3. Boot the machine on the USB key: choose it in the firmware's boot menu, often with F11 or F12.
+4. Type the code from your app on the machine.
+5. Read the machine report, then press Enter to install Debian.
+6. Only if the disks hold data: type `ERASE`.
+7. At the end, it may ask for your computer's password, to add the route to the lab.
+
+After the confirmation, nothing is asked until the end. A first run takes about two hours, most of it for OpenStack. This is an estimate: it depends on the machine and the Internet connection.
 
 ## Reach the lab
 
