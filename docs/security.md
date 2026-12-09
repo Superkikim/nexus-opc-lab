@@ -36,7 +36,7 @@ They also answer to ping. The rest of the lab's network, such as OpenStack's own
 
 OpenStack's web interface and API are encrypted. The password of `admin` is in the data directory.
 
-Grafana is encrypted, and its password is in the data directory. Prometheus and Loki, which have no password, only answer to the lab's network. The agent on each server can read all its logs, but is not root. Ansible and Kolla-Ansible do not copy what their tasks receive, passwords included, to the servers' logs.
+Grafana is encrypted, and its password is in the data directory. Prometheus and Loki, which have no password, only answer to the lab's servers: the machine and the virtual machines, not OpenStack's instances. The agent on each server can read all its logs, but is not root. Ansible and Kolla-Ansible do not copy what their tasks receive, passwords included, to the servers' logs.
 
 Ceph has its own SSH key, to manage its virtual machines. The password of its web interface is in the data directory.
 

@@ -60,7 +60,9 @@
         lock_timeout: 600
 
     # Prometheus and Loki have no password. Grafana has one: it is for people.
-    - name: Let only the lab reach Prometheus and Loki
+    # The machine and the virtual machines send their metrics and logs, not
+    # OpenStack's instances.
+    - name: Let only the lab's servers reach Prometheus and Loki
       ansible.builtin.copy:
         dest: /etc/nftables.conf
         content: |
@@ -71,11 +73,15 @@
           table inet lab {
               chain input {
                   type filter hook prerouting priority -150;
-                  iifname "eth0" ip saddr != {{ internal_network }} tcp dport { {{ prometheus_port }}, {{ loki_port }} } drop
+                  iifname "eth0" tcp dport { {{ ports }} } ip saddr { {{ servers | join(', ') }} } accept
+                  iifname "eth0" tcp dport { {{ ports }} } drop
               }
           }
         mode: "0755"
         validate: nft -c -f %s
+      vars:
+        ports: "{{ prometheus_port }}, {{ loki_port }}"
+        servers: "{{ [internal_gateway] + vms.values() | map(attribute='address') | list }}"
       notify: Apply the firewall
 
     - name: Turn the firewall on
