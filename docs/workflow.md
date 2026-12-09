@@ -92,6 +92,16 @@ Run it again. It continues where it stopped:
 ./deploy
 ```
 
+To find out why it stopped:
+
+- Ansible shows the error. For a long task, `./deploy` also shows the last lines of its log.
+- The full log of the long tasks is `/var/log/lab-install.log`, on the server that ran the task: the machine or a virtual machine.
+- For OpenStack, the full log of Kolla-Ansible is `/var/log/kolla-ansible.log`, on `controller`:
+
+  ```sh
+  ssh -F local_resources/data/ssh/config controller sudo tail -n 50 /var/log/kolla-ansible.log
+  ```
+
 To start from scratch, with the USB key:
 
 ```sh
@@ -99,6 +109,8 @@ To start from scratch, with the USB key:
 ```
 
 **This erases everything on the machine.**
+
+Then boot the machine on the USB key again: choose it in the firmware's boot menu, as the machine now starts on its SSDs first. The same USB key and app code work again.
 
 ## Where your data goes
 
