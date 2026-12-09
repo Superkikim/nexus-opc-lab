@@ -42,6 +42,14 @@ prometheus.remote_write "monitoring" {
 loki.relabel "journal" {
 	forward_to = []
 
+	// Ceph's short commands, each in a new container with a random name: what
+	// they print is not a log.
+	rule {
+		source_labels = ["__journal__systemd_unit"]
+		regex         = "libpod-conmon-.+\\.scope"
+		action        = "drop"
+	}
+
 	rule {
 		source_labels = ["__journal__systemd_unit"]
 		regex         = "(.+)\\.service"
@@ -54,8 +62,12 @@ loki.relabel "journal" {
 		target_label  = "service_name"
 	}
 
+	// The journal files all that a container prints as an error: Loki reads
+	// their level in the lines instead.
 	rule {
-		source_labels = ["__journal_priority_keyword"]
+		source_labels = ["__journal_container_name", "__journal_priority_keyword"]
+		separator     = ";"
+		regex         = ";(.+)"
 		target_label  = "level"
 	}
 }
