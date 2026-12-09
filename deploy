@@ -113,7 +113,7 @@ scripts/get-opentofu local_resources/opentofu
 
 # The data directory holds secrets: what is created there is private.
 umask 077
-mkdir -p "$DATA_DIR" || die "cannot create the data directory: $DATA_DIR"
+mkdir -p "$DATA_DIR" && chmod 700 "$DATA_DIR" || die "cannot create the data directory: $DATA_DIR"
 DATA_DIR="$(cd "$DATA_DIR" && pwd)"
 
 machine="$DATA_DIR/receiver/approved.json"  # the machine, booted on the USB key
@@ -213,13 +213,13 @@ wait_for_machine() {
 # Arguments: SSH configuration, user, playbook, and the hosts to run it on,
 # separated by commas (default: the machine).
 playbook() {
-    local hosts="${4:-$address}"
-    scripts/progress "$1" "${hosts%%,*}" "$LOG" &
+    local hosts="${4:-$address}" variables
+    variables="$(python3 -c 'import json, sys; print(json.dumps(dict(zip(sys.argv[1::2], sys.argv[2::2]))))' \
+        log "$LOG" data_dir "$DATA_DIR" ssh_dir "$ssh_dir" ip "$ip" machine_name "${name:-nexus-opc-lab}" ceph_port "$CEPH_PORT")"
+    scripts/progress "$1" "$2" "${hosts%%,*}" "$LOG" &
     progress=$!
     "$venv/bin/ansible-playbook" -i "$hosts," -u "$2" --ssh-common-args="-F '$1'" \
-        -e "@$secrets" \
-        -e "{\"log\": \"$LOG\", \"data_dir\": \"$DATA_DIR\", \"ssh_dir\": \"$ssh_dir\", \"ip\": \"$ip\", \"machine_name\": \"${name:-nexus-opc-lab}\", \"ceph_port\": $CEPH_PORT}" \
-        "ansible/$3"
+        -e "@$secrets" -e "$variables" "ansible/$3"
     stop_progress
 }
 
@@ -321,7 +321,7 @@ if [ "$state" != installed ]; then
         if ls "$DATA_DIR"/receiver/keys/*.json >/dev/null 2>&1; then
             command=receiver
         fi
-        nexus-seed/nexus-seed "$command" --once --data-dir "$DATA_DIR" || exit $?
+        nexus-seed/nexus-seed "$command" --once --data-dir "$DATA_DIR"
     fi
     address="$(approved_address)"
 
@@ -331,7 +331,7 @@ if [ "$state" != installed ]; then
     printf 'Checking the machine...\n'
     scripts/machine-report "$DATA_DIR"
 
-    # Development: time to look at the machine before it is installed.
+    # The last chance to read the report: installing Debian erases the disks.
     printf '\nThe machine is ready. Press Enter to install Debian, or Ctrl-C to stop. '
     read -r _ || die "not confirmed."
 
@@ -352,7 +352,7 @@ if ! on_machine "$lab_ssh" opc sudo -n true 2>/dev/null; then
     on_machine "$lab_ssh" opc sudo -n true || die "opc cannot connect to $address."
 fi
 
-# --- Step 1: install Proxmox VE ------------------------------------------------
+# --- Step 1, continued: install Proxmox VE -------------------------------------
 
 # The machine restarts if its network changes.
 playbook "$lab_ssh" opc network.yml
@@ -390,10 +390,12 @@ tofu init -input=false -reconfigure -backend-config="path=$tofu_dir/terraform.tf
 tofu apply -input=false -auto-approve -no-color -parallelism=4 \
     -var-file="$description" -var "ssh_public_key=$(cat "$ssh_dir/id_ed25519.pub")" |
     tee "$sockets/apply" |
-    sed -n -E '/(Creating|Still creating|Creation complete|Modifying|Modifications complete|Destroying)/p; /^(Plan|Apply complete|No changes)/p' ||
+    sed -n -E '/(Creating|Still creating|Creation complete|Modifying|Modifications complete|Destroying|Destruction complete)/p; /^(Plan|Apply complete|No changes)/p' ||
     die "cannot create the virtual machines."
 tofu output -json vms >"$tofu_dir/vms.json"
 close_tunnel
+# Only OpenTofu needs the token.
+unset PROXMOX_VE_API_TOKEN PROXMOX_VE_ENDPOINT PROXMOX_VE_INSECURE
 
 # A new virtual machine has a new SSH key, even if its name is not new.
 if [ -f "$ssh_dir/known_hosts_vms" ]; then
@@ -437,7 +439,7 @@ playbook "$lab_ssh" opc ceph.yml "$ceph_vms"
 
 mkdir -p "$openstack_dir"
 playbook "$lab_ssh" opc openstack.yml "controller,compute,${ceph_vms%%,*}"
-openstack_url="$(sed -n 's|.*auth_url: \(https://.*\):.*|\1|p' "$openstack_dir/clouds.yaml")"
+openstack_url="$(cat "$openstack_dir/url")"
 
 # --- Step 5: install the monitoring ----------------------------------------------
 

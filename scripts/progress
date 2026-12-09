@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Show what the machine is doing during long tasks, until stopped.
 
-Usage: progress SSH_CONFIG ADDRESS LOG_FILE
+Usage: progress SSH_CONFIG USER ADDRESS LOG_FILE
 
 Follows a log file of the machine over SSH, and shows its latest line from
 time to time. Python 3 standard library only.
@@ -33,13 +33,13 @@ def show():
 
 def main():
     global latest, started
-    if len(sys.argv) != 4:
+    if len(sys.argv) != 5:
         sys.exit(__doc__)
-    config, address, log_file = sys.argv[1:]
+    config, user, address, log_file = sys.argv[1:]
     # When stopped, stop the SSH connection too.
     signal.signal(signal.SIGTERM, lambda *_: sys.exit())
     tail = subprocess.Popen(
-        ["ssh", "-n", "-F", config, "-o", "BatchMode=yes", address, "tail -n 0 -F " + log_file],
+        ["ssh", "-n", "-F", config, "-l", user, "-o", "BatchMode=yes", address, "tail -n 0 -F " + log_file],
         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     threading.Thread(target=show, daemon=True).start()
     try:

@@ -369,6 +369,7 @@
       loop:
         - { name: ca.pem, content: "{{ certificate.content | b64decode }}" }
         - { name: clouds.yaml, content: "{{ clouds | to_nice_yaml }}" }
+        - { name: url, content: "https://{{ openstack_ips.api }}\n" }
       vars:
         clouds:
           clouds:
