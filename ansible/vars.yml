@@ -14,6 +14,9 @@ internal_bridge: vmbr1
 # The network card of the virtual machines, on the internal network.
 vm_interface: eth0
 
+# The lab's own firewall table, on the machine and on the monitoring VM.
+firewall_table: inet lab
+
 # The lab's SSH settings on the machine: debian.yml writes them, and
 # hardening.yml replaces them.
 ssh_settings: /etc/ssh/sshd_config.d/lab.conf

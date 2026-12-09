@@ -66,33 +66,18 @@
     # The machine and the virtual machines send their metrics and logs, not
     # OpenStack's instances.
     - name: Let only the lab's servers reach Prometheus and Loki
-      ansible.builtin.copy:
-        dest: /etc/nftables.conf
-        content: |
-          #!/usr/sbin/nft -f
-          # Written by nexus-opc-lab. Docker's own rules are kept.
-          table inet lab
-          delete table inet lab
-          table inet lab {
-              chain input {
-                  type filter hook prerouting priority -150;
-                  iifname "{{ vm_interface }}" tcp dport { {{ ports }} } ip saddr { {{ servers | join(', ') }} } accept
-                  iifname "{{ vm_interface }}" tcp dport { {{ ports }} } drop
-              }
-          }
-        mode: "0755"
-        validate: nft -c -f %s
+      ansible.builtin.include_tasks: tasks/firewall.yml
       vars:
+        firewall_rules: |
+          chain input {
+              type filter hook prerouting priority -150;
+              iifname "{{ vm_interface }}" tcp dport { {{ ports }} } ip saddr { {{ servers | join(', ') }} } accept
+              iifname "{{ vm_interface }}" tcp dport { {{ ports }} } drop
+          }
         ports: "{{ prometheus_port }}, {{ loki_port }}"
         servers: "{{ [internal_gateway] + vms.values() | map(attribute='address') | list }}"
-      notify: Apply the firewall
 
-    - name: Turn the firewall on
-      ansible.builtin.systemd_service:
-        name: nftables
-        state: started
-        enabled: true
-
+    # Docker takes its new settings before the containers start.
     - name: Apply now
       ansible.builtin.meta: flush_handlers
 
@@ -200,11 +185,6 @@
       delay: 5
 
   handlers:
-    - name: Apply the firewall
-      ansible.builtin.systemd_service:
-        name: nftables
-        state: reloaded
-
     # The containers start again by themselves.
     - name: Restart Docker
       ansible.builtin.systemd_service:
