@@ -18,6 +18,9 @@ readonly RESTART_TIMEOUT=600
 # Log of the long tasks on the machine, followed by scripts/progress.
 readonly LOG=/var/log/lab-install.log
 
+# The account of the nexus-seed live system, which installs Debian.
+readonly SEED_USER=seed
+
 # The account that administers the machine and the virtual machines. It also
 # logs in to the web interfaces. Its password is opc_password, in secrets.json.
 readonly ADMIN_USER=opc
@@ -303,7 +306,7 @@ if [ -z "$reinstall" ]; then
     fi
     if [ -z "$state" ] && [ -f "$machine" ]; then
         address="$(approved_address)"
-        if on_machine "$seed_ssh" seed sudo -n true 2>/dev/null; then
+        if on_machine "$seed_ssh" "$SEED_USER" sudo -n true 2>/dev/null; then
             state=booted
             printf 'The machine is already booted on the USB key.\n'
         fi
@@ -332,7 +335,7 @@ if [ "$state" != installed ]; then
     address="$(approved_address)"
 
     # The machine opens SSH a few seconds after its approval.
-    wait_for_machine "$seed_ssh" seed "$SSH_TIMEOUT" sudo -n true
+    wait_for_machine "$seed_ssh" "$SEED_USER" "$SSH_TIMEOUT" sudo -n true
 
     printf 'Checking the machine...\n'
     scripts/machine-report "$DATA_DIR"
@@ -343,7 +346,7 @@ if [ "$state" != installed ]; then
 
     # --- Step 1: install Debian ----------------------------------------------
 
-    playbook "$seed_ssh" seed debian.yml
+    playbook "$seed_ssh" "$SEED_USER" debian.yml
     # The virtual machines of a previous installation were erased.
     rm -rf "$tofu_dir" "$openstack_dir" "$ssh_dir/vms" "$ssh_dir/known_hosts_vms"
     mkdir "$tofu_dir"
