@@ -2,7 +2,7 @@
 # creates the cluster, then adds the others. See docs/steps/ceph.md.
 #
 # Variables:
-#   data_dir       local data directory
+#   vms_file       the virtual machines, as OpenTofu created them
 #   log            log of the long tasks
 #   ceph_password  password of Ceph's web interface
 

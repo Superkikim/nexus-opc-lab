@@ -3,7 +3,7 @@
 # See docs/security.md.
 #
 # Variables:
-#   data_dir       local data directory
+#   vms_file       the virtual machines, as OpenTofu created them
 #   ceph_port      port of Ceph's web interface
 #   monitoring_vm  name of the monitoring virtual machine
 

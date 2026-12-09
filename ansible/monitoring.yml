@@ -5,7 +5,8 @@
 # Hosts: the virtual machines, and the machine itself.
 #
 # Variables:
-#   data_dir          local data directory
+#   vms_file          the virtual machines, as OpenTofu created them
+#   openstack_dir     local folder of how to reach OpenStack
 #   log               log of the long tasks
 #   grafana_password  password of Grafana
 #   monitoring_vm     name of the monitoring virtual machine
@@ -122,10 +123,10 @@
         mode: "0600"
       loop:
         - { dest: openstack/clouds.yaml, content: "{{ clouds | to_nice_yaml }}", owner: "{{ exporter_uid }}" }
-        - { dest: openstack/ca.pem, content: "{{ lookup('file', data_dir ~ '/openstack/ca.pem') }}\n", owner: "{{ exporter_uid }}" }
+        - { dest: openstack/ca.pem, content: "{{ lookup('file', openstack_ca) }}\n", owner: "{{ exporter_uid }}" }
         - { dest: grafana.env, content: "GF_SECURITY_ADMIN_PASSWORD={{ grafana_password }}\n", owner: root }
       vars:
-        clouds: "{{ lookup('file', data_dir ~ '/openstack/clouds.yaml') | from_yaml | combine({'clouds': {'lab': {'cacert': exporter_ca}}}, recursive=true) }}"
+        clouds: "{{ lookup('file', openstack_clouds) | from_yaml | combine({'clouds': {'lab': {'cacert': exporter_ca}}}, recursive=true) }}"
       register: access
       no_log: true
 

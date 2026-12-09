@@ -1,7 +1,7 @@
 - name: Remember the machine's address
   ansible.builtin.copy:
     content: "{{ net.address | split('/') | first }}\n"
-    dest: "{{ data_dir }}/address"
+    dest: "{{ address_file }}"
     mode: "0600"
   delegate_to: localhost
   connection: local

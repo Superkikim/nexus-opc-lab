@@ -4,7 +4,10 @@
 # Hosts: controller, compute, and the first Ceph virtual machine.
 #
 # Variables:
-#   data_dir            local data directory
+#   vms_file            the virtual machines, as OpenTofu created them
+#   description_file    the description of the machine (its DNS servers)
+#   openstack_dir       local folder where to save how to reach OpenStack
+#   openstack_url_file  local file where to save OpenStack's address
 #   log                 log of the long tasks
 #   openstack_password  password of admin
 #   controller_vm       name of the controller
@@ -365,13 +368,13 @@
 
     - name: Save how to reach OpenStack
       ansible.builtin.copy:
-        dest: "{{ data_dir }}/openstack/{{ item.name }}"
+        dest: "{{ item.dest }}"
         content: "{{ item.content }}"
         mode: "0600"
       loop:
-        - { name: ca.pem, content: "{{ certificate.content | b64decode }}" }
-        - { name: clouds.yaml, content: "{{ clouds | to_nice_yaml }}" }
-        - { name: url, content: "https://{{ openstack_ips.api }}\n" }
+        - { dest: "{{ openstack_ca }}", content: "{{ certificate.content | b64decode }}" }
+        - { dest: "{{ openstack_clouds }}", content: "{{ clouds | to_nice_yaml }}" }
+        - { dest: "{{ openstack_url_file }}", content: "https://{{ openstack_ips.api }}\n" }
       vars:
         clouds:
           clouds:
@@ -384,7 +387,7 @@
                 user_domain_name: Default
                 project_domain_name: Default
               region_name: RegionOne
-              cacert: "{{ data_dir }}/openstack/ca.pem"
+              cacert: "{{ openstack_ca }}"
       no_log: true
       delegate_to: localhost
       connection: local

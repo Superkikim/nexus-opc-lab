@@ -2,7 +2,7 @@
 # reserves this to root: OpenTofu cannot do it.
 #
 # Variables:
-#   data_dir  local data directory
+#   vms_file  the virtual machines, as OpenTofu created them
 
 - name: Give the HDDs to the virtual machines
   hosts: all

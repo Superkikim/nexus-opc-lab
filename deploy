@@ -133,15 +133,18 @@ DATA_DIR="$(cd "$DATA_DIR" && pwd)"
 machine="$DATA_DIR/receiver/approved.json"  # the machine, booted on the USB key
 address_file="$DATA_DIR/address"            # its address, once Debian is installed
 seed_ssh="$DATA_DIR/controller/ssh_config"
-lab_ssh="$DATA_DIR/ssh/config"
+ssh_dir="$DATA_DIR/ssh"                     # the lab's own SSH key, and how to reach it
+lab_ssh="$ssh_dir/config"
 tofu_dir="$DATA_DIR/opentofu"               # what OpenTofu needs and remembers
 description="$tofu_dir/machine.tfvars.json" # the machine, as Proxmox VE sees it
+token_file="$tofu_dir/token"                # OpenTofu's access to Proxmox VE
+vms_file="$tofu_dir/vms.json"               # the virtual machines, as OpenTofu made them
 openstack_dir="$DATA_DIR/openstack"         # how to reach OpenStack
+openstack_url_file="$openstack_dir/url"
 
 # The lab's own SSH key: the one of nexus-seed only serves to install.
 # The machine's host key is recorded under the name "lab", as its address can
 # change.
-ssh_dir="$DATA_DIR/ssh"
 mkdir -p "$ssh_dir" "$tofu_dir"
 if [ ! -f "$ssh_dir/id_ed25519" ]; then
     ssh-keygen -q -t ed25519 -N '' -C nexus-opc-lab -f "$ssh_dir/id_ed25519"
@@ -229,7 +232,9 @@ wait_for_machine() {
 playbook() {
     local hosts="${4:-$address}" variables
     variables="$(python3 -c 'import json, sys; print(json.dumps(dict(zip(sys.argv[1::2], sys.argv[2::2]))))' \
-        log "$LOG" data_dir "$DATA_DIR" ssh_dir "$ssh_dir" ip "$ip" machine_name "${name:-nexus-opc-lab}" \
+        log "$LOG" ip "$ip" machine_name "${name:-nexus-opc-lab}" address_file "$address_file" ssh_dir "$ssh_dir" \
+        description_file "$description" token_file "$token_file" vms_file "$vms_file" \
+        openstack_dir "$openstack_dir" openstack_url_file "$openstack_url_file" \
         admin_user "$ADMIN_USER" proxmox_port "$PROXMOX_PORT" ceph_port "$CEPH_PORT" \
         controller_vm "$CONTROLLER_VM" compute_vm "$COMPUTE_VM" monitoring_vm "$MONITORING_VM")"
     scripts/progress "$1" "$2" "${hosts%%,*}" "$LOG" &
@@ -390,7 +395,7 @@ ssh -f -N -M -S "$sockets/tunnel" -F "$lab_ssh" -o BatchMode=yes -o ExitOnForwar
 
 export PROXMOX_VE_ENDPOINT="https://127.0.0.1:$port/"
 export PROXMOX_VE_INSECURE=true
-PROXMOX_VE_API_TOKEN="$(cat "$tofu_dir/token")"
+PROXMOX_VE_API_TOKEN="$(cat "$token_file")"
 export PROXMOX_VE_API_TOKEN
 export TF_DATA_DIR="$PWD/local_resources/opentofu/data"
 export TF_IN_AUTOMATION=1
@@ -409,7 +414,7 @@ tofu apply -input=false -auto-approve -no-color -parallelism=4 -var-file="$descr
     tee "$sockets/apply" |
     sed -n -E '/(Creating|Still creating|Creation complete|Modifying|Modifications complete|Destroying|Destruction complete)/p; /^(Plan|Apply complete|No changes)/p' ||
     die "cannot create the virtual machines."
-tofu output -json vms >"$tofu_dir/vms.json"
+tofu output -json vms >"$vms_file"
 close_tunnel
 # Only OpenTofu needs the token.
 unset PROXMOX_VE_API_TOKEN PROXMOX_VE_ENDPOINT PROXMOX_VE_INSECURE
@@ -422,7 +427,7 @@ if [ -f "$ssh_dir/known_hosts_vms" ]; then
 fi
 
 # Reach the virtual machines by name, through the machine.
-python3 - "$tofu_dir/vms.json" "$ssh_dir" "$address" >"$ssh_dir/vms" <<'EOF'
+python3 - "$vms_file" "$ssh_dir" "$address" >"$ssh_dir/vms" <<'EOF'
 import json, sys
 
 path, ssh_dir, machine = sys.argv[1:]
@@ -435,12 +440,12 @@ for name, vm in json.load(open(path)).items():
     StrictHostKeyChecking accept-new
 """)
 EOF
-vms="$(python3 -c 'import json, sys; print(",".join(json.load(open(sys.argv[1]))))' "$tofu_dir/vms.json")"
+vms="$(python3 -c 'import json, sys; print(",".join(json.load(open(sys.argv[1]))))' "$vms_file")"
 # Ceph's virtual machines have the HDDs.
-ceph_vms="$(python3 -c 'import json, sys; print(",".join(name for name, vm in json.load(open(sys.argv[1])).items() if vm["hdd"]))' "$tofu_dir/vms.json")"
+ceph_vms="$(python3 -c 'import json, sys; print(",".join(name for name, vm in json.load(open(sys.argv[1])).items() if vm["hdd"]))' "$vms_file")"
 
 vm_address() {
-    python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))[sys.argv[2]]["address"])' "$tofu_dir/vms.json" "$1"
+    python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))[sys.argv[2]]["address"])' "$vms_file" "$1"
 }
 
 # The local network only reaches what is meant for people.
@@ -456,7 +461,7 @@ playbook "$lab_ssh" "$ADMIN_USER" ceph.yml "$ceph_vms"
 
 mkdir -p "$openstack_dir"
 playbook "$lab_ssh" "$ADMIN_USER" openstack.yml "$CONTROLLER_VM,$COMPUTE_VM,${ceph_vms%%,*}"
-openstack_url="$(cat "$openstack_dir/url")"
+openstack_url="$(cat "$openstack_url_file")"
 
 # --- Step 5: install monitoring --------------------------------------------------
 

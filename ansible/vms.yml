@@ -1,7 +1,7 @@
 # Check the virtual machines, once created. Run on them, through the machine.
 #
 # Variables:
-#   data_dir  local data directory
+#   vms_file  the virtual machines, as OpenTofu created them
 
 - name: Check the virtual machines
   hosts: all

@@ -2,8 +2,8 @@
 # See docs/steps/virtual-machines.md.
 #
 # Variables:
-#   data_dir  local data directory. Its opentofu folder receives what OpenTofu
-#             needs: token, machine.tfvars.json
+#   token_file        local file where OpenTofu's token is saved
+#   description_file  local file where the description of the machine is saved
 
 - name: Prepare Proxmox VE for the virtual machines
   hosts: all
@@ -12,7 +12,6 @@
   vars_files: [vars.yml]
 
   vars:
-    local_dir: "{{ data_dir }}/opentofu"
     tofu_user: opentofu@pve
     tofu_role: OpenTofu
     # What OpenTofu may do: manage virtual machines, nothing else.
@@ -71,7 +70,7 @@
 
     - name: Look for OpenTofu's token here
       ansible.builtin.stat:
-        path: "{{ local_dir }}/token"
+        path: "{{ token_file }}"
       register: local_token
       delegate_to: localhost
       connection: local
@@ -90,7 +89,7 @@
     - name: Save OpenTofu's token
       ansible.builtin.copy:
         content: "{{ tofu_user }}!lab={{ (token.stdout | from_json).value }}\n"
-        dest: "{{ local_dir }}/token"
+        dest: "{{ token_file }}"
         mode: "0600"
       no_log: true
       delegate_to: localhost

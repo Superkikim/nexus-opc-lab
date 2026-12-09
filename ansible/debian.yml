@@ -2,7 +2,7 @@
 # ALL the disks of the machine are erased. See docs/steps/debian-proxmox.md.
 #
 # Variables:
-#   data_dir         local data directory, where the machine's address is saved
+#   address_file     local file where the machine's address is saved
 #   ip               address of the machine (default: the one received from DHCP)
 #   machine_name     name of the machine
 #   ssh_dir          local folder of the lab's SSH key (id_ed25519.pub), where
