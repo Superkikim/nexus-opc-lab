@@ -18,6 +18,10 @@ readonly RESTART_TIMEOUT=600
 # Log of the long tasks on the machine, followed by scripts/progress.
 readonly LOG=/var/log/lab-install.log
 
+# The account that administers the machine and the virtual machines. It also
+# logs in to the web interfaces. Its password is opc_password, in secrets.json.
+readonly ADMIN_USER=opc
+
 # Ports of the web interfaces of Proxmox VE and Ceph.
 readonly PROXMOX_PORT=8006
 readonly CEPH_PORT=8443
@@ -138,7 +142,7 @@ cat >"$lab_ssh" <<EOF
 Include "$ssh_dir/vms"
 
 Host *
-    User opc
+    User $ADMIN_USER
     IdentityFile "$ssh_dir/id_ed25519"
     IdentitiesOnly yes
     HostKeyAlias lab
@@ -217,7 +221,7 @@ playbook() {
     local hosts="${4:-$address}" variables
     variables="$(python3 -c 'import json, sys; print(json.dumps(dict(zip(sys.argv[1::2], sys.argv[2::2]))))' \
         log "$LOG" data_dir "$DATA_DIR" ssh_dir "$ssh_dir" ip "$ip" machine_name "${name:-nexus-opc-lab}" \
-        proxmox_port "$PROXMOX_PORT" ceph_port "$CEPH_PORT")"
+        admin_user "$ADMIN_USER" proxmox_port "$PROXMOX_PORT" ceph_port "$CEPH_PORT")"
     scripts/progress "$1" "$2" "${hosts%%,*}" "$LOG" &
     progress=$!
     "$venv/bin/ansible-playbook" -i "$hosts," -u "$2" --ssh-common-args="-F '$1'" \
@@ -288,7 +292,7 @@ if [ -z "$reinstall" ]; then
     if [ -f "$address_file" ]; then
         address="$(cat "$address_file")"
         # If Debian was just installed, only root can connect.
-        if current="$(on_machine "$lab_ssh" opc hostname 2>/dev/null ||
+        if current="$(on_machine "$lab_ssh" "$ADMIN_USER" hostname 2>/dev/null ||
             on_machine "$lab_ssh" root hostname 2>/dev/null)"; then
             state=installed
             printf 'Debian is already installed at %s.\n' "$address"
@@ -348,25 +352,25 @@ if [ "$state" != installed ]; then
     wait_for_machine "$lab_ssh" root "$RESTART_TIMEOUT" test -f /etc/debian_version
 fi
 
-# From now on, opc administers the machine.
-if ! on_machine "$lab_ssh" opc sudo -n true 2>/dev/null; then
+# From now on, the administration account runs everything.
+if ! on_machine "$lab_ssh" "$ADMIN_USER" sudo -n true 2>/dev/null; then
     playbook "$lab_ssh" root admin.yml
-    on_machine "$lab_ssh" opc sudo -n true || die "opc cannot connect to $address."
+    on_machine "$lab_ssh" "$ADMIN_USER" sudo -n true || die "$ADMIN_USER cannot connect to $address."
 fi
 
 # --- Step 1, continued: install Proxmox VE -------------------------------------
 
 # The machine restarts if its network changes.
-playbook "$lab_ssh" opc network.yml
+playbook "$lab_ssh" "$ADMIN_USER" network.yml
 address="$(cat "$address_file")"
-wait_for_machine "$lab_ssh" opc "$RESTART_TIMEOUT" test ! -e /run/lab-restarting
+wait_for_machine "$lab_ssh" "$ADMIN_USER" "$RESTART_TIMEOUT" test ! -e /run/lab-restarting
 
-playbook "$lab_ssh" opc proxmox.yml
-playbook "$lab_ssh" opc hardening.yml
+playbook "$lab_ssh" "$ADMIN_USER" proxmox.yml
+playbook "$lab_ssh" "$ADMIN_USER" hardening.yml
 
 # --- Step 2: create the virtual machines ---------------------------------------
 
-playbook "$lab_ssh" opc vms-prepare.yml
+playbook "$lab_ssh" "$ADMIN_USER" vms-prepare.yml
 
 # OpenTofu talks to Proxmox VE through SSH, which already trusts the machine:
 # its certificate does not matter.
@@ -389,8 +393,8 @@ printf '\nCreating the virtual machines (a few minutes)...\n'
 tofu init -input=false -reconfigure -backend-config="path=$tofu_dir/terraform.tfstate" >/dev/null ||
     die "cannot prepare OpenTofu."
 # Show only what is done: the full plan is hundreds of lines long.
-tofu apply -input=false -auto-approve -no-color -parallelism=4 \
-    -var-file="$description" -var "ssh_public_key=$(cat "$ssh_dir/id_ed25519.pub")" |
+tofu apply -input=false -auto-approve -no-color -parallelism=4 -var-file="$description" \
+    -var "ssh_public_key=$(cat "$ssh_dir/id_ed25519.pub")" -var "admin_user=$ADMIN_USER" |
     tee "$sockets/apply" |
     sed -n -E '/(Creating|Still creating|Creation complete|Modifying|Modifications complete|Destroying|Destruction complete)/p; /^(Plan|Apply complete|No changes)/p' ||
     die "cannot create the virtual machines."
@@ -429,23 +433,23 @@ vm_address() {
 }
 
 # The local network only reaches what is meant for people.
-playbook "$lab_ssh" opc lan-access.yml
-playbook "$lab_ssh" opc vms-disks.yml
-playbook "$lab_ssh" opc vms.yml "$vms"
+playbook "$lab_ssh" "$ADMIN_USER" lan-access.yml
+playbook "$lab_ssh" "$ADMIN_USER" vms-disks.yml
+playbook "$lab_ssh" "$ADMIN_USER" vms.yml "$vms"
 
 # --- Step 3: install Ceph --------------------------------------------------------
 
-playbook "$lab_ssh" opc ceph.yml "$ceph_vms"
+playbook "$lab_ssh" "$ADMIN_USER" ceph.yml "$ceph_vms"
 
 # --- Step 4: install OpenStack ---------------------------------------------------
 
 mkdir -p "$openstack_dir"
-playbook "$lab_ssh" opc openstack.yml "controller,compute,${ceph_vms%%,*}"
+playbook "$lab_ssh" "$ADMIN_USER" openstack.yml "controller,compute,${ceph_vms%%,*}"
 openstack_url="$(cat "$openstack_dir/url")"
 
 # --- Step 5: install monitoring --------------------------------------------------
 
-playbook "$lab_ssh" opc monitoring.yml "monitoring,$vms,$address"
+playbook "$lab_ssh" "$ADMIN_USER" monitoring.yml "monitoring,$vms,$address"
 
 # --- The end -------------------------------------------------------------------
 
@@ -455,7 +459,7 @@ cat <<EOF
 
 Grafana: https://$(vm_address monitoring)
 
-  User      opc
+  User      $ADMIN_USER
   Password  grafana_password, in $secrets
 
 OpenStack: $openstack_url
@@ -469,12 +473,12 @@ The virtual machines: ${vms//,/, }
 
 Ceph: https://$(vm_address "${ceph_vms%%,*}"):$CEPH_PORT
 
-  User      opc
+  User      $ADMIN_USER
   Password  ceph_password, in $secrets
 
 Proxmox VE: https://$address:$PROXMOX_PORT
 
-  User      opc (Linux PAM)
+  User      $ADMIN_USER (Linux PAM)
   Password  opc_password, in $secrets
   SSH       ssh -F "$lab_ssh" $address
 

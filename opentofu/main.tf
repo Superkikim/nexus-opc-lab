@@ -142,7 +142,7 @@ resource "proxmox_virtual_environment_vm" "vm" {
     datastore_id = var.vms_storage
 
     user_account {
-      username = "opc"
+      username = var.admin_user
       keys     = [var.ssh_public_key]
     }
 

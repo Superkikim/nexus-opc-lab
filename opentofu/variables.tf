@@ -75,6 +75,11 @@ variable "dns_domain" {
 
 # Given by deploy.
 
+variable "admin_user" {
+  description = "The account that administers the virtual machines"
+  type        = string
+}
+
 variable "ssh_public_key" {
   description = "The lab's SSH key, which opens the virtual machines"
   type        = string
