@@ -59,6 +59,8 @@ Everything runs in containers, in the `monitoring` virtual machine:
 2. It installs an agent, Alloy, on every server. Alloy sends the server's metrics and logs.
 3. Proxmox VE sends its own metrics. Prometheus collects those of Ceph and OpenStack.
 
+Prometheus and Loki have no password: they accept data only from the machine and the virtual machines, not from OpenStack's instances.
+
 Problems are shown, not sent: the lab sends no mail.
 
 ---
