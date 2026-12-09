@@ -24,12 +24,26 @@ The first page is the **Lab** dashboard. If **Problems** says *None*, everything
 
 | In Grafana | What it shows |
 |---|---|
-| **Lab** | Problems, the machine, the virtual machines, the space left, the latest errors |
-| **Node Exporter Full** | Everything about one server |
+| **Lab** | How the whole lab is doing: see below |
+| **Node Exporter Full** | Everything about one server: the community's [Node Exporter Full](https://grafana.com/grafana/dashboards/1860) dashboard |
 | **Ceph** (folder) | Ceph's own dashboards |
 | *Drilldown > Logs* | The logs of all the servers, in one place |
 
-Metrics are kept for 30 days, logs for two weeks.
+The **Lab** dashboard, from top to bottom:
+
+| Panel | What it shows |
+|---|---|
+| Problems | How many problems there are: *None* if all is fine |
+| Ceph | Ceph's health: *OK*, *Warning* or *Error* |
+| OpenStack | How many of its services are down: *OK* if none |
+| OpenStack instances | How many instances run |
+| The machine: processor, memory, temperatures | Over time. Temperatures: the processor, and the hottest SSD |
+| Virtual machines: processor, memory | Each virtual machine, at the latest measure |
+| Space used | Each Ceph storage class, the storage of the virtual machines, and the machine's system |
+| Problems (table) | Each problem, and where it is |
+| Latest errors in the logs | The errors of all the servers |
+
+Metrics are kept for 30 days, up to 10 GB. Logs are kept for two weeks.
 
 ## How it works
 
@@ -45,7 +59,7 @@ Everything runs in containers, in the `monitoring` virtual machine:
 2. It installs an agent, Alloy, on every server. Alloy sends the server's metrics and logs.
 3. Proxmox VE sends its own metrics. Prometheus collects those of Ceph and OpenStack.
 
-Problems are shown, not sent: the lab has no mail server.
+Problems are shown, not sent: the lab sends no mail.
 
 ---
 
