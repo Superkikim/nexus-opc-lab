@@ -59,10 +59,12 @@ In the web interface, or with the `openstack` command:
    |---|---|---|
    | Keystone | Accounts | `controller` |
    | Glance | Images | `controller` |
-   | Neutron | Networks | `controller` |
+   | Neutron | Networks | `controller`, `compute` |
    | Cinder | Volumes | `controller` |
    | Nova | Instances | `controller`, `compute` |
    | Horizon | Web interface | `controller` |
+
+   Neutron uses OVN (Open Virtual Network): part of it runs on `compute`, next to the instances.
 
 3. Ansible creates what the instances need.
 
