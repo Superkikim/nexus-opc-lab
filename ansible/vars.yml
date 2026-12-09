@@ -9,6 +9,9 @@ internal_network: "{{ internal_prefix }}.0/24"
 internal_gateway: "{{ internal_prefix }}.1"
 internal_bridge: vmbr1
 
+# The network card of the virtual machines, on the internal network.
+vm_interface: eth0
+
 # On the SSDs: the LVM group of the mirror, and the name of Ceph's partition.
 system_group: system
 ceph_partition: ceph

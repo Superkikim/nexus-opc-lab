@@ -76,8 +76,8 @@
           table inet lab {
               chain input {
                   type filter hook prerouting priority -150;
-                  iifname "eth0" tcp dport { {{ ports }} } ip saddr { {{ servers | join(', ') }} } accept
-                  iifname "eth0" tcp dport { {{ ports }} } drop
+                  iifname "{{ vm_interface }}" tcp dport { {{ ports }} } ip saddr { {{ servers | join(', ') }} } accept
+                  iifname "{{ vm_interface }}" tcp dport { {{ ports }} } drop
               }
           }
         mode: "0755"

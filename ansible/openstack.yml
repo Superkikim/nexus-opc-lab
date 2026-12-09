@@ -51,7 +51,7 @@
 
   vars:
     # The interfaces of the controller: for OpenStack itself, and for its instances.
-    openstack_interface: eth0
+    openstack_interface: "{{ vm_interface }}"
     instances_interface: eth1
     kolla_dir: /opt/kolla
     inventory_file: /etc/kolla/inventory
