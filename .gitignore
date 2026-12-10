@@ -57,4 +57,7 @@ venv/
 .idea/
 
 # Local tool settings
-.claude/settings.local.json
+# Local AI configuration
+/.claude/
+/.mcp.json
+/ollama-mcp.config.json
