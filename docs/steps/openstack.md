@@ -68,6 +68,8 @@ In the web interface, or with the `openstack` command:
 
 3. Ansible creates what the instances need.
 
+When the machine shuts down, the instances shut down first. They start again with it: see [Power off and on](../power.md).
+
 If you [rebuild](virtual-machines.md#how-it-works) `compute`, the next `./deploy` installs OpenStack's services again: a full Kolla-Ansible run, up to an hour.
 
 ---

@@ -86,6 +86,12 @@ After your computer restarts, connect it again:
 ./deploy --connect
 ```
 
+## Turn it off and on
+
+Press the machine's power button, once. The lab shuts down in order. Press it again to start it: everything comes back by itself.
+
+See [Power off and on](power.md).
+
 ## If it stops
 
 Run it again. It continues where it stopped:

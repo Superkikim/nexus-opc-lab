@@ -40,6 +40,7 @@ There is one Ceph virtual machine per HDD.
 2. OpenTofu creates the virtual machines from a Debian image. They start with their address and the lab's SSH key.
 3. Ansible sets what the local network reaches on the internal network: only what is meant for people. See [Security](../security.md#access).
 4. Ansible gives each HDD to its Ceph virtual machine.
+5. Ansible tells Proxmox VE in which order to start and stop them: see [Power off and on](../power.md).
 
 The hardware is read once, the first time: if a disk fails later, the virtual machines stay as they are.
 

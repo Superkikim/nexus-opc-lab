@@ -16,6 +16,8 @@ Why the lab is built this way.
 | A simple network, no Spine-Leaf | Spine-Leaf, a two-layer data-center switch design, is too heavy for a lab. One network card and an ordinary local network are enough. |
 | The lab has its own network, always the same | No addresses to find on the local network. The price: a route to add on your computer, which `./deploy` does. |
 | The machine filters what it routes with its own nftables table | Proxmox VE's firewall only filters what reaches the machine itself, not what it routes to the lab. A separate table leaves its rules untouched. |
+| One power button for the whole lab | Each level passes the shutdown to the next with its own tools: Proxmox VE, then systemd, then the containers. No script to run, nothing to remember. |
+| Waits between the starts are fixed times | Proxmox VE cannot see whether Ceph or OpenStack is ready. Their services keep trying until what they need answers. |
 
 ## Deployment
 
