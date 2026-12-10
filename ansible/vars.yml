@@ -49,6 +49,19 @@ disk_path: /dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-
 ceph_vms: "{{ vms | dict2items | selectattr('value.hdd') | sort(attribute='value.address') | map(attribute='key') | list }}"
 ceph_mgrs: "{{ ceph_vms[:2] }}"
 
+# The lab turns on in this order, and off in the reverse one: each group needs
+# those above it. See docs/power.md.
+#   settle  seconds before starting the next group
+#   stop    seconds a virtual machine has to shut down, before it is cut off
+power_order:
+  - { vms: ["{{ monitoring_vm }}"], settle: 0, stop: 120 }
+  - { vms: "{{ ceph_vms }}", settle: 60, stop: 180 }
+  - { vms: ["{{ controller_vm }}"], settle: 120, stop: 180 }
+  - { vms: ["{{ compute_vm }}"], settle: 0, stop: 420 }
+
+# Seconds OpenStack's instances have to shut down, within the compute node's.
+instances_stop: 300
+
 # Ceph, and its installer: https://docs.ceph.com/en/latest/releases/
 ceph_version: 20.2.5
 cephadm_sha256: 4cc603527d44ad8e753e1ed8a8e65cdcc05584fed74d1407425e0ae17ae13f55

@@ -1,0 +1,38 @@
+# Tell Proxmox VE in which order to start the virtual machines, and to stop
+# them. Proxmox VE reserves this to root, or to a much wider right than
+# OpenTofu has. See docs/power.md.
+#
+# Variables:
+#   vms_file       the virtual machines, as OpenTofu created them
+#   controller_vm  name of the controller
+#   compute_vm     name of the compute node
+#   monitoring_vm  name of the monitoring virtual machine
+
+- name: Order the start and the stop of the virtual machines
+  hosts: all
+  gather_facts: false
+  become: true
+  vars_files: [vars.yml]
+
+  tasks:
+    - name: Check that each virtual machine has its place in the order
+      ansible.builtin.assert:
+        that: power_order | map(attribute='vms') | flatten | sort == vms | list | sort
+        fail_msg: "power_order, in ansible/vars.yml, does not list the same virtual machines as OpenTofu."
+        quiet: true
+
+    # Proxmox VE waits "up" seconds after starting a virtual machine: only the
+    # last one of its group has to wait.
+    - name: Give each virtual machine its place
+      ansible.builtin.shell: |
+        qm config {{ vms[item.1].id }} | grep -qx 'startup: {{ startup }}' && exit 0
+        qm set {{ vms[item.1].id }} --startup {{ startup }} && echo changed
+      vars:
+        order: "{{ power_order.index(item.0) + 1 }}"
+        wait: "{{ item.0.settle if item.1 == item.0.vms | last else 0 }}"
+        startup: order={{ order }},up={{ wait }},down={{ item.0.stop }}
+      loop: "{{ power_order | subelements('vms') }}"
+      loop_control:
+        label: "{{ item.1 }}: {{ startup }}"
+      register: placed
+      changed_when: "'changed' in placed.stdout_lines"

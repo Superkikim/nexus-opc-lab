@@ -167,8 +167,9 @@ resource "proxmox_virtual_environment_vm" "vm" {
     # remove it in Proxmox VE, then run deploy.
     prevent_destroy = true
 
-    # Disks are only created: their HDD, added later, must stay.
-    ignore_changes = [disk]
+    # Disks are only created: their HDD, added later, must stay. So must the
+    # power order, set by ansible/vms-power.yml.
+    ignore_changes = [disk, startup]
 
     precondition {
       condition     = each.value.memory >= 4 && each.value.disk >= 20

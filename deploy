@@ -475,6 +475,7 @@ vm_address() {
 # The local network only reaches what is meant for people.
 playbook "$lab_ssh" "$ADMIN_USER" lan-access.yml
 playbook "$lab_ssh" "$ADMIN_USER" vms-disks.yml
+playbook "$lab_ssh" "$ADMIN_USER" vms-power.yml
 playbook "$lab_ssh" "$ADMIN_USER" vms.yml "$vms"
 
 # --- Step 3: install Ceph --------------------------------------------------------
