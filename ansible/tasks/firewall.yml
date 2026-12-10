@@ -20,6 +20,12 @@
     validate: nft -c -f %s
   register: firewall_file
 
+- name: Create the folder of nftables' settings
+  ansible.builtin.file:
+    path: /etc/systemd/system/nftables.service.d
+    state: directory
+    mode: "0755"
+
 - name: Keep the other tables when nftables stops
   ansible.builtin.copy:
     dest: /etc/systemd/system/nftables.service.d/lab.conf
