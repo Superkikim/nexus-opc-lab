@@ -1,0 +1,20 @@
+# Written by nexus-opc-lab.
+[Unit]
+Description=Shut down OpenStack's instances before their hypervisor
+# Started after these, so stopped before them: the instances still have their
+# hypervisor and their network while they shut down.
+After=docker.service kolla-nova_libvirt-container.service kolla-nova_compute-container.service
+After=kolla-openvswitch_db-container.service kolla-openvswitch_vswitchd-container.service
+After=kolla-ovn_controller-container.service kolla-neutron_ovn_metadata_agent-container.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Nothing to do at start: it is there to be stopped.
+ExecStart=/bin/true
+ExecStop=/usr/local/sbin/lab-stop-instances
+# The script gives up first.
+TimeoutStopSec={{ instances_stop + 60 }}
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,26 @@
+#!/bin/sh
+# Written by nexus-opc-lab. Shuts down OpenStack's instances, and waits for
+# them. Run when this server shuts down.
+
+virsh() { docker exec nova_libvirt virsh "$@"; }
+
+# OpenStack is not installed yet: nothing to stop.
+docker container inspect nova_libvirt >/dev/null 2>&1 || exit 0
+
+# Nova must not see the instances stop: it would note them as shut off, and
+# leave them off at the next start.
+docker stop nova_compute
+
+for instance in $(virsh list --name); do
+    echo "Shutting down $instance"
+    virsh shutdown "$instance"
+done
+
+deadline=$(($(date +%s) + {{ instances_stop }}))
+while [ -n "$(virsh list --name)" ]; do
+    if [ "$(date +%s)" -ge "$deadline" ]; then
+        echo "Some instances did not shut down in time."
+        exit 1
+    fi
+    sleep 5
+done

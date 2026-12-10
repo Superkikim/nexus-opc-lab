@@ -55,6 +55,28 @@
         state: directory
         mode: "0700"
 
+    # See docs/power.md.
+    - name: Write how the instances shut down
+      ansible.builtin.template:
+        src: "{{ item.src }}"
+        dest: "{{ item.dest }}"
+        mode: "{{ item.mode }}"
+      loop:
+        - { src: stop-instances.sh.j2, dest: /usr/local/sbin/lab-stop-instances, mode: "0755" }
+        - { src: stop-instances.service.j2, dest: /etc/systemd/system/lab-instances.service, mode: "0644" }
+      loop_control:
+        label: "{{ item.dest }}"
+      when: inventory_hostname == compute_vm
+
+    # Never restarted: stopping it shuts the instances down.
+    - name: Shut the instances down with the compute node
+      ansible.builtin.systemd_service:
+        name: lab-instances
+        state: started
+        enabled: true
+        daemon_reload: true
+      when: inventory_hostname == compute_vm
+
 - name: Install OpenStack
   hosts: "{{ controller_vm }}"
   gather_facts: false
@@ -269,6 +291,8 @@
         - { dest: "/etc/kolla/config/glance/{{ keyring }}", content: "{{ ceph_keyring }}" }
         - { dest: "/etc/kolla/config/cinder/cinder-volume/{{ keyring }}", content: "{{ ceph_keyring }}" }
         - { dest: "/etc/kolla/config/nova/{{ keyring }}", content: "{{ ceph_keyring }}" }
+        # After a power off, the instances that were running start again.
+        - { dest: /etc/kolla/config/nova/nova-compute.conf, content: "[DEFAULT]\nresume_guests_state_on_host_boot = true\n" }
       vars:
         # Kolla-Ansible does not accept Ceph's indentation.
         ceph_conf: "{{ ceph_configuration.stdout | regex_replace('(?m)^[ \t]+', '') }}\n"
