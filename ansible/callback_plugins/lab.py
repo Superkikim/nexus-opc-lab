@@ -1,10 +1,12 @@
 """Ansible's usual output, easier to read: each task shows the time it starts,
-titles are underlined, and the results are indented under each task.
+titles are underlined, and the results are indented under each task. Only what
+changed, failed or warns is shown: with LAB_VERBOSE set, everything is.
 
-For deploy's final report, it also writes what changed, and what failed, in
-the file named by LAB_EVENTS.
+For deploy's log and report, it also writes each event as one line of JSON in
+the file named by LAB_EVENTS: nothing is left out of it, shown or not.
 """
 
+import json
 import os
 import time
 
@@ -23,6 +25,15 @@ extends_documentation_fragment:
 TIME = "%H:%M:%S "
 # The titles that start a task.
 TASKS = ("TASK [", "RUNNING HANDLER [")
+# The warnings that Ansible shows.
+WARNINGS = ("[WARNING]", "[DEPRECATION WARNING]")
+# What a message of a result is cut to.
+MESSAGE = 400
+
+
+def action(task):
+    """What a task does, without its collection: "debug", not "ansible.builtin.debug"."""
+    return task.action.rsplit(".", 1)[-1]
 
 
 class CallbackModule(Default):
@@ -30,9 +41,9 @@ class CallbackModule(Default):
     CALLBACK_TYPE = "stdout"
     CALLBACK_NAME = "lab"
 
-    task_name = ""
     # What is put before each line: spaces, under a task.
     indent = ""
+    verbose = bool(os.environ.get("LAB_VERBOSE"))
 
     def __init__(self):
         super().__init__()
@@ -50,6 +61,8 @@ class CallbackModule(Default):
                 self.indent = " " * len(time.strftime(TIME))
 
         def indented(message, *args, **kwargs):
+            if str(message).startswith(WARNINGS):
+                self.record("warning", message=str(message).strip())
             if self.indent:
                 message = "\n".join(self.indent + line if line else line for line in str(message).split("\n"))
             display(message, *args, **kwargs)
@@ -57,25 +70,65 @@ class CallbackModule(Default):
         self._display.banner = title
         self._display.display = indented
 
-    def v2_playbook_on_task_start(self, task, is_conditional):
-        self.task_name = task.get_name().strip()
-        super().v2_playbook_on_task_start(task, is_conditional)
+    # --- What is recorded -----------------------------------------------------
 
-    def v2_runner_on_failed(self, result, ignore_errors=False):
-        super().v2_runner_on_failed(result, ignore_errors)
-        if not ignore_errors:
-            self.record("failed", self.task_name)
-
-    def v2_runner_on_unreachable(self, result):
-        super().v2_runner_on_unreachable(result)
-        self.record("failed", self.task_name)
-
-    def v2_playbook_on_stats(self, stats):
-        super().v2_playbook_on_stats(stats)
-        self.record("changed", sum(stats.changed.values()))
-
-    def record(self, kind, value):
+    def record(self, kind, **fields):
         path = os.environ.get("LAB_EVENTS")
         if path:
             with open(path, "a") as file:
-                file.write("%s\t%s\n" % (kind, value))
+                file.write(json.dumps({"time": time.time(), "kind": kind, **fields}) + "\n")
+
+    def outcome(self, status, result):
+        """A task's result, on one host. Including a task is not one."""
+        if "include" in action(result.task):
+            return
+        message = ""
+        if status in ("failed", "ignored", "unreachable"):
+            message = str(result.result.get("msg") or result.result.get("stderr") or "")[:MESSAGE]
+        self.record("result", status=status, host=result.host.get_name(), task=result.task.get_name().strip(), message=message)
+
+    def v2_playbook_on_play_start(self, play):
+        self.record("play", name=play.get_name().strip())
+        super().v2_playbook_on_play_start(play)
+
+    def v2_playbook_on_task_start(self, task, is_conditional):
+        self.record("task", name=task.get_name().strip())
+        super().v2_playbook_on_task_start(task, is_conditional)
+
+    def v2_playbook_on_handler_task_start(self, task):
+        self.record("task", name=task.get_name().strip())
+        super().v2_playbook_on_handler_task_start(task)
+
+    # --- What is shown --------------------------------------------------------
+
+    def v2_runner_on_ok(self, result):
+        changed = result.result.get("changed", False)
+        self.outcome("changed" if changed else "ok", result)
+        # A message of a "debug" task is meant to be read.
+        if self.verbose or changed or result.result.get("warnings") or action(result.task) == "debug":
+            super().v2_runner_on_ok(result)
+
+    def v2_runner_on_skipped(self, result):
+        self.outcome("skipped", result)
+        if self.verbose:
+            super().v2_runner_on_skipped(result)
+
+    def v2_runner_item_on_ok(self, result):
+        if self.verbose or result.result.get("changed", False) or action(result.task) == "debug":
+            super().v2_runner_item_on_ok(result)
+
+    def v2_runner_item_on_skipped(self, result):
+        if self.verbose:
+            super().v2_runner_item_on_skipped(result)
+
+    def v2_playbook_on_include(self, included_file):
+        if self.verbose:
+            super().v2_playbook_on_include(included_file)
+
+    def v2_runner_on_failed(self, result, ignore_errors=False):
+        self.outcome("ignored" if ignore_errors else "failed", result)
+        super().v2_runner_on_failed(result, ignore_errors)
+
+    def v2_runner_on_unreachable(self, result):
+        self.outcome("unreachable", result)
+        super().v2_runner_on_unreachable(result)

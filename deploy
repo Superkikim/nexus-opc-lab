@@ -55,14 +55,14 @@ die() {
     printf 'deploy: error: %s\n' "$*" >&2
     # For the final report.
     if [ -n "${events:-}" ]; then
-        printf 'failed\t%s\n' "$*" >>"$events"
+        python3 -c 'import json, sys, time; print(json.dumps({"time": time.time(), "kind": "error", "message": sys.argv[1]}))' "$*" >>"$events"
     fi
     exit 1
 }
 
 usage() {
     cat <<EOF
-Usage: ./deploy [--ip ADDRESS] [--name NAME] [--reinstall]
+Usage: ./deploy [--ip ADDRESS] [--name NAME] [--reinstall] [--verbose]
 
 Deploy the lab on one machine. See docs/workflow.md.
 
@@ -76,6 +76,7 @@ Options:
   --name NAME   Name of the machine, set when it is installed
                 (default: $DEFAULT_NAME)
   --reinstall   Start again from the USB key: everything on the machine is erased
+  --verbose     Show the result of every task, not only what changed, failed or warns
   -h, --help    Show this help
 EOF
 }
@@ -89,6 +90,7 @@ usage_error() {
 ip=""
 name=""
 reinstall=""
+verbose=""
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --ip)
@@ -106,6 +108,7 @@ while [ "$#" -gt 0 ]; do
             shift
             ;;
         --reinstall) reinstall=1 ;;
+        --verbose) verbose=1 ;;
         -h | --help)
             usage
             exit 0
@@ -211,9 +214,9 @@ recording=""      # set once what deploy shows is also kept in a log
 recorder=""
 log_base=""
 # What happens, for the final report.
-events="$sockets/events"
+events="$sockets/events.jsonl"
 : >"$events"
-export LAB_EVENTS="$events"
+export LAB_EVENTS="$events" LAB_VERBOSE="$verbose"
 trap 'finish $?' EXIT
 # Ctrl-C: end with the status that tells it, 130.
 trap 'exit 130' INT
@@ -278,7 +281,7 @@ step() {
         start_recording
     fi
     scripts/report --title "STEP $1/$LAST_STEP: $2"
-    printf 'step\t%s\t%s\n' "$(date +%s)" "$2" >>"$events"
+    printf '{"time": %s, "kind": "step", "number": %s, "name": "%s"}\n' "$(date +%s)" "$1" "$2" >>"$events"
 }
 
 # Show the final report. Argument: SUCCESS, FAILED or INTERRUPTED.

@@ -1,0 +1,87 @@
+"""What the scripts of the lab share about a run of deploy: reading its events.
+
+An events file has one event per line, as JSON, each with its "time" (seconds
+since 1970) and its "kind":
+
+    step     number, name       a step of the installation starts
+    play     name               a play starts
+    task     name               a task starts
+    result   status, host, task, message
+                                the result of a task on a host: ok, changed,
+                                skipped, ignored, failed or unreachable
+    warning  message            a warning of Ansible
+    error    message            what stopped deploy itself
+
+Python 3 standard library only.
+"""
+
+import json
+import time
+
+# How a duration is shown, and a message of a warning.
+SHORT = 100
+
+
+def events(path):
+    """The events of a file, in order. A line cut off by a crash is ignored."""
+    found = []
+    with open(path) as file:
+        for line in file:
+            try:
+                found.append(json.loads(line))
+            except ValueError:
+                pass
+    return found
+
+
+def steps(found):
+    """The steps, in order, with what happened in each.
+
+    A step that starts again, after deploy ran again, goes on with the same one."""
+    steps = []
+    for event in found:
+        if event["kind"] == "step":
+            if not steps or steps[-1]["name"] != event["name"]:
+                steps.append({"name": event["name"], "number": event["number"], "start": event["time"],
+                              "changes": 0, "tasks": 0, "failures": [], "warnings": []})
+        elif not steps:
+            continue
+        elif event["kind"] == "task":
+            steps[-1]["tasks"] += 1
+        elif event["kind"] == "result":
+            if event["status"] == "changed":
+                steps[-1]["changes"] += 1
+            elif event["status"] in ("failed", "unreachable"):
+                steps[-1]["failures"].append(failure(event))
+        elif event["kind"] == "error":
+            steps[-1]["failures"].append(event["message"])
+        elif event["kind"] == "warning":
+            steps[-1]["warnings"].append(event["message"])
+    return steps
+
+
+def failure(event):
+    """What a failed result says, on one line."""
+    text = "%s, on %s" % (event["task"], event["host"])
+    if event["message"]:
+        text += ": " + " ".join(event["message"].split())
+    return text
+
+
+def first_line(message):
+    """A warning, without its details, and not too long."""
+    line = message.split("\n")[0]
+    return line if len(line) <= SHORT else line[:SHORT - 1] + "…"
+
+
+def duration(seconds):
+    if seconds < 60:
+        return "%d s" % seconds
+    minutes = round(seconds / 60)
+    if minutes < 60:
+        return "%d min" % minutes
+    return "%d h %02d min" % divmod(minutes, 60)
+
+
+def date(seconds):
+    return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(seconds))

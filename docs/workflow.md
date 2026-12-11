@@ -83,10 +83,13 @@ Each step has a title, `STEP 3/5: Ceph` for example. Under it, each task shows t
          changed: [ceph1]
 ```
 
+Only what **changed**, **failed** or **warns** is shown. A task that finds everything in order shows its title and nothing else. To see every result, run `./deploy --verbose`.
+
 When it ends, `./deploy` shows a report:
 
 - success or failure, and what failed
 - when it started and ended, and how long each step took
+- the number of errors and of warnings, and the warnings themselves
 - where the log is
 - after a success, how to reach the lab
 

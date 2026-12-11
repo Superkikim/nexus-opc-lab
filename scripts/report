@@ -6,12 +6,7 @@ Usage: report EVENTS_FILE RESULT LOG_FILE <DETAILS
        report --services SERVICES_FILE
 
 RESULT is SUCCESS, FAILED or INTERRUPTED. LOG_FILE, if not empty, is where the
-report tells that the log is. EVENTS_FILE has one event per line,
-its parts separated by tabs:
-
-    step     TIME  NAME     a step starts, at TIME (seconds since 1970)
-    changed  COUNT          tasks of the current step that changed something
-    failed   MESSAGE        what failed in the current step
+report tells that the log is. EVENTS_FILE is described in lablog.py.
 
 The report ends with DETAILS, shown as they are. With --title, it shows
 TEXT as the title of a step. With --services, it shows the web pages of the lab,
@@ -22,37 +17,9 @@ import json
 import sys
 import time
 
+from lablog import date, duration, events, first_line, steps
+
 WIDTH = 78
-
-
-def duration(seconds):
-    if seconds < 60:
-        return "%d s" % seconds
-    minutes = round(seconds / 60)
-    if minutes < 60:
-        return "%d min" % minutes
-    return "%d h %02d min" % divmod(minutes, 60)
-
-
-def date(seconds):
-    return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(seconds))
-
-
-def read(path):
-    """The steps, in order: name, start, changes and failures."""
-    steps = []
-    with open(path) as file:
-        for line in file:
-            kind, _, value = line.rstrip("\n").partition("\t")
-            if kind == "step":
-                start, name = value.split("\t", 1)
-                if not steps or steps[-1]["name"] != name:
-                    steps.append({"name": name, "start": int(start), "changes": 0, "failures": []})
-            elif steps and kind == "changed":
-                steps[-1]["changes"] += int(value)
-            elif steps and kind == "failed":
-                steps[-1]["failures"].append(value)
-    return steps
 
 
 def services(path):
@@ -77,26 +44,28 @@ def main():
         return
     if len(sys.argv) != 4:
         sys.exit(__doc__)
-    events, result, log_file = sys.argv[1:]
+    path, result, log_file = sys.argv[1:]
     details = sys.stdin.read().rstrip("\n")
-    steps = read(events)
-    if not steps:
+    done = steps(events(path))
+    if not done:
         return
     now = int(time.time())
     succeeded = result == "SUCCESS"
-    # A failure that the playbook repaired is not one.
-    failures = steps[-1]["failures"] if result == "FAILED" else []
-    errors = max(len(failures), 1) if result == "FAILED" else 0
+    # What failed, and was repaired by the playbook or let through, is not an error.
+    failures = [] if succeeded else done[-1]["failures"]
+    errors = len(failures) if failures else int(result == "FAILED")
+    warnings = [(step["name"], warning) for step in done for warning in step["warnings"]]
 
     lines = [
         rule,
         "  nexus-opc-lab: " + result,
         rule,
         "",
-        "  Started    " + date(steps[0]["start"]),
+        "  Started    " + date(done[0]["start"]),
         "  Finished   " + date(now),
-        "  Duration   " + duration(now - steps[0]["start"]),
+        "  Duration   " + duration(now - done[0]["start"]),
         "  Errors     %d" % errors,
+        "  Warnings   %d" % len(warnings),
     ]
     if log_file:
         lines.append("  Log        " + log_file)
@@ -104,13 +73,16 @@ def main():
         "",
         "  %-28s %10s %9s   %s" % ("Step", "Duration", "Changes", "Status"),
     ]
-    ends = [step["start"] for step in steps[1:]] + [now]
-    for step, end in zip(steps, ends):
-        status = "ok" if succeeded or step is not steps[-1] else result.lower()
+    ends = [step["start"] for step in done[1:]] + [now]
+    for step, end in zip(done, ends):
+        status = "ok" if succeeded or step is not done[-1] else result.lower()
         lines.append("  %-28s %10s %9d   %s" % (step["name"], duration(end - step["start"]), step["changes"], status))
 
+    if warnings:
+        lines += ["", "  Warnings:"]
+        lines += ["  - %s: %s" % (name, first_line(warning)) for name, warning in warnings]
     if result == "FAILED":
-        lines += ["", "  Failed in: " + steps[-1]["name"]]
+        lines += ["", "  Failed in: " + done[-1]["name"]]
         lines += ["  - " + failure for failure in failures] or ["  See the messages above."]
     if not succeeded:
         lines += ["", "  Run ./deploy again: it continues where it stopped."]
