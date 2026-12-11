@@ -4,6 +4,8 @@
 kolla_base_distro: rocky
 openstack_release: "{{ openstack_release }}"
 customize_etc_hosts: false
+# Debian does not read Kolla's default, /etc/sysctl.conf, when it starts.
+kolla_sysctl_conf_path: /etc/sysctl.d/99-kolla.conf
 
 # Network: OpenStack has an address for itself, and an encrypted one for people and
 # instances.
