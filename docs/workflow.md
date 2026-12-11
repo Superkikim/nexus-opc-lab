@@ -95,18 +95,22 @@ When it ends, `./deploy` shows a report:
 
 ## The log
 
-Everything `./deploy` shows, from step 1, is also kept in a log: `logs`, in the [data directory](#where-your-data-goes). There is one file per run, which says how it ended:
+Everything `./deploy` shows, from step 1, is also kept: in `logs`, in the [data directory](#where-your-data-goes). Each run has its own folder, which says how it ended:
 
 ```
 local_resources/data/logs/
-  2026-12-11_10-52-03_FAILED.log
-  2026-12-11_18-46-54_SUCCESS.log
-  latest.log        the last one
+  2026-12-11_10-52-03_FAILED/
+  2026-12-11_18-46-54_SUCCESS/
+    console.log     what was shown, as text
+    events.jsonl    every event of the run, one per line, with its time
+  latest            the last run
 ```
 
-A log starts with the commit of the code that ran. It holds no password, but it does hold your network's addresses: it stays in the data directory, which Git ignores.
+`console.log` starts with the commit of the code that ran. `events.jsonl` has everything, `--verbose` or not: each step, each task, and its result on each machine.
 
-The USB key's step is not in it: it shows a QR code.
+Neither holds a password, but they hold your network's addresses: they stay in the data directory, which Git ignores.
+
+The USB key's step is not in them: it shows a QR code.
 
 ## Reach the lab
 

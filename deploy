@@ -212,7 +212,7 @@ succeeded=""
 current_step=""
 recording=""      # set once what deploy shows is also kept in a log
 recorder=""
-log_base=""
+run_base=""       # the folder of this run, in the logs, before its result is known
 # What happens, for the final report.
 events="$sockets/events.jsonl"
 : >"$events"
@@ -236,13 +236,17 @@ stop_progress() {
 
 # From now on, keep in a log what deploy shows. Not before: the USB key shows
 # a QR code, which must not be kept. A named pipe, so that deploy can wait for
-# the end of the log.
+# the end of the log. The events join the log, which has a folder for each run.
 start_recording() {
     local commit
-    mkdir -p "$DATA_DIR/logs"
-    log_base="$DATA_DIR/logs/$(date +%Y-%m-%d_%H-%M-%S)"
+    run_base="$DATA_DIR/logs/$(date +%Y-%m-%d_%H-%M-%S)"
+    mkdir -p "$run_base"
+    cat "$events" >"$run_base/events.jsonl"
+    rm "$events"
+    events="$run_base/events.jsonl"
+    export LAB_EVENTS="$events"
     mkfifo "$sockets/output"
-    scripts/record "$log_base.log" <"$sockets/output" &
+    scripts/record "$run_base/console.log" <"$sockets/output" &
     recorder=$!
     # Ansible shows colors only on a terminal.
     if [ -t 1 ]; then
@@ -257,7 +261,8 @@ start_recording() {
     printf 'Log of ./deploy, commit %s. The USB key is not in it.\n' "$commit"
 }
 
-# Give the log its final name, which tells how it ended. Argument: the result.
+# Give the folder of the run its final name, which tells how it ended.
+# Argument: the result.
 stop_recording() {
     local waited=0
     exec >&- 2>&-
@@ -266,8 +271,8 @@ stop_recording() {
         sleep 0.1
         waited=$((waited + 1))
     done
-    mv "$log_base.log" "${log_base}_$1.log"
-    ln -sf "$(basename "${log_base}_$1.log")" "$(dirname "$log_base")/latest.log"
+    mv "$run_base" "${run_base}_$1"
+    ln -sfn "$(basename "${run_base}_$1")" "$(dirname "$run_base")/latest"
 }
 
 # Start a step: show its title, and keep it for the final report.
@@ -289,7 +294,7 @@ step() {
 report() {
     local log=""
     if [ -n "$recording" ]; then
-        log="${log_base}_$1.log"
+        log="${run_base}_$1/console.log"
     fi
     scripts/report "$events" "$1" "$log"
 }
