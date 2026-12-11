@@ -1,5 +1,5 @@
 """Ansible's usual output, easier to read: each task shows the time it starts,
-its results are indented under it, and titles are 80 characters wide.
+titles are underlined, and the results are indented under each task.
 
 For deploy's final report, it also writes what changed, and what failed, in
 the file named by LAB_EVENTS.
@@ -20,8 +20,6 @@ extends_documentation_fragment:
   - result_format_callback
 """
 
-# Width of a title, its stars included.
-WIDTH = 80
 TIME = "%H:%M:%S "
 # The titles that start a task.
 TASKS = ("TASK [", "RUNNING HANDLER [")
@@ -38,17 +36,16 @@ class CallbackModule(Default):
 
     def __init__(self):
         super().__init__()
-        banner, display = self._display.banner, self._display.display
+        display = self._display.display
 
-        def title(message, *args, **kwargs):
+        # In place of Ansible's title, followed by stars.
+        def title(message, color=None, **kwargs):
             task = message.startswith(TASKS)
             if task:
                 message = time.strftime(TIME) + message
+            message = message.strip()
             self.indent = ""
-            # Ansible fills the line with stars up to this column, after a
-            # space. It also sets it again when the window is resized.
-            self._display.columns = WIDTH - 1
-            banner(message, *args, **kwargs)
+            display("\n%s\n%s" % (message, "=" * len(message)), color=color)
             if task:
                 self.indent = " " * len(time.strftime(TIME))
 
