@@ -123,7 +123,7 @@ The page is one file: it has its data inside, needs no server, and works offline
 |---|---|
 | Lab | Cards for the lab's web pages: click to open one. Each tells its user, and the name of its password. |
 | Report | Duration, errors, warnings and changes; each step with its duration, and what failed or warned. |
-| Log | Every result of every task, which you filter by step, machine or status, and search. The console text as well. |
+| Log | Two views: the events, in a table that scrolls, filtered by step, machine or status and searched; or the console text, searched. |
 
 `console.log` starts with the commit of the code that ran. `events.jsonl` has everything, `--verbose` or not: each step, each task, and its result on each machine.
 
