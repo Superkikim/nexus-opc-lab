@@ -102,6 +102,7 @@ def write_index(logs):
 def choose(logs):
     """Ask which run to open. The last one, if nobody answers."""
     found = runs(logs)
+    print()
     for number, run in enumerate(found, 1):
         print("  %2d) %s%s" % (number, run.name, "  (last)" if number == 1 else ""))
     if not sys.stdin.isatty():
