@@ -60,6 +60,15 @@ def steps(found):
     return steps
 
 
+def annotated(found):
+    """The events, each with the name of the step it happened in."""
+    step = ""
+    for event in found:
+        if event["kind"] == "step":
+            step = event["name"]
+        yield {**event, "step": step}
+
+
 def failure(event):
     """What a failed result says, on one line."""
     text = "%s, on %s" % (event["task"], event["host"])

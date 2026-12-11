@@ -90,10 +90,18 @@ When it ends, `./deploy` shows a report:
 - success or failure, and what failed
 - when it started and ended, and how long each step took
 - the number of errors and of warnings, and the warnings themselves
-- where the log is
-- after a success, how to reach the lab
+- where the log and the page of the run are
+- after a success, the lab's web pages, and how to reach the machine
 
-## The log
+It then opens the **page of the run** in your browser. To open the page of a run later, whatever its result:
+
+```sh
+./deploy --report
+```
+
+It lists the runs, and opens the one you choose: the last one by default. No lab is needed.
+
+## The log and the page
 
 Everything `./deploy` shows, from step 1, is also kept: in `logs`, in the [data directory](#where-your-data-goes). Each run has its own folder, which says how it ended:
 
@@ -101,14 +109,25 @@ Everything `./deploy` shows, from step 1, is also kept: in `logs`, in the [data 
 local_resources/data/logs/
   2026-12-11_10-52-03_FAILED/
   2026-12-11_18-46-54_SUCCESS/
+    report.html     the page of the run
     console.log     what was shown, as text
     events.jsonl    every event of the run, one per line, with its time
+    services.json   the lab's web pages, as they were
   latest            the last run
+  runs.js           the list of the runs, for the pages
 ```
+
+The page is one file: it has its data inside, needs no server, and works offline. Its menu in the top right leads to the other runs. It has three tabs:
+
+| Tab | What it shows |
+|---|---|
+| Lab | Cards for the lab's web pages: click to open one. Each tells its user, and the name of its password. |
+| Report | Duration, errors, warnings and changes; each step with its duration, and what failed or warned. |
+| Log | Every result of every task, which you filter by step, machine or status, and search. The console text as well. |
 
 `console.log` starts with the commit of the code that ran. `events.jsonl` has everything, `--verbose` or not: each step, each task, and its result on each machine.
 
-Neither holds a password, but they hold your network's addresses: they stay in the data directory, which Git ignores.
+None of these files holds a password, but they hold your network's addresses: they stay in the data directory, which Git ignores.
 
 The USB key's step is not in them: it shows a QR code.
 

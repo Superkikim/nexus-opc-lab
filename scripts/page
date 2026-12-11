@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""Make the page of a run of deploy: its lab, its report and its log.
+
+Usage: page LOGS_DIR [--run NAME] [--open] [--choose]
+
+LOGS_DIR holds one folder for each run. The page of a run is report.html, in
+its folder: one file, with its data inside, which works without a server and
+offline. runs.js, in LOGS_DIR, lists the runs: every page loads it, to let you
+choose another run.
+
+  --run NAME   Make the page of this run only (default: of all the runs)
+  --open       Open the page in the browser: of the run, or of the last one
+  --choose     Ask which run to open (the last one by default), and open it
+
+Python 3 standard library only.
+"""
+
+import json
+import os
+import pathlib
+import sys
+import time
+import webbrowser
+
+from lablog import annotated, date, duration, events, steps
+
+RESULTS = ("SUCCESS", "FAILED", "INTERRUPTED")
+TEMPLATE = pathlib.Path(__file__).with_name("page.html")
+
+
+def runs(logs):
+    """The folders of the runs, the newest first."""
+    return sorted((path for path in pathlib.Path(logs).iterdir() if not path.is_symlink() and (path / "events.jsonl").is_file()), reverse=True)
+
+
+def result_of(run):
+    """How a run ended: the end of the name of its folder."""
+    suffix = run.name.rsplit("_", 1)[-1]
+    return suffix if suffix in RESULTS else "UNFINISHED"
+
+
+def label_of(run):
+    """When a run started, from the name of its folder: 2026-12-11_18-46-54."""
+    return run.name[:10] + " " + run.name[11:19].replace("-", ":")
+
+
+def read_text(path):
+    try:
+        return path.read_text(errors="replace")
+    except OSError:
+        return ""
+
+
+def data_of(run):
+    """Everything the page of a run shows."""
+    found = events(run / "events.jsonl")
+    done = steps(found)
+    result = result_of(run)
+    start = done[0]["start"] if done else 0
+    end = found[-1]["time"] if found else 0
+    ends = [step["start"] for step in done[1:]] + [end]
+    for step, finish in zip(done, ends):
+        step["seconds"] = finish - step["start"]
+        step["duration"] = duration(step["seconds"])
+        failed = bool(step["failures"]) or (step is done[-1] and result in ("FAILED", "INTERRUPTED"))
+        step["status"] = "failed" if failed else "ok"
+    try:
+        services = json.loads(read_text(run / "services.json"))
+    except ValueError:
+        services = None
+    return {
+        "run": run.name,
+        "result": result,
+        "start": start,
+        "end": end,
+        "started": date(start) if start else "",
+        "finished": date(end) if end else "",
+        "duration": duration(end - start),
+        "steps": done,
+        "errors": sum(len(step["failures"]) for step in done),
+        "warnings": [{"step": step["name"], "message": warning} for step in done for warning in step["warnings"]],
+        "events": list(annotated(found)),
+        "console": read_text(run / "console.log"),
+        "services": services,
+    }
+
+
+def write_page(run):
+    """report.html, in the folder of the run."""
+    # Nothing in the data can end the script that holds it.
+    data = json.dumps(data_of(run), ensure_ascii=False).replace("</", "<\\/")
+    page = TEMPLATE.read_text().replace("/*DATA*/null", data)
+    (run / "report.html").write_text(page)
+
+
+def write_index(logs):
+    """runs.js, which lists the runs for the pages."""
+    listed = [{"dir": run.name, "result": result_of(run), "label": label_of(run)} for run in runs(logs)]
+    (pathlib.Path(logs) / "runs.js").write_text("window.RUNS = %s;\n" % json.dumps(listed))
+
+
+def choose(logs):
+    """Ask which run to open. The last one, if nobody answers."""
+    found = runs(logs)
+    for number, run in enumerate(found, 1):
+        print("  %2d) %s%s" % (number, run.name, "  (last)" if number == 1 else ""))
+    if not sys.stdin.isatty():
+        return found[0]
+    while True:
+        answer = input("\nWhich run? [1] ").strip() or "1"
+        if answer.isdigit() and 1 <= int(answer) <= len(found):
+            return found[int(answer) - 1]
+        print("Type a number from 1 to %d." % len(found))
+
+
+def show(run):
+    page = run / "report.html"
+    if not webbrowser.open(page.resolve().as_uri()):
+        print("Open this page in a browser: %s" % page)
+
+
+def main():
+    arguments = sys.argv[1:]
+    if not arguments or arguments[0].startswith("-"):
+        sys.exit(__doc__)
+    logs, options = arguments[0], arguments[1:]
+    name = options[options.index("--run") + 1] if "--run" in options else None
+    if not os.path.isdir(logs) or not runs(logs):
+        sys.exit("No run yet: nothing was logged.")
+    selected = [pathlib.Path(logs) / name] if name else runs(logs)
+    for run in selected:
+        write_page(run)
+    write_index(logs)
+    if "--choose" in options:
+        show(choose(logs))
+    elif "--open" in options:
+        show(selected[0])
+
+
+if __name__ == "__main__":
+    main()

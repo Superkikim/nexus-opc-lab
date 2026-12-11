@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nexus-opc-lab</title>
+<!-- Made by scripts/page. The data of the run is at the end: nothing is loaded from the Internet. -->
+<style>
+:root {
+  --bg: #f6f7f9; --card: #ffffff; --text: #1d2330; --muted: #667085; --line: #e3e6ec;
+  --accent: #2f6fed; --ok: #1f8a4c; --warn: #b7791f; --bad: #c0392b; --info: #2f6fed;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12151c; --card: #1b2029; --text: #e6e9ef; --muted: #98a2b3; --line: #2b3240;
+    --accent: #6ea0ff; --ok: #4cc27f; --warn: #e0a84a; --bad: #ef6b5b; --info: #6ea0ff;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, sans-serif; }
+header { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; padding: 18px 28px 0; }
+h1 { margin: 0; font-size: 22px; }
+h2 { font-size: 16px; margin: 28px 0 10px; }
+.badge { padding: 2px 10px; border-radius: 12px; font-weight: 600; font-size: 13px; color: #fff; }
+.SUCCESS, .ok { background: var(--ok); }
+.FAILED, .failed { background: var(--bad); }
+.INTERRUPTED, .UNFINISHED { background: var(--warn); }
+select, input { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
+nav { display: flex; gap: 4px; padding: 14px 28px 0; border-bottom: 1px solid var(--line); }
+nav button { font: inherit; background: none; color: var(--muted); border: 0; border-bottom: 3px solid transparent; padding: 8px 16px; cursor: pointer; }
+nav button.on { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+main { padding: 8px 28px 40px; max-width: 1200px; }
+section { display: none; }
+section.on { display: block; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+.card { display: block; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; color: inherit; text-decoration: none; }
+a.card:hover { border-color: var(--accent); }
+.card .icon { font-size: 30px; }
+.card h3 { margin: 6px 0 2px; font-size: 18px; }
+.card p { margin: 0 0 10px; color: var(--muted); }
+.card dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: 13px; }
+.card dt { color: var(--muted); }
+.card dd { margin: 0; overflow-wrap: anywhere; }
+.facts { display: flex; flex-wrap: wrap; gap: 16px; margin: 20px 0; }
+.fact { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 18px; min-width: 140px; }
+.fact b { display: block; font-size: 22px; }
+.fact span { color: var(--muted); font-size: 13px; }
+table { border-collapse: collapse; width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+th, td { text-align: left; padding: 7px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; font-size: 13px; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.bar { height: 8px; border-radius: 4px; background: var(--accent); min-width: 2px; }
+.pill { display: inline-block; padding: 0 8px; border-radius: 10px; color: #fff; font-size: 12px; }
+.changed, .info { background: var(--info); }
+.skipped, .ignored { background: var(--muted); }
+.warning { background: var(--warn); }
+.error, .unreachable { background: var(--bad); }
+.filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; align-items: center; }
+.filters input[type=search] { min-width: 240px; }
+#log td:nth-child(1) { white-space: nowrap; color: var(--muted); }
+#log td.message, pre { font-family: ui-monospace, monospace; font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+pre { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+.note { color: var(--muted); font-size: 13px; margin-top: 18px; }
+ul.list { padding-left: 20px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>nexus-opc-lab</h1>
+  <span id="result" class="badge"></span>
+  <span id="when" style="color: var(--muted)"></span>
+  <select id="runs" title="Run" style="margin-left: auto"></select>
+</header>
+<nav>
+  <button data-tab="lab">Lab</button>
+  <button data-tab="report">Report</button>
+  <button data-tab="log">Log</button>
+</nav>
+<main>
+  <section id="lab">
+    <h2>The lab's pages</h2>
+    <div class="cards" id="cards"></div>
+    <p class="note" id="labnote"></p>
+  </section>
+  <section id="report">
+    <div class="facts" id="facts"></div>
+    <h2>Steps</h2>
+    <table><thead><tr><th>Step</th><th class="num">Duration</th><th style="width:25%"></th><th class="num">Tasks</th><th class="num">Changes</th><th>Status</th></tr></thead><tbody id="steps"></tbody></table>
+    <div id="problems"></div>
+  </section>
+  <section id="log">
+    <div class="filters">
+      <select id="fstep"></select>
+      <select id="fhost"></select>
+      <select id="fstatus">
+        <option value="notable">Changes and problems</option>
+        <option value="problems">Problems only</option>
+        <option value="all">Everything</option>
+      </select>
+      <input id="ftext" type="search" placeholder="Search a task or a message">
+      <label><input id="fconsole" type="checkbox"> Console text</label>
+      <span id="count" style="color: var(--muted)"></span>
+    </div>
+    <table id="events"><thead><tr><th>Time</th><th>Step</th><th>Host</th><th>Status</th><th>Task</th><th>Message</th></tr></thead><tbody></tbody></table>
+    <pre id="console" hidden></pre>
+  </section>
+</main>
+<script id="data" type="application/json">/*DATA*/null</script>
+<script src="../runs.js"></script>
+<script>
+"use strict";
+const data = JSON.parse(document.getElementById("data").textContent);
+const $ = (id) => document.getElementById(id);
+
+// Build an element: tag, class and text; children after.
+function el(tag, className, text, ...children) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined && text !== null) node.textContent = text;
+  node.append(...children);
+  return node;
+}
+const clock = (seconds) => new Date(seconds * 1000).toLocaleTimeString([], { hour12: false });
+
+// --- The head ----------------------------------------------------------------
+$("result").textContent = data.result;
+$("result").classList.add(data.result);
+$("when").textContent = data.started + (data.finished ? "  ·  " + data.duration : "");
+document.title = "nexus-opc-lab " + data.started;
+const runs = window.RUNS || [{ dir: data.run, result: data.result, label: data.run }];
+for (const run of runs) {
+  const option = el("option", "", run.label + "  " + run.result.toLowerCase());
+  option.value = run.dir;
+  option.selected = run.dir === data.run;
+  $("runs").append(option);
+}
+$("runs").onchange = (event) => { location.href = "../" + event.target.value + "/report.html" + location.hash; };
+
+// --- Tabs --------------------------------------------------------------------
+function show(tab) {
+  for (const button of document.querySelectorAll("nav button")) button.classList.toggle("on", button.dataset.tab === tab);
+  for (const section of document.querySelectorAll("section")) section.classList.toggle("on", section.id === tab);
+  history.replaceState(null, "", "#" + tab);
+}
+for (const button of document.querySelectorAll("nav button")) button.onclick = () => show(button.dataset.tab);
+show(["lab", "report", "log"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "lab");
+
+// --- Lab ---------------------------------------------------------------------
+if (data.services) {
+  for (const page of data.services.pages) {
+    const url = "https://" + data.services.machine + ":" + page.lan_port;
+    const card = el("a", "card", "", el("div", "icon", page.icon || ""), el("h3", "", page.title), el("p", "", page.what || ""),
+      el("dl", "", "", el("dt", "", "Address"), el("dd", "", url), el("dt", "", "User"), el("dd", "", page.user), el("dt", "", "Password"), el("dd", "", page.password)));
+    card.href = url;
+    card.target = "_blank";
+    card.rel = "noopener";
+    $("cards").append(card);
+  }
+  $("labnote").textContent = "Passwords are in secrets.json, in the data directory. The browser warns about the certificates: they are the lab's own, accept them.";
+} else {
+  $("labnote").textContent = "This run did not get as far as opening the lab's pages.";
+}
+
+// --- Report ------------------------------------------------------------------
+for (const [value, label] of [[data.duration, "Duration"], [data.errors, "Errors"], [data.warnings.length, "Warnings"],
+    [data.steps.reduce((sum, step) => sum + step.changes, 0), "Changes"]]) {
+  $("facts").append(el("div", "fact", "", el("b", "", String(value)), el("span", "", label)));
+}
+const longest = Math.max(1, ...data.steps.map((step) => step.seconds));
+for (const step of data.steps) {
+  const bar = el("div", "bar");
+  bar.style.width = Math.max(1, Math.round(100 * step.seconds / longest)) + "%";
+  $("steps").append(el("tr", "", "", el("td", "", step.number + ". " + step.name), el("td", "num", step.duration), el("td", "", "", bar),
+    el("td", "num", String(step.tasks)), el("td", "num", String(step.changes)), el("td", "", "", el("span", "pill " + step.status, step.status))));
+}
+function problems(title, rows) {
+  if (!rows.length) return;
+  $("problems").append(el("h2", "", title), el("ul", "list", "", ...rows.map((row) => el("li", "", row))));
+}
+problems("Errors", data.steps.flatMap((step) => step.failures.map((failure) => step.name + ": " + failure)));
+problems("Warnings", data.warnings.map((warning) => warning.step + ": " + warning.message.split("\n")[0]));
+
+// --- Log ---------------------------------------------------------------------
+const names = (list, all) => [all, ...new Set(list)];
+for (const [id, list, all] of [["fstep", data.steps.map((step) => step.name), "All steps"],
+    ["fhost", data.events.filter((event) => event.host).map((event) => event.host), "All hosts"]]) {
+  names(list, all).forEach((name, index) => { const option = el("option", "", name); option.value = index ? name : ""; $(id).append(option); });
+}
+const PROBLEMS = ["failed", "unreachable", "warning", "error"];
+function status(event) { return event.kind === "result" ? event.status : event.kind; }
+
+function draw() {
+  const text = $("ftext").value.toLowerCase();
+  const rows = data.events.filter((event) => {
+    if (!["result", "warning", "error"].includes(event.kind)) return false;
+    if ($("fstep").value && event.step !== $("fstep").value) return false;
+    if ($("fhost").value && event.host !== $("fhost").value) return false;
+    const kind = status(event);
+    if ($("fstatus").value === "problems" && !PROBLEMS.includes(kind)) return false;
+    if ($("fstatus").value === "notable" && !PROBLEMS.includes(kind) && kind !== "changed") return false;
+    return !text || ((event.task || "") + " " + (event.message || "")).toLowerCase().includes(text);
+  });
+  const body = $("events").querySelector("tbody");
+  body.replaceChildren(...rows.slice(0, 2000).map((event) => el("tr", "", "", el("td", "", clock(event.time)), el("td", "", event.step),
+    el("td", "", event.host || ""), el("td", "", "", el("span", "pill " + status(event), status(event))), el("td", "", event.task || ""),
+    el("td", "message", event.message || ""))));
+  $("count").textContent = rows.length + " events" + (rows.length > 2000 ? ", the first 2000 shown" : "");
+  // The console, as text, with the same search.
+  $("console").textContent = data.console.split("\n").filter((line) => !text || line.toLowerCase().includes(text)).join("\n");
+  $("events").hidden = $("fconsole").checked;
+  $("console").hidden = !$("fconsole").checked;
+}
+for (const id of ["fstep", "fhost", "fstatus", "ftext", "fconsole"]) $(id).oninput = draw;
+draw();
+</script>
+</body>
+</html>

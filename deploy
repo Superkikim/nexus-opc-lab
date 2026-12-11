@@ -63,6 +63,7 @@ die() {
 usage() {
     cat <<EOF
 Usage: ./deploy [--ip ADDRESS] [--name NAME] [--reinstall] [--verbose]
+       ./deploy --report
 
 Deploy the lab on one machine. See docs/workflow.md.
 
@@ -77,6 +78,7 @@ Options:
                 (default: $DEFAULT_NAME)
   --reinstall   Start again from the USB key: everything on the machine is erased
   --verbose     Show the result of every task, not only what changed, failed or warns
+  --report      Only open the report of a run, in the browser: it asks which one
   -h, --help    Show this help
 EOF
 }
@@ -91,6 +93,7 @@ ip=""
 name=""
 reinstall=""
 verbose=""
+show_report=""
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --ip)
@@ -109,6 +112,7 @@ while [ "$#" -gt 0 ]; do
             ;;
         --reinstall) reinstall=1 ;;
         --verbose) verbose=1 ;;
+        --report) show_report=1 ;;
         -h | --help)
             usage
             exit 0
@@ -126,6 +130,11 @@ if [ -f local_resources/.env ]; then
     . local_resources/.env
 fi
 DATA_DIR="${DATA_DIR:-local_resources/data}"
+
+# The report of a run needs no lab, nor anything else.
+if [ -n "$show_report" ]; then
+    exec scripts/page "$DATA_DIR/logs" --choose
+fi
 
 # nexus-seed is a Git submodule: a clone does not always include it.
 if [ ! -x nexus-seed/nexus-seed ]; then
@@ -211,6 +220,7 @@ progress=""
 succeeded=""
 current_step=""
 recording=""      # set once what deploy shows is also kept in a log
+interactive=""    # set if deploy shows its output on a terminal
 recorder=""
 run_base=""       # the folder of this run, in the logs, before its result is known
 # What happens, for the final report.
@@ -250,6 +260,7 @@ start_recording() {
     recorder=$!
     # Ansible shows colors only on a terminal.
     if [ -t 1 ]; then
+        interactive=1
         export ANSIBLE_FORCE_COLOR=1
     fi
     exec >"$sockets/output" 2>&1
@@ -271,8 +282,18 @@ stop_recording() {
         sleep 0.1
         waited=$((waited + 1))
     done
+    # The web pages are those of this run.
+    if [ -f "$services_file" ]; then
+        cp "$services_file" "$run_base/services.json"
+    fi
     mv "$run_base" "${run_base}_$1"
     ln -sfn "$(basename "${run_base}_$1")" "$(dirname "$run_base")/latest"
+    # The page of the run opens in the browser, unless it was stopped.
+    local open=""
+    if [ -n "$interactive" ] && [ "$1" != INTERRUPTED ]; then
+        open=--open
+    fi
+    scripts/page "$(dirname "$run_base")" --run "$(basename "${run_base}_$1")" $open >/dev/null 2>&1 || true
 }
 
 # Start a step: show its title, and keep it for the final report.
@@ -294,7 +315,7 @@ step() {
 report() {
     local log=""
     if [ -n "$recording" ]; then
-        log="${run_base}_$1/console.log"
+        log="${run_base}_$1"
     fi
     scripts/report "$events" "$1" "$log"
 }

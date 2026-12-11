@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Show how a deployment went.
 
-Usage: report EVENTS_FILE RESULT LOG_FILE <DETAILS
+Usage: report EVENTS_FILE RESULT RUN_DIR <DETAILS
        report --title TEXT
        report --services SERVICES_FILE
 
-RESULT is SUCCESS, FAILED or INTERRUPTED. LOG_FILE, if not empty, is where the
-report tells that the log is. EVENTS_FILE is described in lablog.py.
+RESULT is SUCCESS, FAILED or INTERRUPTED. RUN_DIR, if not empty, is the folder
+of the run: the report tells where its log and its page are. EVENTS_FILE is
+described in lablog.py.
 
 The report ends with DETAILS, shown as they are. With --title, it shows
 TEXT as the title of a step. With --services, it shows the web pages of the lab,
@@ -44,7 +45,7 @@ def main():
         return
     if len(sys.argv) != 4:
         sys.exit(__doc__)
-    path, result, log_file = sys.argv[1:]
+    path, result, run_dir = sys.argv[1:]
     details = sys.stdin.read().rstrip("\n")
     done = steps(events(path))
     if not done:
@@ -67,8 +68,8 @@ def main():
         "  Errors     %d" % errors,
         "  Warnings   %d" % len(warnings),
     ]
-    if log_file:
-        lines.append("  Log        " + log_file)
+    if run_dir:
+        lines += ["  Log        " + run_dir + "/console.log", "  Page       " + run_dir + "/report.html"]
     lines += [
         "",
         "  %-28s %10s %9s   %s" % ("Step", "Duration", "Changes", "Status"),
