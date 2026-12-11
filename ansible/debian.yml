@@ -1,5 +1,6 @@
 # Install Debian on the machine, from the nexus-seed live system.
-# ALL the disks of the machine are erased. See docs/steps/debian-proxmox.md.
+# ALL the disks of the machine are erased, once confirm.yml has asked.
+# See docs/steps/debian-proxmox.md.
 #
 # Variables:
 #   address_file         local file where the machine's address is saved
@@ -13,7 +14,6 @@
 #   known_hosts_file     local file where the machine's host key is saved
 #   host_key_alias       name under which the machine's host key is saved
 #   root_password        password of root, for the console only
-#   erase_confirmed      true to erase the disks without asking
 
 - name: Install Debian
   hosts: all
@@ -22,7 +22,6 @@
   vars_files: [vars.yml]
 
   vars:
-    erase_confirmed: false
     hostname: "{{ machine_name }}"
     debian_release: trixie
     debian_mirror: http://deb.debian.org/debian
@@ -53,79 +52,15 @@
       - python3-apt
 
   tasks:
-    # --- The live system ---------------------------------------------------
+    # --- The live system and its disks ---------------------------------------
 
-    - name: Check that the machine runs the nexus-seed live system, in UEFI mode
-      ansible.builtin.raw: test -d /etc/nexus-seed && test -d /sys/firmware/efi
-      changed_when: false
-
-    - name: Install the installation tools in the live system
-      ansible.builtin.raw: >-
-        apk add -q python3 blkid debian-archive-keyring debootstrap dosfstools e2fsprogs gpgv
-        lsblk lvm2 mdadm sgdisk wipefs
-      changed_when: false
-
-    - name: Load the drivers
-      ansible.builtin.command: modprobe -a raid1 dm_mod ext4 vfat efivarfs
-      changed_when: false
-
-    # --- What to install on ------------------------------------------------
-
-    - name: List the disks
-      ansible.builtin.command: lsblk --json --bytes --nodeps -o NAME,TYPE,ROTA,RM,TRAN,SIZE,MODEL,SERIAL
-      register: lsblk
-      changed_when: false
-
-    - name: Select the disks
-      ansible.builtin.set_fact:
-        disks: "{{ all_disks }}"
-        ssds: "{{ all_disks | rejectattr('rota') | selectattr('size', '>=', min_ssd_gb | int * 1000000000) | map(attribute='name') | sort }}"
-      vars:
-        all_disks: >-
-          {{ (lsblk.stdout | from_json).blockdevices
-             | selectattr('type', 'equalto', 'disk')
-             | rejectattr('tran', 'equalto', 'usb')
-             | rejectattr('rm')
-             | selectattr('size', '>', 0) }}
-
-    - name: Check that the two system SSDs are obvious
-      ansible.builtin.assert:
-        that: ssds | length == 2
-        fail_msg: "The lab needs exactly two SSDs of {{ ssd_gb }} GB or more for the system. Found: {{ ssds | join(', ') or 'none' }}."
-        quiet: true
+    - name: Check the live system, and select the disks
+      ansible.builtin.include_tasks: tasks/live-system.yml
 
     - name: Read the network configuration
       ansible.builtin.include_tasks: tasks/read-network.yml
 
-    - name: Look for data on the disks
-      ansible.builtin.command: wipefs --noheadings --output TYPE /dev/{{ item.name }}
-      loop: "{{ disks }}"
-      loop_control:
-        label: "{{ item.name }}"
-      register: signatures
-      changed_when: false
-
-    - name: Ask before erasing
-      ansible.builtin.pause:
-        prompt: |
-
-          ALL the disks of {{ inventory_hostname }} are about to be ERASED:
-
-          {% for disk in disks %}
-            {{ disk.name }}  {{ (disk.size / 1000000000) | int }} GB  {{ disk.model }}  {{ disk.serial }}
-          {% endfor %}
-
-          Type ERASE to continue
-      register: answer
-      when:
-        - not (erase_confirmed | bool)
-        - signatures.results | map(attribute='stdout') | join | length > 0
-
-    - name: Stop unless confirmed
-      ansible.builtin.assert:
-        that: answer is skipped or answer.user_input | default('') == 'ERASE'
-        fail_msg: Not confirmed. Nothing was erased.
-        quiet: true
+    # The question was asked before, by confirm.yml: see deploy.
 
     # --- The disks ---------------------------------------------------------
 

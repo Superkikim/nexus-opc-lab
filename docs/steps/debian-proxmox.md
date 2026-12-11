@@ -15,7 +15,7 @@ Nothing to run: `./deploy` continues from step 0.
 It asks you to confirm, twice:
 
 1. After the machine report: press Enter to install Debian, or Ctrl-C to stop.
-2. Only if the disks hold data: it lists them, then you type `ERASE`.
+2. Only if the disks hold data: it lists them, then you type `ERASE`. The question is a playbook of its own, `confirm.yml`, which the log does not record: deploy writes your two answers in the log instead.
 
 ## Check
 

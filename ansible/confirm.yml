@@ -1,0 +1,59 @@
+# Ask before erasing the disks, from the nexus-seed live system.
+# deploy does not record this playbook: it is a conversation with you. deploy
+# writes your answers in the log itself, from the file this playbook saves.
+#
+# Variables:
+#   ssd_gb, min_ssd_gb   see debian.yml
+#   confirmed_file       local file where the answers are saved
+
+- name: Ask before erasing
+  hosts: all
+  gather_facts: false
+  become: true
+  vars_files: [vars.yml]
+
+  tasks:
+    - name: Check the live system, and select the disks
+      ansible.builtin.include_tasks: tasks/live-system.yml
+
+    - name: Look for data on the disks
+      ansible.builtin.command: wipefs --noheadings --output TYPE /dev/{{ item.name }}
+      loop: "{{ disks }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: signatures
+      changed_when: false
+
+    - name: Ask before erasing
+      ansible.builtin.pause:
+        prompt: |
+
+          ALL the disks of {{ inventory_hostname }} are about to be ERASED:
+
+          {% for disk in disks %}
+            {{ disk.name }}  {{ (disk.size / 1000000000) | int }} GB  {{ disk.model }}  {{ disk.serial }}
+          {% endfor %}
+
+          Type ERASE to continue
+      register: answer
+      when: signatures.results | map(attribute='stdout') | join | length > 0
+
+    - name: Stop unless confirmed
+      ansible.builtin.assert:
+        that: answer is skipped or answer.user_input | default('') == 'ERASE'
+        fail_msg: Not confirmed. Nothing was erased.
+        quiet: true
+
+    - name: Save the answers
+      ansible.builtin.copy:
+        content: "{{ content | to_json }}\n"
+        dest: "{{ confirmed_file }}"
+        mode: "0600"
+      vars:
+        content:
+          time: "{{ now().timestamp() | int }}"
+          asked: "{{ answer is not skipped }}"
+          disks: "{{ disks | map(attribute='name') | list }}"
+      delegate_to: localhost
+      connection: local
+      become: false

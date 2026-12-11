@@ -216,6 +216,7 @@ EOF
 sockets="$(mktemp -d /tmp/lab.XXXXXX)"
 tunnel="$sockets/tunnel"   # deploy's own SSH connection, to Proxmox VE
 applied="$sockets/apply"   # what OpenTofu did
+confirmed_file="$sockets/confirmed.json"   # what you confirmed, before the installation
 progress=""
 succeeded=""
 current_step=""
@@ -272,6 +273,27 @@ start_recording() {
     printf 'Log of ./deploy, commit %s. The USB key is not in it.\n' "$commit"
 }
 
+# Put in the log what you answered, as deploy asked it before the recording.
+record_answers() {
+    if [ -f "$confirmed_file" ]; then
+        python3 - "$confirmed_file" "$events" "${enter_time:-0}" <<'PY'
+import json, sys, time
+answers = json.load(open(sys.argv[1]))
+lines = []
+if int(sys.argv[3]):
+    lines.append((int(sys.argv[3]), "Enter pressed to install Debian."))
+if answers["asked"]:
+    lines.append((answers["time"], "ERASE typed: all the disks (%s) are erased." % ", ".join(answers["disks"])))
+else:
+    lines.append((answers["time"], "The disks (%s) hold no data: nothing was asked." % ", ".join(answers["disks"])))
+with open(sys.argv[2], "a") as events:
+    for when, text in lines:
+        print("%s  %s" % (time.strftime("%H:%M:%S", time.localtime(when)), text))
+        events.write(json.dumps({"time": when, "kind": "note", "message": text}) + "\n")
+PY
+    fi
+}
+
 # Give the folder of the run its final name, which tells how it ended.
 # Argument: the result.
 stop_recording() {
@@ -303,11 +325,16 @@ step() {
         return 0
     fi
     current_step="$2"
+    local first=""
     if [ "$1" -ge 1 ] && [ -z "$recording" ]; then
         start_recording
+        first=1
     fi
     scripts/report --title "STEP $1/$LAST_STEP: $2"
     printf '{"time": %s, "kind": "step", "number": %s, "name": "%s"}\n' "$(date +%s)" "$1" "$2" >>"$events"
+    if [ -n "$first" ]; then
+        record_answers
+    fi
 }
 
 # Show the final report. Argument: SUCCESS, FAILED or INTERRUPTED.
@@ -379,7 +406,7 @@ playbook() {
         log "$LOG" ip "$ip" machine_name "${name:-$DEFAULT_NAME}" address_file "$address_file" \
         ssh_public_key_file "$ssh_key.pub" known_hosts_file "$known_hosts" host_key_alias "$host_key_alias" \
         description_file "$description" token_file "$token_file" vms_file "$vms_file" \
-        openstack_dir "$openstack_dir" services_file "$services_file" \
+        openstack_dir "$openstack_dir" services_file "$services_file" confirmed_file "$confirmed_file" \
         ssd_gb "$SSD_GB" min_ssd_gb "$MIN_SSD_GB" restart_mark "$RESTART_MARK" \
         admin_user "$ADMIN_USER" proxmox_port "$PROXMOX_PORT" ceph_port "$CEPH_PORT" \
         controller_vm "$CONTROLLER_VM" compute_vm "$COMPUTE_VM" monitoring_vm "$MONITORING_VM")"
@@ -464,6 +491,10 @@ if [ "$state" != installed ]; then
     # The last chance to read the report: installing Debian erases the disks.
     printf '\nThe machine is ready. Press Enter to install Debian, or Ctrl-C to stop. '
     read -r _ || die "not confirmed."
+    enter_time="$(date +%s)"
+    # Nothing is recorded yet: the question is yours, and the log only says
+    # what you answered.
+    playbook "$seed_ssh" "$SEED_USER" confirm.yml
 
     # --- Step 1: install Debian ----------------------------------------------
 

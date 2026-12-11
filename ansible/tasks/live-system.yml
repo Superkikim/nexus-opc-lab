@@ -1,0 +1,41 @@
+# The live system, and the disks of the machine it runs on.
+# Sets: disks (all of them), ssds (the two for the system).
+
+- name: Check that the machine runs the nexus-seed live system, in UEFI mode
+  ansible.builtin.raw: test -d /etc/nexus-seed && test -d /sys/firmware/efi
+  changed_when: false
+
+- name: Install the installation tools in the live system
+  ansible.builtin.raw: >-
+    apk add -q python3 blkid debian-archive-keyring debootstrap dosfstools e2fsprogs gpgv
+    lsblk lvm2 mdadm sgdisk wipefs
+  changed_when: false
+
+- name: Load the drivers
+  ansible.builtin.command: modprobe -a raid1 dm_mod ext4 vfat efivarfs
+  changed_when: false
+
+# --- What to install on ------------------------------------------------
+
+- name: List the disks
+  ansible.builtin.command: lsblk --json --bytes --nodeps -o NAME,TYPE,ROTA,RM,TRAN,SIZE,MODEL,SERIAL
+  register: lsblk
+  changed_when: false
+
+- name: Select the disks
+  ansible.builtin.set_fact:
+    disks: "{{ all_disks }}"
+    ssds: "{{ all_disks | rejectattr('rota') | selectattr('size', '>=', min_ssd_gb | int * 1000000000) | map(attribute='name') | sort }}"
+  vars:
+    all_disks: >-
+      {{ (lsblk.stdout | from_json).blockdevices
+         | selectattr('type', 'equalto', 'disk')
+         | rejectattr('tran', 'equalto', 'usb')
+         | rejectattr('rm')
+         | selectattr('size', '>', 0) }}
+
+- name: Check that the two system SSDs are obvious
+  ansible.builtin.assert:
+    that: ssds | length == 2
+    fail_msg: "The lab needs exactly two SSDs of {{ ssd_gb }} GB or more for the system. Found: {{ ssds | join(', ') or 'none' }}."
+    quiet: true

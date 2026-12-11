@@ -9,6 +9,7 @@ since 1970) and its "kind":
     result   status, host, task, message
                                 the result of a task on a host: ok, changed,
                                 skipped, ignored, failed or unreachable
+    note     message            something you answered, before the recording
     warning  message            a warning of Ansible
     error    message            what stopped deploy itself
 

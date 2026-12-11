@@ -69,7 +69,7 @@ In this order:
 3. Boot the machine on the USB key: choose it in the firmware's boot menu, often with F11 or F12.
 4. Type the code from your app on the machine.
 5. Read the machine report, then press Enter to install Debian.
-6. Only if the disks hold data: type `ERASE`.
+6. Only if the disks hold data: it lists them, then you type `ERASE`. This conversation is not recorded; your answers are written in the log.
 
 After the confirmation, nothing is asked until the end. A first run takes about an hour, mostly for OpenStack and Ceph. It depends on the machine and the Internet connection.
 
@@ -129,7 +129,7 @@ The page is one file: it has its data inside, needs no server, and works offline
 
 None of these files holds a password, but they hold your network's addresses: they stay in the data directory, which Git ignores.
 
-The USB key's step is not in them: it shows a QR code.
+The USB key's step is not in them: it shows a QR code. Neither is what you are asked before the installation, the disks to erase: deploy writes your answers at the top of the log, as the first lines of step 1.
 
 ## Reach the lab
 
