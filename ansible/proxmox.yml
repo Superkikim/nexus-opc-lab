@@ -3,6 +3,7 @@
 # Variables:
 #   log           log of the long tasks
 #   proxmox_port  port of the web interface
+#   restart_mark  file made on the machine when it restarts
 
 - name: Install Proxmox VE
   hosts: all
@@ -74,3 +75,15 @@
       until: web.status == 200
       retries: 30
       delay: 2
+
+    - name: Read the running kernel
+      ansible.builtin.command: uname -r
+      register: kernel
+      check_mode: false
+      changed_when: false
+
+    # Until then, the machine still runs Debian's kernel, and the service that
+    # starts and stops the virtual machines in order has never run.
+    - name: Restart the machine on Proxmox VE's kernel
+      ansible.builtin.include_tasks: tasks/restart.yml
+      when: not kernel.stdout.endswith('-pve')

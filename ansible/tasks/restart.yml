@@ -1,0 +1,9 @@
+# Restart the machine. The mark disappears with the restart: deploy waits until
+# it is gone.
+#
+# Variables:
+#   restart_mark  file made on the machine when it restarts
+
+- name: Restart the machine
+  ansible.builtin.shell: touch {{ restart_mark }} && systemd-run --on-active=2 --timer-property=AccuracySec=1s systemctl reboot
+  changed_when: true

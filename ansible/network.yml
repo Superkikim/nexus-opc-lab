@@ -35,8 +35,6 @@
     - name: Remember the address
       ansible.builtin.include_tasks: tasks/save-address.yml
 
-    # The mark disappears with the restart: deploy waits until it is gone.
-    - name: Restart the machine
-      ansible.builtin.shell: touch {{ restart_mark }} && systemd-run --on-active=2 --timer-property=AccuracySec=1s systemctl reboot
-      changed_when: true
+    - name: Restart the machine, if its network changed
+      ansible.builtin.include_tasks: tasks/restart.yml
       when: written is changed

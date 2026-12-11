@@ -403,7 +403,9 @@ playbook "$lab_ssh" "$ADMIN_USER" network.yml
 address="$(cat "$address_file")"
 wait_for_machine "$lab_ssh" "$ADMIN_USER" "$RESTART_TIMEOUT" test ! -e "$RESTART_MARK"
 
+# The machine restarts after Proxmox VE is installed.
 playbook "$lab_ssh" "$ADMIN_USER" proxmox.yml
+wait_for_machine "$lab_ssh" "$ADMIN_USER" "$RESTART_TIMEOUT" test ! -e "$RESTART_MARK"
 playbook "$lab_ssh" "$ADMIN_USER" hardening.yml
 
 # --- Step 2: create the virtual machines ---------------------------------------

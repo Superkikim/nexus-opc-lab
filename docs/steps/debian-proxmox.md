@@ -29,7 +29,8 @@ The user is `opc`. Its password is `opc_password` in `secrets.json`, in the [dat
 2. It selects the two SSDs of 500 GB or more. If there are not exactly two, it stops and says why.
 3. It [partitions them](../architecture.md#storage), mirrors the system and installs Debian.
 4. The machine restarts on Debian.
-5. Ansible installs Proxmox VE, then [secures the machine](../security.md).
+5. Ansible installs Proxmox VE, and the machine restarts on its kernel.
+6. Ansible [secures the machine](../security.md).
 
 Proxmox VE is installed and upgraded only once. Later runs leave its updates to you: see [Security](../security.md#protection).
 
