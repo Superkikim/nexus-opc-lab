@@ -72,7 +72,7 @@ In this order:
 6. Only if the disks hold data: type `ERASE`.
 7. At the end, it may ask for your computer's password, to add the route to the lab.
 
-After the confirmation, nothing is asked until the end. A first run takes about two hours, most of it for OpenStack. This is an estimate: it depends on the machine and the Internet connection.
+After the confirmation, nothing is asked until the end. A first run takes about an hour, mostly for OpenStack and Ceph. It depends on the machine and the Internet connection.
 
 ## Reach the lab
 
