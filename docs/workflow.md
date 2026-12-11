@@ -74,15 +74,37 @@ In this order:
 
 After the confirmation, nothing is asked until the end. A first run takes about an hour, mostly for OpenStack and Ceph. It depends on the machine and the Internet connection.
 
-## The report
+## What it shows
 
-Each task shows the time it started. When it ends, `./deploy` shows a report:
+Each step has a title, `STEP 3/5: Ceph` for example. Under it, each task shows the time it started, and its results:
+
+```
+18:47:38 TASK [Look for the cluster]
+-----------------------------------
+         changed: [ceph1]
+```
+
+When it ends, `./deploy` shows a report:
 
 - success or failure, and what failed
 - when it started and ended, and how long each step took
+- where the log is
 - after a success, how to reach the lab
 
-The report is also saved in `deploy-report.txt`, in the [data directory](#where-your-data-goes). It holds no password.
+## The log
+
+Everything `./deploy` shows, from step 1, is also kept in a log: `logs`, in the [data directory](#where-your-data-goes). There is one file per run, which says how it ended:
+
+```
+local_resources/data/logs/
+  2026-12-11_10-52-03_FAILED.log
+  2026-12-11_18-46-54_SUCCESS.log
+  latest.log        the last one
+```
+
+A log starts with the commit of the code that ran. It holds no password, but it does hold your network's addresses: it stays in the data directory, which Git ignores.
+
+The USB key's step is not in it: it shows a QR code.
 
 ## Reach the lab
 
@@ -112,8 +134,8 @@ Run it again. It continues where it stopped:
 
 To find out why it stopped:
 
-- The [report](#the-report) names the step and the task that failed.
-- Ansible shows the error, above the report. For a long task, `./deploy` also shows the last lines of its log.
+- The [report](#what-it-shows) names the step and the task that failed.
+- Ansible shows the error, above the report. It is also in the [log](#the-log). For a long task, `./deploy` also shows the last lines of its log.
 - The full log of the long tasks is `/var/log/lab-install.log`, on the server that ran the task: the machine or a virtual machine. Only root reads it. For example, on `ceph1`:
 
   ```sh
@@ -148,7 +170,7 @@ DATA_DIR=/path/to/my-lab
 
 In the commands of this documentation, `local_resources/data` stands for your data directory: if you moved it, use its path instead.
 
-**Keep this directory as long as the machine runs:** it holds its passwords and SSH keys, and what OpenTofu knows of its virtual machines.
+**Keep this directory as long as the machine runs:** it holds its passwords and SSH keys, and what OpenTofu knows of its virtual machines. Its `logs` are the history of your runs.
 
 For a second machine, use another data directory.
 

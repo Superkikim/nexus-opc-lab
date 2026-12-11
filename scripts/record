@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""Show what it receives as it comes, and keep a copy in a file.
+
+Usage: record LOG_FILE <OUTPUT
+
+Nothing is held back: a question without its end of line is shown at once. The
+copy has no colors. Python 3 standard library only.
+"""
+
+import os
+import re
+import signal
+import sys
+
+COLORS = re.compile(rb"\x1b\[[0-9;?]*[ -/]*[@-~]")
+# A color code is never longer.
+LONGEST = 16
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    # Ctrl-C stops deploy, which then ends its output: this must reach the file.
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    held = b""
+    with open(sys.argv[1], "ab") as log:
+        while True:
+            chunk = os.read(0, 65536)
+            if not chunk:
+                break
+            try:
+                sys.stdout.buffer.write(chunk)
+                sys.stdout.buffer.flush()
+            except OSError:
+                pass
+            data = held + chunk
+            held = b""
+            # A color code may continue in the next chunk.
+            start = data.rfind(b"\x1b")
+            if start != -1 and len(data) - start < LONGEST and not COLORS.match(data, start):
+                held, data = data[start:], data[:start]
+            log.write(COLORS.sub(b"", data))
+            log.flush()
+        log.write(COLORS.sub(b"", held))
+
+
+if __name__ == "__main__":
+    main()

@@ -45,7 +45,7 @@ class CallbackModule(Default):
                 message = time.strftime(TIME) + message
             message = message.strip()
             self.indent = ""
-            display("\n%s\n%s" % (message, "=" * len(message)), color=color)
+            display("\n%s\n%s" % (message, "-" * len(message)), color=color)
             if task:
                 self.indent = " " * len(time.strftime(TIME))
 

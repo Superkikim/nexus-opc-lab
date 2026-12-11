@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
 """Show how a deployment went.
 
-Usage: report EVENTS_FILE RESULT REPORT_FILE <DETAILS
+Usage: report EVENTS_FILE RESULT LOG_FILE <DETAILS
+       report --title TEXT
 
-RESULT is SUCCESS, FAILED or INTERRUPTED. EVENTS_FILE has one event per line,
+RESULT is SUCCESS, FAILED or INTERRUPTED. LOG_FILE, if not empty, is where the
+report tells that the log is. EVENTS_FILE has one event per line,
 its parts separated by tabs:
 
     step     TIME  NAME     a step starts, at TIME (seconds since 1970)
     changed  COUNT          tasks of the current step that changed something
     failed   MESSAGE        what failed in the current step
 
-The report ends with DETAILS, shown as they are. It is also saved in
-REPORT_FILE. Python 3 standard library only.
+The report ends with DETAILS, shown as they are. With --title, it shows
+TEXT as the title of a step. Python 3 standard library only.
 """
 
 import sys
@@ -51,9 +53,13 @@ def read(path):
 
 
 def main():
+    rule = "=" * WIDTH
+    if len(sys.argv) == 3 and sys.argv[1] == "--title":
+        print("\n%s\n  %s\n%s\n" % (rule, sys.argv[2], rule), flush=True)
+        return
     if len(sys.argv) != 4:
         sys.exit(__doc__)
-    events, result, report_file = sys.argv[1:]
+    events, result, log_file = sys.argv[1:]
     details = sys.stdin.read().rstrip("\n")
     steps = read(events)
     if not steps:
@@ -63,7 +69,6 @@ def main():
     # A failure that the playbook repaired is not one.
     failures = steps[-1]["failures"] if result == "FAILED" else []
     errors = max(len(failures), 1) if result == "FAILED" else 0
-    rule = "=" * WIDTH
 
     lines = [
         rule,
@@ -74,6 +79,10 @@ def main():
         "  Finished   " + date(now),
         "  Duration   " + duration(now - steps[0]["start"]),
         "  Errors     %d" % errors,
+    ]
+    if log_file:
+        lines.append("  Log        " + log_file)
+    lines += [
         "",
         "  %-28s %10s %9s   %s" % ("Step", "Duration", "Changes", "Status"),
     ]
@@ -91,10 +100,7 @@ def main():
         lines += ["", details]
     lines += ["", rule]
 
-    text = "\n".join(lines) + "\n"
-    print("\n" + text, end="")
-    with open(report_file, "w") as file:
-        file.write(text)
+    print("\n" + "\n".join(lines), flush=True)
 
 
 if __name__ == "__main__":

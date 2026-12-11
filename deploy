@@ -21,6 +21,9 @@ readonly LOG=/var/log/lab-install.log
 # A mark on the machine while it restarts: it disappears with the restart.
 readonly RESTART_MARK=/run/lab-restarting
 
+# The steps of the installation, numbered as in docs/workflow.md.
+readonly LAST_STEP=5
+
 # The machine's name, unless --name gives another one.
 readonly DEFAULT_NAME=nexus-opc-lab
 
@@ -207,11 +210,17 @@ tunnel="$sockets/tunnel"   # deploy's own SSH connection, to Proxmox VE
 applied="$sockets/apply"   # what OpenTofu did
 progress=""
 succeeded=""
+current_step=""
+recording=""      # set once what deploy shows is also kept in a log
+recorder=""
+log_base=""
 # What happens, for the final report.
 events="$sockets/events"
 : >"$events"
 export LAB_EVENTS="$events"
 trap 'finish $?' EXIT
+# Ctrl-C: end with the status that tells it, 130.
+trap 'exit 130' INT
 
 export ANSIBLE_CONFIG="$PWD/ansible/ansible.cfg"
 export ANSIBLE_HOME="$PWD/local_resources/ansible"
@@ -226,29 +235,83 @@ stop_progress() {
     fi
 }
 
-# Start a step of the final report. Argument: its name.
-step() {
-    printf 'step\t%s\t%s\n' "$(date +%s)" "$1" >>"$events"
+# From now on, keep in a log what deploy shows. Not before: the USB key shows
+# a QR code, which must not be kept. A named pipe, so that deploy can wait for
+# the end of the log.
+start_recording() {
+    local commit
+    mkdir -p "$DATA_DIR/logs"
+    log_base="$DATA_DIR/logs/$(date +%Y-%m-%d_%H-%M-%S)"
+    mkfifo "$sockets/output"
+    scripts/record "$log_base.log" <"$sockets/output" &
+    recorder=$!
+    # Ansible shows colors only on a terminal.
+    if [ -t 1 ]; then
+        export ANSIBLE_FORCE_COLOR=1
+    fi
+    exec >"$sockets/output" 2>&1
+    recording=1
+    commit="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+    if [ -n "$(git status --porcelain 2>/dev/null)" ]; then
+        commit="$commit, with changes not committed"
+    fi
+    printf 'Log of ./deploy, commit %s. The USB key is not in it.\n' "$commit"
 }
 
-# Show the final report, and save it. Argument: SUCCESS, FAILED or INTERRUPTED.
+# Give the log its final name, which tells how it ended. Argument: the result.
+stop_recording() {
+    local waited=0
+    exec >&- 2>&-
+    # Wait for the end of the log, but not for ever.
+    while kill -0 "$recorder" 2>/dev/null && [ "$waited" -lt 50 ]; do
+        sleep 0.1
+        waited=$((waited + 1))
+    done
+    mv "$log_base.log" "${log_base}_$1.log"
+    ln -sf "$(basename "${log_base}_$1.log")" "$(dirname "$log_base")/latest.log"
+}
+
+# Start a step: show its title, and keep it for the final report.
+# Arguments: its number, its name.
+step() {
+    if [ "$2" = "$current_step" ]; then
+        return 0
+    fi
+    current_step="$2"
+    if [ "$1" -ge 1 ] && [ -z "$recording" ]; then
+        start_recording
+    fi
+    scripts/report --title "STEP $1/$LAST_STEP: $2"
+    printf 'step\t%s\t%s\n' "$(date +%s)" "$2" >>"$events"
+}
+
+# Show the final report. Argument: SUCCESS, FAILED or INTERRUPTED.
 # Details to add are read from the input.
 report() {
-    scripts/report "$events" "$1" "$DATA_DIR/deploy-report.txt"
+    local log=""
+    if [ -n "$recording" ]; then
+        log="${log_base}_$1.log"
+    fi
+    scripts/report "$events" "$1" "$log"
 }
 
 # When deploy ends, however it ends. Argument: its exit status.
 finish() {
+    local result=SUCCESS
     stop_progress
     if [ -z "$succeeded" ]; then
         # 130: stopped with Ctrl-C.
         if [ "$1" = 130 ]; then
-            report INTERRUPTED </dev/null || true
+            result=INTERRUPTED
         else
-            report FAILED </dev/null || true
+            result=FAILED
         fi
+        report "$result" </dev/null || true
     fi
     close_tunnel
+    if [ -n "$recording" ]; then
+        stop_recording "$result" || true
+    fi
     rm -rf "$sockets"
 }
 
@@ -393,7 +456,7 @@ if [ "$state" != installed ]; then
 
     # --- Step 0: boot the machine --------------------------------------------
 
-    step "Boot on the USB key"
+    step 0 "Boot on the USB key"
     if [ "$state" != booted ]; then
         # Create a USB key the first time only, then use the keys already
         # created.
@@ -417,7 +480,7 @@ if [ "$state" != installed ]; then
 
     # --- Step 1: install Debian ----------------------------------------------
 
-    step "Debian and Proxmox VE"
+    step 1 "Debian and Proxmox VE"
     playbook "$seed_ssh" "$SEED_USER" debian.yml
     # The virtual machines of a previous installation were erased.
     rm -rf "$tofu_dir" "$openstack_dir" "$vms_ssh" "$vms_known_hosts"
@@ -427,7 +490,7 @@ if [ "$state" != installed ]; then
     wait_for_machine "$lab_ssh" root "$RESTART_TIMEOUT" test -f /etc/debian_version
 fi
 
-step "Debian and Proxmox VE"
+step 1 "Debian and Proxmox VE"
 
 # From now on, the administration account runs everything.
 if ! on_machine "$lab_ssh" "$ADMIN_USER" sudo -n true 2>/dev/null; then
@@ -449,7 +512,7 @@ playbook "$lab_ssh" "$ADMIN_USER" hardening.yml
 
 # --- Step 2: create the virtual machines ---------------------------------------
 
-step "Virtual machines"
+step 2 "Virtual machines"
 playbook "$lab_ssh" "$ADMIN_USER" vms-prepare.yml
 
 # OpenTofu talks to Proxmox VE through SSH, which already trusts the machine:
@@ -522,19 +585,19 @@ playbook "$lab_ssh" "$ADMIN_USER" vms.yml "$vms"
 
 # --- Step 3: install Ceph --------------------------------------------------------
 
-step "Ceph"
+step 3 "Ceph"
 playbook "$lab_ssh" "$ADMIN_USER" ceph.yml "$ceph_vms"
 
 # --- Step 4: install OpenStack ---------------------------------------------------
 
-step "OpenStack"
+step 4 "OpenStack"
 mkdir -p "$openstack_dir"
 playbook "$lab_ssh" "$ADMIN_USER" openstack.yml "$CONTROLLER_VM,$COMPUTE_VM,${ceph_vms%%,*}"
 openstack_url="$(cat "$openstack_url_file")"
 
 # --- Step 5: install monitoring --------------------------------------------------
 
-step "Monitoring"
+step 5 "Monitoring"
 playbook "$lab_ssh" "$ADMIN_USER" monitoring.yml "$MONITORING_VM,$vms,$address"
 
 # --- The end -------------------------------------------------------------------
