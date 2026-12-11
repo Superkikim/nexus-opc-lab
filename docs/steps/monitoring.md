@@ -26,7 +26,7 @@ The first page is the **Lab** dashboard. If **Problems** says *None*, everything
 |---|---|
 | **Lab** | How the whole lab is doing: see below |
 | **Node Exporter Full** | Everything about one server: the community's [Node Exporter Full](https://grafana.com/grafana/dashboards/1860) dashboard |
-| **Ceph** (folder) | Ceph's own dashboards |
+| **Ceph** (folder) | Ceph's own dashboards, with [one of their bugs](https://bugzilla.redhat.com/show_bug.cgi?id=2380071) corrected |
 | *Drilldown > Logs* | The logs of all the servers, in one place |
 
 The **Lab** dashboard, from top to bottom:

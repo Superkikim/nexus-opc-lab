@@ -26,6 +26,11 @@
     exporter_uid: "65534"
     # OpenStack's certificate, as the OpenStack exporter sees it.
     exporter_ca: /etc/openstack/ca.pem
+    # A bug of Ceph's "Host Overview" dashboard: in two queries, "hostname" is
+    # among the filters instead of at the end, and Grafana shows a parse error.
+    # https://bugzilla.redhat.com/show_bug.cgi?id=2380071
+    ceph_bug: '\{hostname, (cluster=~\\"\$cluster\|\\", )\}\)'
+    ceph_fix: '{\1}, hostname)'
 
   tasks:
     # --- The software ------------------------------------------------------
@@ -155,11 +160,17 @@
     - name: Install Ceph's dashboards
       ansible.builtin.copy:
         dest: "{{ dashboards_dir }}/Ceph/{{ item.item }}.json"
-        content: "{{ item.stdout }}\n"
+        content: "{{ item.stdout | regex_replace(ceph_bug, ceph_fix) }}\n"
         mode: "0644"
       loop: "{{ ceph_dashboards.results }}"
       loop_control:
         label: "{{ item.item }}"
+
+    # Only the broken lines are replaced: once Ceph fixes them, nothing is.
+    - name: Check that Ceph's dashboards still need their correction
+      ansible.builtin.debug:
+        msg: Ceph fixed its dashboard. Remove ceph_bug and ceph_fix from ansible/monitoring.yml.
+      when: ceph_dashboards.results | map(attribute='stdout') | select('search', ceph_bug) | length == 0
 
     # --- Start -------------------------------------------------------------
 
