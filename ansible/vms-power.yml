@@ -28,9 +28,9 @@
         qm config {{ vms[item.1].id }} | grep -qx 'startup: {{ startup }}' && exit 0
         qm set {{ vms[item.1].id }} --startup {{ startup }} && echo changed
       vars:
-        order: "{{ power_order.index(item.0) + 1 }}"
+        position: "{{ power_order.index(item.0) + 1 }}"
         wait: "{{ item.0.settle if item.1 == item.0.vms | last else 0 }}"
-        startup: order={{ order }},up={{ wait }},down={{ item.0.stop }}
+        startup: order={{ position }},up={{ wait }},down={{ item.0.stop }}
       loop: "{{ power_order | subelements('vms') }}"
       loop_control:
         label: "{{ item.1 }}: {{ startup }}"
