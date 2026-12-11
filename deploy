@@ -50,6 +50,10 @@ readonly CEPH_PORT=8443
 
 die() {
     printf 'deploy: error: %s\n' "$*" >&2
+    # For the final report.
+    if [ -n "${events:-}" ]; then
+        printf 'failed\t%s\n' "$*" >>"$events"
+    fi
     exit 1
 }
 
@@ -202,7 +206,12 @@ sockets="$(mktemp -d /tmp/lab.XXXXXX)"
 tunnel="$sockets/tunnel"   # deploy's own SSH connection, to Proxmox VE
 applied="$sockets/apply"   # what OpenTofu did
 progress=""
-trap 'stop_progress; close_tunnel; rm -rf "$sockets"' EXIT
+succeeded=""
+# What happens, for the final report.
+events="$sockets/events"
+: >"$events"
+export LAB_EVENTS="$events"
+trap 'finish $?' EXIT
 
 export ANSIBLE_CONFIG="$PWD/ansible/ansible.cfg"
 export ANSIBLE_HOME="$PWD/local_resources/ansible"
@@ -215,6 +224,32 @@ stop_progress() {
         wait "$progress" 2>/dev/null || true
         progress=""
     fi
+}
+
+# Start a step of the final report. Argument: its name.
+step() {
+    printf 'step\t%s\t%s\n' "$(date +%s)" "$1" >>"$events"
+}
+
+# Show the final report, and save it. Argument: SUCCESS, FAILED or INTERRUPTED.
+# Details to add are read from the input.
+report() {
+    scripts/report "$events" "$1" "$DATA_DIR/deploy-report.txt"
+}
+
+# When deploy ends, however it ends. Argument: its exit status.
+finish() {
+    stop_progress
+    if [ -z "$succeeded" ]; then
+        # 130: stopped with Ctrl-C.
+        if [ "$1" = 130 ]; then
+            report INTERRUPTED </dev/null || true
+        else
+            report FAILED </dev/null || true
+        fi
+    fi
+    close_tunnel
+    rm -rf "$sockets"
 }
 
 close_tunnel() {
@@ -358,6 +393,7 @@ if [ "$state" != installed ]; then
 
     # --- Step 0: boot the machine --------------------------------------------
 
+    step "Boot on the USB key"
     if [ "$state" != booted ]; then
         # Create a USB key the first time only, then use the keys already
         # created.
@@ -381,6 +417,7 @@ if [ "$state" != installed ]; then
 
     # --- Step 1: install Debian ----------------------------------------------
 
+    step "Debian and Proxmox VE"
     playbook "$seed_ssh" "$SEED_USER" debian.yml
     # The virtual machines of a previous installation were erased.
     rm -rf "$tofu_dir" "$openstack_dir" "$vms_ssh" "$vms_known_hosts"
@@ -389,6 +426,8 @@ if [ "$state" != installed ]; then
     address="$(cat "$address_file")"
     wait_for_machine "$lab_ssh" root "$RESTART_TIMEOUT" test -f /etc/debian_version
 fi
+
+step "Debian and Proxmox VE"
 
 # From now on, the administration account runs everything.
 if ! on_machine "$lab_ssh" "$ADMIN_USER" sudo -n true 2>/dev/null; then
@@ -410,6 +449,7 @@ playbook "$lab_ssh" "$ADMIN_USER" hardening.yml
 
 # --- Step 2: create the virtual machines ---------------------------------------
 
+step "Virtual machines"
 playbook "$lab_ssh" "$ADMIN_USER" vms-prepare.yml
 
 # OpenTofu talks to Proxmox VE through SSH, which already trusts the machine:
@@ -482,52 +522,50 @@ playbook "$lab_ssh" "$ADMIN_USER" vms.yml "$vms"
 
 # --- Step 3: install Ceph --------------------------------------------------------
 
+step "Ceph"
 playbook "$lab_ssh" "$ADMIN_USER" ceph.yml "$ceph_vms"
 
 # --- Step 4: install OpenStack ---------------------------------------------------
 
+step "OpenStack"
 mkdir -p "$openstack_dir"
 playbook "$lab_ssh" "$ADMIN_USER" openstack.yml "$CONTROLLER_VM,$COMPUTE_VM,${ceph_vms%%,*}"
 openstack_url="$(cat "$openstack_url_file")"
 
 # --- Step 5: install monitoring --------------------------------------------------
 
+step "Monitoring"
 playbook "$lab_ssh" "$ADMIN_USER" monitoring.yml "$MONITORING_VM,$vms,$address"
 
 # --- The end -------------------------------------------------------------------
 
 connect_computer || printf '\nThis computer is not connected to the lab: run ./deploy --connect.\n'
 
-cat <<EOF
+# How to reach the lab. Passwords are named, never shown.
+access() {
+    local row='  %-12s %-28s %-6s %s\n'
+    printf "$row" Service Address User Password
+    printf "$row" Grafana "https://$(vm_address "$MONITORING_VM")" "$ADMIN_USER" grafana_password
+    printf "$row" OpenStack "$openstack_url" admin openstack_password
+    printf "$row" Ceph "https://$(vm_address "${ceph_vms%%,*}"):$CEPH_PORT" "$ADMIN_USER" ceph_password
+    printf "$row" "Proxmox VE" "https://$address:$PROXMOX_PORT" "$ADMIN_USER" opc_password
+    cat <<EOF
 
-Grafana: https://$(vm_address "$MONITORING_VM")
+  Passwords are in $secrets
+  On Proxmox VE, choose the realm "Linux PAM".
+  The browser warns about the certificates: they are the lab's own, accept them.
 
-  User      $ADMIN_USER
-  Password  grafana_password, in $secrets
+  SSH to the machine, or to a virtual machine:
+    ssh -F "$lab_ssh" $address
+    ssh -F "$lab_ssh" ${vms%%,*}
+  Virtual machines: ${vms//,/, }
 
-OpenStack: $openstack_url
-
-  User      admin
-  Password  openstack_password, in $secrets
-
-The virtual machines: ${vms//,/, }
-
-  SSH       ssh -F "$lab_ssh" ${vms%%,*}
-
-Ceph: https://$(vm_address "${ceph_vms%%,*}"):$CEPH_PORT
-
-  User      $ADMIN_USER
-  Password  ceph_password, in $secrets
-
-Proxmox VE: https://$address:$PROXMOX_PORT
-
-  User      $ADMIN_USER (Linux PAM)
-  Password  opc_password, in $secrets
-  SSH       ssh -F "$lab_ssh" $address
-
-The browser warns about the certificates: they are the lab's own, accept them.
+  After this computer restarts, connect it again: ./deploy --connect
 EOF
-printf '\nAfter this computer restarts, connect it to the lab again: ./deploy --connect\n'
-if [ -z "$ip" ]; then
-    printf '\nReserve the address %s on your DHCP server, or use --ip.\n' "$address"
-fi
+    if [ -z "$ip" ]; then
+        printf '  Reserve the address %s on your DHCP server, or use --ip.\n' "$address"
+    fi
+}
+
+succeeded=1
+access | report SUCCESS

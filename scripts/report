@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""Show how a deployment went.
+
+Usage: report EVENTS_FILE RESULT REPORT_FILE <DETAILS
+
+RESULT is SUCCESS, FAILED or INTERRUPTED. EVENTS_FILE has one event per line,
+its parts separated by tabs:
+
+    step     TIME  NAME     a step starts, at TIME (seconds since 1970)
+    changed  COUNT          tasks of the current step that changed something
+    failed   MESSAGE        what failed in the current step
+
+The report ends with DETAILS, shown as they are. It is also saved in
+REPORT_FILE. Python 3 standard library only.
+"""
+
+import sys
+import time
+
+WIDTH = 78
+
+
+def duration(seconds):
+    if seconds < 60:
+        return "%d s" % seconds
+    minutes = round(seconds / 60)
+    if minutes < 60:
+        return "%d min" % minutes
+    return "%d h %02d min" % divmod(minutes, 60)
+
+
+def date(seconds):
+    return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(seconds))
+
+
+def read(path):
+    """The steps, in order: name, start, changes and failures."""
+    steps = []
+    with open(path) as file:
+        for line in file:
+            kind, _, value = line.rstrip("\n").partition("\t")
+            if kind == "step":
+                start, name = value.split("\t", 1)
+                if not steps or steps[-1]["name"] != name:
+                    steps.append({"name": name, "start": int(start), "changes": 0, "failures": []})
+            elif steps and kind == "changed":
+                steps[-1]["changes"] += int(value)
+            elif steps and kind == "failed":
+                steps[-1]["failures"].append(value)
+    return steps
+
+
+def main():
+    if len(sys.argv) != 4:
+        sys.exit(__doc__)
+    events, result, report_file = sys.argv[1:]
+    details = sys.stdin.read().rstrip("\n")
+    steps = read(events)
+    if not steps:
+        return
+    now = int(time.time())
+    succeeded = result == "SUCCESS"
+    # A failure that the playbook repaired is not one.
+    failures = steps[-1]["failures"] if result == "FAILED" else []
+    errors = max(len(failures), 1) if result == "FAILED" else 0
+    rule = "=" * WIDTH
+
+    lines = [
+        rule,
+        "  nexus-opc-lab: " + result,
+        rule,
+        "",
+        "  Started    " + date(steps[0]["start"]),
+        "  Finished   " + date(now),
+        "  Duration   " + duration(now - steps[0]["start"]),
+        "  Errors     %d" % errors,
+        "",
+        "  %-28s %10s %9s   %s" % ("Step", "Duration", "Changes", "Status"),
+    ]
+    ends = [step["start"] for step in steps[1:]] + [now]
+    for step, end in zip(steps, ends):
+        status = "ok" if succeeded or step is not steps[-1] else result.lower()
+        lines.append("  %-28s %10s %9d   %s" % (step["name"], duration(end - step["start"]), step["changes"], status))
+
+    if result == "FAILED":
+        lines += ["", "  Failed in: " + steps[-1]["name"]]
+        lines += ["  - " + failure for failure in failures] or ["  See the messages above."]
+    if not succeeded:
+        lines += ["", "  Run ./deploy again: it continues where it stopped."]
+    if details:
+        lines += ["", details]
+    lines += ["", rule]
+
+    text = "\n".join(lines) + "\n"
+    print("\n" + text, end="")
+    with open(report_file, "w") as file:
+        file.write(text)
+
+
+if __name__ == "__main__":
+    main()

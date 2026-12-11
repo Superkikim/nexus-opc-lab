@@ -74,9 +74,19 @@ In this order:
 
 After the confirmation, nothing is asked until the end. A first run takes about an hour, mostly for OpenStack and Ceph. It depends on the machine and the Internet connection.
 
+## The report
+
+Each task shows the time it started. When it ends, `./deploy` shows a report:
+
+- success or failure, and what failed
+- when it started and ended, and how long each step took
+- after a success, how to reach the lab
+
+The report is also saved in `deploy-report.txt`, in the [data directory](#where-your-data-goes). It holds no password.
+
 ## Reach the lab
 
-When it ends, `./deploy` shows the addresses of the lab's web pages. Most are on the lab's internal [network](architecture.md#network), and `./deploy` connects your computer to it. It may ask for your computer's password.
+The report gives the addresses of the lab's web pages. Most are on the lab's internal [network](architecture.md#network), and `./deploy` connects your computer to it. It may ask for your computer's password.
 
 On the internal network, your computer reaches only OpenStack, its instances, Grafana and Ceph's web interface. SSH to the virtual machines goes through the machine. See [Security](security.md#access).
 
@@ -102,7 +112,8 @@ Run it again. It continues where it stopped:
 
 To find out why it stopped:
 
-- Ansible shows the error. For a long task, `./deploy` also shows the last lines of its log.
+- The [report](#the-report) names the step and the task that failed.
+- Ansible shows the error, above the report. For a long task, `./deploy` also shows the last lines of its log.
 - The full log of the long tasks is `/var/log/lab-install.log`, on the server that ran the task: the machine or a virtual machine. Only root reads it. For example, on `ceph1`:
 
   ```sh
