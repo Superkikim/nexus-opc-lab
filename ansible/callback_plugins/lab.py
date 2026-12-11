@@ -1,4 +1,5 @@
-"""Ansible's usual output, with the time at which each task starts.
+"""Ansible's usual output, easier to read: each task shows the time it starts,
+its results are indented under it, and titles are 80 characters wide.
 
 For deploy's final report, it also writes what changed, and what failed, in
 the file named by LAB_EVENTS.
@@ -12,12 +13,18 @@ from ansible.plugins.callback.default import CallbackModule as Default
 DOCUMENTATION = """
 name: lab
 type: stdout
-short_description: Ansible's usual output, with the time of each task
-description: Ansible's usual output, with the time of each task.
+short_description: Ansible's usual output, easier to read
+description: Ansible's usual output, easier to read.
 extends_documentation_fragment:
   - default_callback
   - result_format_callback
 """
+
+# Width of a title, its stars included.
+WIDTH = 80
+TIME = "%H:%M:%S "
+# The titles that start a task.
+TASKS = ("TASK [", "RUNNING HANDLER [")
 
 
 class CallbackModule(Default):
@@ -26,18 +33,32 @@ class CallbackModule(Default):
     CALLBACK_NAME = "lab"
 
     task_name = ""
+    # What is put before each line: spaces, under a task.
+    indent = ""
 
-    def _print_task_banner(self, task):
-        banner = self._display.banner
+    def __init__(self):
+        super().__init__()
+        banner, display = self._display.banner, self._display.display
 
-        def timed(message, *args, **kwargs):
-            banner(time.strftime("%H:%M:%S ") + message, *args, **kwargs)
+        def title(message, *args, **kwargs):
+            task = message.startswith(TASKS)
+            if task:
+                message = time.strftime(TIME) + message
+            self.indent = ""
+            # Ansible fills the line with stars up to this column, after a
+            # space. It also sets it again when the window is resized.
+            self._display.columns = WIDTH - 1
+            banner(message, *args, **kwargs)
+            if task:
+                self.indent = " " * len(time.strftime(TIME))
 
-        self._display.banner = timed
-        try:
-            super()._print_task_banner(task)
-        finally:
-            del self._display.banner
+        def indented(message, *args, **kwargs):
+            if self.indent:
+                message = "\n".join(self.indent + line if line else line for line in str(message).split("\n"))
+            display(message, *args, **kwargs)
+
+        self._display.banner = title
+        self._display.display = indented
 
     def v2_playbook_on_task_start(self, task, is_conditional):
         self.task_name = task.get_name().strip()
