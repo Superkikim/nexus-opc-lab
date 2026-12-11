@@ -17,7 +17,9 @@
   }
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, sans-serif; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { display: flex; flex-direction: column; margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, sans-serif; }
 header { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; padding: 18px 28px 0; }
 h1 { margin: 0; font-size: 22px; }
 h2 { font-size: 16px; margin: 28px 0 10px; }
@@ -29,9 +31,18 @@ select, input { font: inherit; color: var(--text); background: var(--card); bord
 nav { display: flex; gap: 4px; padding: 14px 28px 0; border-bottom: 1px solid var(--line); }
 nav button { font: inherit; background: none; color: var(--muted); border: 0; border-bottom: 3px solid transparent; padding: 8px 16px; cursor: pointer; }
 nav button.on { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
-main { padding: 8px 28px 40px; max-width: 1200px; }
+main { flex: 1; min-height: 0; overflow: auto; padding: 8px 28px 28px; }
+main > section { max-width: 1200px; }
 section { display: none; }
 section.on { display: block; }
+#log.on { display: flex; flex-direction: column; height: 100%; }
+.scroll { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+.scroll table { border: 0; }
+.scroll th { position: sticky; top: 0; background: var(--card); box-shadow: 0 1px 0 var(--line); }
+.scroll pre { margin: 0; border: 0; min-height: 100%; }
+.views { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.views button { font: inherit; color: var(--muted); background: var(--card); border: 0; padding: 5px 14px; cursor: pointer; }
+.views button.on { color: #fff; background: var(--accent); }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
 .card { display: block; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; color: inherit; text-decoration: none; }
 a.card:hover { border-color: var(--accent); }
@@ -90,19 +101,26 @@ ul.list { padding-left: 20px; }
   </section>
   <section id="log">
     <div class="filters">
-      <select id="fstep"></select>
+      <span id="eventfilters" class="filters" style="margin:0"><select id="fstep"></select>
       <select id="fhost"></select>
       <select id="fstatus">
         <option value="notable">Changes and problems</option>
         <option value="problems">Problems only</option>
         <option value="all">Everything</option>
-      </select>
+        <optgroup label="Only">
+          <option value="changed">changed</option><option value="ok">ok</option><option value="skipped">skipped</option>
+          <option value="ignored">ignored</option><option value="failed">failed</option><option value="unreachable">unreachable</option>
+          <option value="warning">warning</option><option value="error">error</option>
+        </optgroup>
+      </select></span>
       <input id="ftext" type="search" placeholder="Search a task or a message">
-      <label><input id="fconsole" type="checkbox"> Console text</label>
+      <span class="views"><button id="vevents" class="on">Events</button><button id="vconsole">Console text</button></span>
       <span id="count" style="color: var(--muted)"></span>
     </div>
-    <table id="events"><thead><tr><th>Time</th><th>Step</th><th>Host</th><th>Status</th><th>Task</th><th>Message</th></tr></thead><tbody></tbody></table>
-    <pre id="console" hidden></pre>
+    <div class="scroll">
+      <table id="events"><thead><tr><th>Time</th><th>Step</th><th>Host</th><th>Status</th><th>Task</th><th>Message</th></tr></thead><tbody></tbody></table>
+      <pre id="console" hidden></pre>
+    </div>
   </section>
 </main>
 <script id="data" type="application/json">/*DATA*/null</script>
@@ -198,6 +216,7 @@ function draw() {
     const kind = status(event);
     if ($("fstatus").value === "problems" && !PROBLEMS.includes(kind)) return false;
     if ($("fstatus").value === "notable" && !PROBLEMS.includes(kind) && kind !== "changed") return false;
+    if (!["notable", "problems", "all"].includes($("fstatus").value) && kind !== $("fstatus").value) return false;
     return !text || ((event.task || "") + " " + (event.message || "")).toLowerCase().includes(text);
   });
   const body = $("events").querySelector("tbody");
@@ -207,10 +226,19 @@ function draw() {
   $("count").textContent = rows.length + " events" + (rows.length > 2000 ? ", the first 2000 shown" : "");
   // The console, as text, with the same search.
   $("console").textContent = data.console.split("\n").filter((line) => !text || line.toLowerCase().includes(text)).join("\n");
-  $("events").hidden = $("fconsole").checked;
-  $("console").hidden = !$("fconsole").checked;
+  // Two views, with their own filters: the events, or the console text.
+  const asText = $("vconsole").classList.contains("on");
+  $("events").hidden = asText;
+  $("console").hidden = !asText;
+  $("eventfilters").hidden = asText;
+  if (asText) $("count").textContent = "";
 }
-for (const id of ["fstep", "fhost", "fstatus", "ftext", "fconsole"]) $(id).oninput = draw;
+for (const id of ["vevents", "vconsole"]) $(id).onclick = () => {
+  $("vevents").classList.toggle("on", id === "vevents");
+  $("vconsole").classList.toggle("on", id === "vconsole");
+  draw();
+};
+for (const id of ["fstep", "fhost", "fstatus", "ftext"]) $(id).oninput = draw;
 draw();
 </script>
 </body>
