@@ -63,7 +63,6 @@ die() {
 usage() {
     cat <<EOF
 Usage: ./deploy [--ip ADDRESS] [--name NAME] [--reinstall]
-       ./deploy --connect
 
 Deploy the lab on one machine. See docs/workflow.md.
 
@@ -77,7 +76,6 @@ Options:
   --name NAME   Name of the machine, set when it is installed
                 (default: $DEFAULT_NAME)
   --reinstall   Start again from the USB key: everything on the machine is erased
-  --connect     Only connect this computer to the lab: needed after it restarts
   -h, --help    Show this help
 EOF
 }
@@ -91,7 +89,6 @@ usage_error() {
 ip=""
 name=""
 reinstall=""
-connect=""
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --ip)
@@ -109,7 +106,6 @@ while [ "$#" -gt 0 ]; do
             shift
             ;;
         --reinstall) reinstall=1 ;;
-        --connect) connect=1 ;;
         -h | --help)
             usage
             exit 0
@@ -166,7 +162,7 @@ description="$tofu_dir/machine.tfvars.json" # the machine, as Proxmox VE sees it
 token_file="$tofu_dir/token"                # OpenTofu's access to Proxmox VE
 vms_file="$tofu_dir/vms.json"               # the virtual machines, as OpenTofu made them
 openstack_dir="$DATA_DIR/openstack"         # how to reach OpenStack
-openstack_url_file="$openstack_dir/url"
+services_file="$DATA_DIR/services.json"     # the web pages of the lab
 
 # The lab's own SSH key: the one of nexus-seed only serves to install.
 # The machine's host key is recorded under one name, as its address can change.
@@ -354,7 +350,7 @@ playbook() {
         log "$LOG" ip "$ip" machine_name "${name:-$DEFAULT_NAME}" address_file "$address_file" \
         ssh_public_key_file "$ssh_key.pub" known_hosts_file "$known_hosts" host_key_alias "$host_key_alias" \
         description_file "$description" token_file "$token_file" vms_file "$vms_file" \
-        openstack_dir "$openstack_dir" openstack_url_file "$openstack_url_file" \
+        openstack_dir "$openstack_dir" services_file "$services_file" \
         ssd_gb "$SSD_GB" min_ssd_gb "$MIN_SSD_GB" restart_mark "$RESTART_MARK" \
         admin_user "$ADMIN_USER" proxmox_port "$PROXMOX_PORT" ceph_port "$CEPH_PORT" \
         controller_vm "$CONTROLLER_VM" compute_vm "$COMPUTE_VM" monitoring_vm "$MONITORING_VM")"
@@ -364,44 +360,6 @@ playbook() {
         -e "@$secrets" -e "$variables" "ansible/$3"
     stop_progress
 }
-
-# Does this computer reach the lab's network through the machine?
-# Argument: the network.
-connected() {
-    if [ "$(uname)" = Darwin ]; then
-        route -n get "${1%/*}" 2>/dev/null | grep -qwF "gateway: $address"
-    else
-        ip route get "${1%/*}" 2>/dev/null | grep -qwF "via $address"
-    fi
-}
-
-# Connect this computer to the lab's network, through the machine, until it
-# restarts.
-connect_computer() {
-    local network
-    network="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["internal_network"])' "$description")" || return 1
-    if ! connected "$network"; then
-        printf '\nConnecting this computer to the lab. It may ask for your password on this computer.\n'
-        if [ "$(uname)" = Darwin ]; then
-            # The machine's address may have changed.
-            sudo route -n delete -net "$network" >/dev/null 2>&1 || true
-            sudo route -n add -net "$network" "$address" >/dev/null || true
-        else
-            sudo ip route replace "$network" via "$address" || true
-        fi
-        connected "$network"
-    fi
-}
-
-if [ -n "$connect" ]; then
-    if [ ! -f "$address_file" ] || [ ! -f "$description" ]; then
-        die "no lab yet: run ./deploy first."
-    fi
-    address="$(cat "$address_file")"
-    connect_computer || die "cannot connect this computer to the lab."
-    printf 'This computer is connected to the lab.\n'
-    exit 0
-fi
 
 # The address of the machine, once booted on the USB key and approved.
 approved_address() {
@@ -573,10 +531,6 @@ vms="$(python3 -c 'import json, sys; print(",".join(json.load(open(sys.argv[1]))
 # in vars.yml.
 ceph_vms="$(python3 -c 'import ipaddress, json, sys; vms = json.load(open(sys.argv[1])); print(",".join(sorted((name for name, vm in vms.items() if vm["hdd"]), key=lambda name: ipaddress.ip_address(vms[name]["address"]))))' "$vms_file")"
 
-vm_address() {
-    python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))[sys.argv[2]]["address"])' "$vms_file" "$1"
-}
-
 # The local network only reaches what is meant for people.
 playbook "$lab_ssh" "$ADMIN_USER" lan-access.yml
 playbook "$lab_ssh" "$ADMIN_USER" vms-disks.yml
@@ -593,7 +547,6 @@ playbook "$lab_ssh" "$ADMIN_USER" ceph.yml "$ceph_vms"
 step 4 "OpenStack"
 mkdir -p "$openstack_dir"
 playbook "$lab_ssh" "$ADMIN_USER" openstack.yml "$CONTROLLER_VM,$COMPUTE_VM,${ceph_vms%%,*}"
-openstack_url="$(cat "$openstack_url_file")"
 
 # --- Step 5: install monitoring --------------------------------------------------
 
@@ -602,16 +555,9 @@ playbook "$lab_ssh" "$ADMIN_USER" monitoring.yml "$MONITORING_VM,$vms,$address"
 
 # --- The end -------------------------------------------------------------------
 
-connect_computer || printf '\nThis computer is not connected to the lab: run ./deploy --connect.\n'
-
 # How to reach the lab. Passwords are named, never shown.
 access() {
-    local row='  %-12s %-28s %-6s %s\n'
-    printf "$row" Service Address User Password
-    printf "$row" Grafana "https://$(vm_address "$MONITORING_VM")" "$ADMIN_USER" grafana_password
-    printf "$row" OpenStack "$openstack_url" admin openstack_password
-    printf "$row" Ceph "https://$(vm_address "${ceph_vms%%,*}"):$CEPH_PORT" "$ADMIN_USER" ceph_password
-    printf "$row" "Proxmox VE" "https://$address:$PROXMOX_PORT" "$ADMIN_USER" opc_password
+    scripts/report --services "$services_file"
     cat <<EOF
 
   Passwords are in $secrets
@@ -622,8 +568,6 @@ access() {
     ssh -F "$lab_ssh" $address
     ssh -F "$lab_ssh" ${vms%%,*}
   Virtual machines: ${vms//,/, }
-
-  After this computer restarts, connect it again: ./deploy --connect
 EOF
     if [ -z "$ip" ]; then
         printf '  Reserve the address %s on your DHCP server, or use --ip.\n' "$address"

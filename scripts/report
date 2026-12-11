@@ -3,6 +3,7 @@
 
 Usage: report EVENTS_FILE RESULT LOG_FILE <DETAILS
        report --title TEXT
+       report --services SERVICES_FILE
 
 RESULT is SUCCESS, FAILED or INTERRUPTED. LOG_FILE, if not empty, is where the
 report tells that the log is. EVENTS_FILE has one event per line,
@@ -13,9 +14,11 @@ its parts separated by tabs:
     failed   MESSAGE        what failed in the current step
 
 The report ends with DETAILS, shown as they are. With --title, it shows
-TEXT as the title of a step. Python 3 standard library only.
+TEXT as the title of a step. With --services, it shows the web pages of the lab,
+as deploy saved them in SERVICES_FILE. Python 3 standard library only.
 """
 
+import json
 import sys
 import time
 
@@ -52,8 +55,23 @@ def read(path):
     return steps
 
 
+def services(path):
+    """The web pages of the lab: where to open them, and with which account."""
+    with open(path) as file:
+        saved = json.load(file)
+    rows = [("Page", "Address", "User", "Password")]
+    for page in saved["pages"]:
+        rows.append((page["title"], "https://%s:%s" % (saved["machine"], page["lan_port"]), page["user"], page["password"]))
+    widths = [max(len(row[column]) for row in rows) for column in range(4)]
+    for row in rows:
+        print("  " + "  ".join(cell.ljust(width) for cell, width in zip(row, widths)).rstrip(), flush=True)
+
+
 def main():
     rule = "=" * WIDTH
+    if len(sys.argv) == 3 and sys.argv[1] == "--services":
+        services(sys.argv[2])
+        return
     if len(sys.argv) == 3 and sys.argv[1] == "--title":
         print("\n%s\n  %s\n%s\n" % (rule, sys.argv[2], rule), flush=True)
         return

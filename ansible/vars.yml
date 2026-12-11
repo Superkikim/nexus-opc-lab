@@ -93,6 +93,53 @@ openstack_ips:
   first: "{{ internal_prefix }}.100"
   last: "{{ internal_prefix }}.199"
 
+# Port of OpenStack's web interface, on its public address.
+horizon_port: 443
+
+# The web pages of the lab, for people. The local network reaches each one on the
+# machine's own address, on its own port: the machine passes the connection on.
+# Nothing is added on the computer that runs deploy. See docs/security.md.
+#   address, port  where the page is, on the internal network: none for a page
+#                  of the machine itself
+#   lan_port       its port on the machine. 7140 to 7149 are not assigned by
+#                  IANA, and no common software uses them.
+#   user, password the account, and the name of its password in secrets.json
+web_pages:
+  - id: proxmox
+    title: Proxmox VE
+    what: The machine and its virtual machines
+    icon: "\U0001F5A5\uFE0F"
+    lan_port: "{{ proxmox_port }}"
+    user: "{{ admin_user }}"
+    password: opc_password
+  - id: grafana
+    title: Grafana
+    what: How the lab is doing, and its logs
+    icon: "\U0001F4C8"
+    address: "{{ vms[monitoring_vm].address }}"
+    port: "{{ grafana_port }}"
+    lan_port: 7140
+    user: "{{ admin_user }}"
+    password: grafana_password
+  - id: openstack
+    title: OpenStack
+    what: The private cloud, with its instances, networks and volumes
+    icon: "\u2601\uFE0F"
+    address: "{{ openstack_ips.api }}"
+    port: "{{ horizon_port }}"
+    lan_port: 7141
+    user: admin
+    password: openstack_password
+  - id: ceph
+    title: Ceph
+    what: The storage
+    icon: "\U0001F4BE"
+    address: "{{ vms[ceph_vms | first].address }}"
+    port: "{{ ceph_port }}"
+    lan_port: 7142
+    user: "{{ admin_user }}"
+    password: ceph_password
+
 # Monitoring: its versions, where it receives metrics and logs, and the dashboard
 # of the servers.
 prometheus_version: 3.16.0

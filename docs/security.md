@@ -21,7 +21,18 @@ ssh -F local_resources/data/ssh/config <machine address>
 
 The virtual machines also have an `opc` account, which only accepts the lab's key.
 
-The virtual machines, Ceph and OpenStack are on the internal network, and the machine is its router. Anyone on the local network can add a route to it, but only reaches what is meant for people:
+The virtual machines, Ceph and OpenStack are on the internal network, and the machine is its router. The local network reaches only what is meant for people: the lab's web pages. The machine passes each one on from its own address, on a port of its own:
+
+| Page | On the machine | Passed on to |
+|---|---|---|
+| Proxmox VE | 8006 | The machine itself |
+| Grafana | 7140 | The `monitoring` virtual machine, 443 |
+| OpenStack | 7141 | Its public address, `10.77.0.10`, 443 |
+| Ceph | 7142 | `ceph1`, 8443 |
+
+These ports, 7140 to 7149, are not assigned by IANA, and no common software uses them. They are in `web_pages`, in [`ansible/vars.yml`](../ansible/vars.yml), where the firewall and the report take them from.
+
+Anyone on the local network can also add a route to the internal network, and then reaches, besides these pages:
 
 | What | Where | Ports |
 |---|---|---|
@@ -31,6 +42,8 @@ The virtual machines, Ceph and OpenStack are on the internal network, and the ma
 | Ceph's web interface | `ceph1` and `ceph2` | 8443 |
 
 Ping also gets through, to any address. Nothing else of the internal network can be reached from the local network: not OpenStack's own services and databases, nor Prometheus and Loki. SSH to the virtual machines goes through the machine. The internal network itself reaches the local network and the Internet freely.
+
+`./deploy` adds no route on your computer.
 
 **A limit of the lab:** this filter only applies to the local network. OpenStack's instances are on the internal network, next to the lab's servers. An instance can reach OpenStack's own services and Ceph, and not all of them have a password. Run only instances you trust.
 

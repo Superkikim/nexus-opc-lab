@@ -1,10 +1,14 @@
 # Choose what the local network reaches on the internal network, through the
-# machine: only what is meant for people. Run once the virtual machines exist.
+# machine: only what is meant for people. The web pages are on the machine's own
+# address, each on its own port. Run once the virtual machines exist.
 # See docs/security.md.
 #
 # Variables:
 #   vms_file       the virtual machines, as OpenTofu created them
+#   services_file  local file where to save the web pages, for deploy
 #   ceph_port      port of Ceph's web interface
+#   proxmox_port   port of Proxmox VE's web interface
+#   admin_user     the administration account
 #   monitoring_vm  name of the monitoring virtual machine
 
 - name: Filter what the local network reaches
@@ -14,6 +18,12 @@
   vars_files: [vars.yml]
 
   tasks:
+    - name: Check that the web pages have each their own port
+      ansible.builtin.assert:
+        that: web_pages | map(attribute='lan_port') | unique | length == web_pages | length
+        fail_msg: "Two web pages have the same port: see web_pages in ansible/vars.yml."
+        quiet: true
+
     - name: Install nftables
       ansible.builtin.apt:
         name: nftables
@@ -21,10 +31,17 @@
 
     # Proxmox VE's firewall does not filter what the machine routes. This table
     # is apart from its rules, and from the NAT of the internal network.
-    - name: Let the local network reach OpenStack, its instances, Grafana and Ceph's web interface
+    - name: Pass the web pages to the local network, and let it reach OpenStack, its instances, Grafana and Ceph's web interface
       ansible.builtin.include_tasks: tasks/firewall.yml
       vars:
         firewall_rules: |
+          chain pages {
+              type nat hook prerouting priority dstnat; policy accept;
+          {% for page in web_pages if page.address is defined %}
+              iifname "{{ lan_bridge }}" tcp dport {{ page.lan_port }} dnat ip to {{ page.address }}:{{ page.port }}
+          {% endfor %}
+          }
+
           chain forward {
               type filter hook forward priority filter; policy accept;
               iifname "{{ lan_bridge }}" oifname "{{ internal_bridge }}" jump from_lan
@@ -38,3 +55,13 @@
               ip daddr { {{ ceph_mgrs | map('extract', vms, 'address') | join(', ') }} } tcp dport {{ ceph_port }} accept
               drop
           }
+
+    # What deploy shows at the end, and the report.
+    - name: Save the web pages
+      ansible.builtin.copy:
+        dest: "{{ services_file }}"
+        content: "{{ {'machine': inventory_hostname, 'pages': web_pages} | to_nice_json }}\n"
+        mode: "0600"
+      delegate_to: localhost
+      connection: local
+      become: false

@@ -20,7 +20,7 @@ ssh -F local_resources/data/ssh/config ceph1 sudo ceph -s
 
 Look for `HEALTH_OK`.
 
-Ceph also has a web interface, the dashboard. `./deploy` shows its address when it ends: `https://10.77.0.41:8443`, on `ceph1`. Accept its certificate. Your computer must be [connected to the lab](../workflow.md#reach-the-lab).
+Ceph also has a web interface, the dashboard. `./deploy` shows its address when it ends: `https://<machine address>:7142`, which leads to `ceph1`. Accept its certificate. If `ceph1` is not the active manager, the dashboard redirects to `ceph2`, which your computer cannot reach: use `ssh -D`, see [Reach the lab](../workflow.md#reach-the-lab).
 
 The user is `opc`. Its password is `ceph_password` in `secrets.json`, in the [data directory](../workflow.md#where-your-data-goes). It is set when the cluster is created: changing it in `secrets.json` later has no effect.
 

@@ -14,7 +14,7 @@ If it stops, run it again: it continues where it stopped.
 
 ## Check
 
-`./deploy` shows Grafana's address when it ends. Open it in a browser, and accept its certificate: your computer must be [connected to the lab](../workflow.md#reach-the-lab).
+`./deploy` shows Grafana's address when it ends: `https://<machine address>:7140`. Open it in a browser, and accept its certificate.
 
 The user is `opc`. Its password is `grafana_password` in `secrets.json`, in the [data directory](../workflow.md#where-your-data-goes).
 

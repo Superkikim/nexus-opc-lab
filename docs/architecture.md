@@ -74,7 +74,7 @@ The lab connects to an ordinary local network (LAN) through one network card. Th
 The machine is the router between the two:
 
 - It gives the internal network access to the Internet, through NAT.
-- Your computer reaches the internal network through it: `./deploy` adds the route.
+- Your computer reaches the lab's web pages through the machine's own address, each on its own port. Nothing is added on your computer. See [Reach the lab](workflow.md#reach-the-lab).
 - From the local network, it lets through only OpenStack's public address, the floating IPs, Grafana (port 443), Ceph's web interface (port 8443) and ping. See [Security](security.md#access).
 
 | Addresses | Use |

@@ -28,7 +28,7 @@ Your computer runs `./deploy`. It needs:
 - [ ] macOS or Linux. Not Windows.
 - [ ] `git`, `ssh` and `curl`
 - [ ] `python3`, with its `venv` module (package `python3-venv` on Debian and Ubuntu)
-- [ ] The right to use `sudo`: `./deploy` adds a route to the lab
+- [ ] The right to use `sudo`: nexus-seed may ask for your password, to write the USB key
 - [ ] Internet access
 - [ ] A firewall that lets nexus-seed's receiver accept incoming TCP connections, on ports 49152 to 65535. On macOS, allow `python3` when asked.
 - [ ] To stay on and awake during the whole run: turn off sleep
@@ -70,7 +70,6 @@ In this order:
 4. Type the code from your app on the machine.
 5. Read the machine report, then press Enter to install Debian.
 6. Only if the disks hold data: type `ERASE`.
-7. At the end, it may ask for your computer's password, to add the route to the lab.
 
 After the confirmation, nothing is asked until the end. A first run takes about an hour, mostly for OpenStack and Ceph. It depends on the machine and the Internet connection.
 
@@ -108,15 +107,24 @@ The USB key's step is not in it: it shows a QR code.
 
 ## Reach the lab
 
-The report gives the addresses of the lab's web pages. Most are on the lab's internal [network](architecture.md#network), and `./deploy` connects your computer to it. It may ask for your computer's password.
+The lab's web pages are on the machine's own address, each on its own port. **Nothing is added on your computer:** open them in a browser, and accept their certificates, which are the lab's own.
 
-On the internal network, your computer reaches only OpenStack, its instances, Grafana and Ceph's web interface. SSH to the virtual machines goes through the machine. See [Security](security.md#access).
+| Page | Address | Account |
+|---|---|---|
+| Proxmox VE | `https://<machine address>:8006` | `opc` |
+| Grafana | `https://<machine address>:7140` | `opc` |
+| OpenStack | `https://<machine address>:7141` | `admin` |
+| Ceph | `https://<machine address>:7142` | `opc` |
 
-After your computer restarts, connect it again:
+The report gives these addresses, with the machine's own, and the name of each password. SSH to the virtual machines goes through the machine: see [Security](security.md#access).
+
+Some things are not reachable this way: OpenStack's command line and API from your computer, the console of an instance, and what runs in the instances. For these, open a tunnel through the machine, which only lasts as long as the command runs:
 
 ```sh
-./deploy --connect
+ssh -F local_resources/data/ssh/config -D 1080 -N <machine address>
 ```
+
+Then tell the application to use `localhost:1080` as a SOCKS proxy: a browser, or `https_proxy=socks5h://localhost:1080` for a command.
 
 ## Turn it off and on
 

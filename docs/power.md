@@ -14,12 +14,6 @@ It takes a few minutes. The machine turns off by itself.
 
 Press the power button. Everything starts by itself. Allow about ten minutes before using OpenStack.
 
-Then, if your computer restarted in the meantime, [connect it again](workflow.md#reach-the-lab):
-
-```sh
-./deploy --connect
-```
-
 ## The order
 
 Each level needs those under it. The lab starts from the bottom, and stops from the top.
