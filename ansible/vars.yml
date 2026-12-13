@@ -189,7 +189,7 @@ sso_id: sso
 #   lan_port       its port on the machine. 7140 to 7149 are not assigned by
 #                  IANA, and no common software uses them. Ceph's is its own:
 #                  see above.
-#   user, password the account, and the name of its password in secrets.json
+#   user, password the account, and the name of its password: see scripts/vault
 #   path           where to start on the page, if not at its root
 web_pages:
   - id: proxmox
@@ -198,7 +198,7 @@ web_pages:
     icon: "\U0001F5A5\uFE0F"
     lan_port: "{{ proxmox_port }}"
     user: "{{ admin_user }}"
-    password: opc_password
+    password: proxmox_password
   - id: grafana
     title: Grafana
     what: How the lab is doing, and its logs

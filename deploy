@@ -32,11 +32,11 @@ readonly DEFAULT_NAME=nexus-opc-lab
 readonly SEED_USER=seed
 
 # The account that administers the machine and the virtual machines. It also
-# logs in to the web interfaces. Its password is opc_password, in secrets.json.
+# logs in to the web interfaces. Its passwords are in the vault: see scripts/vault.
 readonly ADMIN_USER=opc
 
 # The administrator of single sign-on, which the web interfaces accept. Its
-# password is sso_password, in secrets.json. Not the name of the account above,
+# password is in the vault. Not the name of the account above,
 # whose own logins stay, for the day single sign-on is down.
 readonly SSO_USER=labadmin
 
@@ -148,7 +148,7 @@ if [ ! -x nexus-seed/nexus-seed ]; then
     git submodule update --init nexus-seed || die "cannot download nexus-seed."
 fi
 
-# Ansible, in the project: nothing is installed on the computer itself.
+# Ansible, and the library of the vault, in the project: nothing is installed on the computer itself.
 venv=local_resources/venv
 if ! cmp -s ansible/requirements.txt "$venv/requirements.txt"; then
     printf 'Installing Ansible...\n'
@@ -203,25 +203,6 @@ Host *
     StrictHostKeyChecking yes
 EOF
 
-# The passwords, made once.
-secrets="$DATA_DIR/secrets.json"
-python3 - "$secrets" <<'EOF'
-import json, os, secrets, sys
-
-path = sys.argv[1]
-values = json.load(open(path)) if os.path.exists(path) else {}
-missing = [name for name in ("root_password", "opc_password", "ceph_password", "openstack_password", "grafana_password",
-                        "sso_password", "keycloak_password", "keycloak_database_password",
-                        "grafana_client_secret", "proxmox_client_secret",
-                        "keystone_client_secret") if name not in values]
-if missing:
-    values.update({name: secrets.token_urlsafe(18) for name in missing})
-    with open(path + ".new", "w") as file:
-        json.dump(values, file, indent=2)
-        file.write("\n")
-    os.replace(path + ".new", path)
-EOF
-
 # Ansible keeps its SSH sockets in a folder with a short path: it is limited.
 sockets="$(mktemp -d /tmp/lab.XXXXXX)"
 tunnel="$sockets/tunnel"   # deploy's own SSH connection, to Proxmox VE
@@ -241,6 +222,13 @@ export LAB_EVENTS="$events" LAB_VERBOSE="$verbose"
 trap 'finish $?' EXIT
 # Ctrl-C: end with the status that tells it, 130.
 trap 'exit 130' INT
+
+# The passwords, from the lab's vault: see scripts/vault. Ansible reads them from
+# files that only last as long as deploy.
+lab_secrets="$sockets/secrets.json"
+vault_password="$sockets/vault-password"
+"$venv/bin/python" scripts/vault open "$DATA_DIR" "$lab_secrets" "$vault_password" "$ADMIN_USER" "$SSO_USER" ||
+    die "cannot open the vault."
 
 export ANSIBLE_CONFIG="$PWD/ansible/ansible.cfg"
 export ANSIBLE_HOME="$PWD/local_resources/ansible"
@@ -424,7 +412,7 @@ playbook() {
     scripts/progress "$1" "$2" "${hosts%%,*}" "$LOG" &
     progress=$!
     "$venv/bin/ansible-playbook" -i "$hosts," -u "$2" --ssh-common-args="-F '$1'" \
-        -e "@$secrets" -e "$variables" "ansible/$3"
+        -e "@$lab_secrets" -e "$variables" "ansible/$3"
     stop_progress
 }
 
@@ -638,10 +626,14 @@ access() {
     scripts/report --services "$services_file"
     cat <<EOF
 
-  Passwords are in $secrets
-  Every page also takes $SSO_USER, through single sign-on: its password is
-  sso_password. It manages the other accounts, in Keycloak. The accounts above
-  stay, for the day single sign-on is down.
+  Passwords and keys are in the lab's vault, a KeePass database:
+    $DATA_DIR/vault.kdbx
+  Open it with KeePassXC: https://keepassxc.org/download/
+  Its password is vault_password in $DATA_DIR/secrets.json. Change it in
+  KeePassXC if you like: deploy then asks for it.
+  Every page also takes $SSO_USER, through single sign-on: it is the first
+  entry of the vault. It manages the other accounts, in Keycloak. The accounts
+  above stay, for the day single sign-on is down.
   On Proxmox VE, the realm is "sso" for $SSO_USER, "Linux PAM" for $ADMIN_USER.
   The browser warns about the certificates: they are the lab's own, accept them.
 
@@ -654,6 +646,10 @@ EOF
         printf '  Reserve the address %s on your DHCP server, or use --ip.\n' "$address"
     fi
 }
+
+# The keys and files made on the way, and the addresses, go into the vault.
+"$venv/bin/python" scripts/vault collect "$DATA_DIR" "$services_file" "$vault_password" ||
+    die "cannot complete the vault."
 
 succeeded=1
 access | report SUCCESS

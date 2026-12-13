@@ -1,1 +1,3 @@
 ansible-core==2.22.1
+# The lab's vault: see scripts/vault.
+pykeepass==4.2.0

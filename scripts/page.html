@@ -168,13 +168,24 @@ if (data.services) {
   for (const page of data.services.pages) {
     const url = "https://" + data.services.machine + ":" + page.lan_port + (page.path || "");
     const card = el("a", "card", "", el("div", "icon", page.icon || ""), el("h3", "", page.title), el("p", "", page.what || ""),
-      el("dl", "", "", el("dt", "", "Address"), el("dd", "", url), el("dt", "", "User"), el("dd", "", page.user), el("dt", "", "Password"), el("dd", "", page.password)));
+      el("dl", "", "", el("dt", "", "Address"), el("dd", "", url), el("dt", "", "User"), el("dd", "", page.user), el("dt", "", "In the vault"), el("dd", "", page.entry || page.password)));
     card.href = url;
     card.target = "_blank";
     card.rel = "noopener";
     $("cards").append(card);
   }
-  $("labnote").textContent = "Passwords are in secrets.json, in the data directory. The browser warns about the certificates: they are the lab's own, accept them.";
+  const download = (system, anchor) => {
+    const a = el("a", "", system);
+    a.href = "https://keepassxc.org/download/#" + anchor;
+    a.target = "_blank";
+    a.rel = "noopener";
+    return a;
+  };
+  $("labnote").append(
+    "Passwords and keys are in the lab's vault, a KeePass database: " + (data.services.vault || "vault.kdbx, in the data directory") + ". ",
+    "Its password is vault_password, in secrets.json next to it: change it if you like. Open the vault with KeePassXC, for ",
+    download("Windows", "windows"), ", ", download("Linux", "linux"), " or ", download("macOS", "mac"), ". ",
+    "The browser warns about the certificates: they are the lab's own, accept them.");
 } else {
   $("labnote").textContent = "This run did not get as far as opening the lab's pages.";
 }

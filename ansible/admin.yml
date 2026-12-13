@@ -4,7 +4,7 @@
 #
 # Variables:
 #   admin_user           the account
-#   opc_password         its password, for the Proxmox VE web interface: SSH
+#   proxmox_password     its password, for the Proxmox VE web interface: SSH
 #                        refuses it
 #   ssh_public_key_file  local file of the lab's public SSH key
 
@@ -26,7 +26,7 @@
     - name: Set its password
       ansible.builtin.command:
         cmd: chpasswd
-        stdin: "{{ admin_user }}:{{ opc_password }}"
+        stdin: "{{ admin_user }}:{{ proxmox_password }}"
       no_log: true
       changed_when: true
 
