@@ -29,12 +29,30 @@ Each level needs those under it. The lab starts from the bottom, and stops from 
 
 The number of Ceph virtual machines depends on the number of HDDs.
 
+## Inside a virtual machine
+
+Proxmox VE starts a virtual machine, not what runs in it: a service that starts too early reports an error, then recovers. So inside a virtual machine, a service starts only once what it needs answers, and stops before it. [`lab-wait-for`](../ansible/files/wait-for) does the waiting: it gives up after ten minutes.
+
+| Where | Starts after | Waits for |
+|---|---|---|
+| `controller`: MariaDB, RabbitMQ, the addresses and the load balancer | | Nothing |
+| `controller`: ProxySQL | the ones above | MariaDB |
+| `controller`: Keystone | ProxySQL | The database, RabbitMQ |
+| `controller`: the other services | Keystone | Keystone's answer |
+| `controller`: the scheduler of Nova | the other services | Placement's answer |
+| `compute`: the Nova service | | Keystone's and Nova's answers |
+| `monitoring`: OpenStack's exporter | | Keystone's answer: OpenStack starts after the monitoring |
+
+The services of OpenStack are Kolla-Ansible's containers, each with its systemd service: a service waits through a drop-in, `lab.conf`, next to it. The groups, and what each waits for, are `openstack_start`, in [`ansible/vars.yml`](../ansible/vars.yml). The exporter has its own service, `lab-openstack-exporter`.
+
+Kolla-Ansible starts the containers one role after the other: the install removes this waiting before it runs, and writes it back after.
+
 ## How the signal travels
 
 1. **The button** asks Debian, on the machine, to shut down.
 2. **Proxmox VE** asks the virtual machines to shut down, group by group, and waits for each group.
 3. **`compute`** first shuts down the instances, and waits for them.
-4. **In each virtual machine**, systemd stops the containers: OpenStack's, Ceph's, or those of monitoring.
+4. **In each virtual machine**, systemd stops the containers: OpenStack's, in the reverse order of its start, Ceph's, or those of monitoring.
 5. **The machine** turns off.
 
 At start, the same path in reverse. The instances that were running start again.

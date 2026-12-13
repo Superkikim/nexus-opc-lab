@@ -55,6 +55,12 @@
         mode: "0700"
 
     # See docs/power.md.
+    - name: Install what waits for the services OpenStack needs
+      ansible.builtin.copy:
+        src: files/wait-for
+        dest: /usr/local/sbin/lab-wait-for
+        mode: "0755"
+
     - name: Write how the instances shut down
       ansible.builtin.template:
         src: "{{ item.src }}"
@@ -316,6 +322,12 @@
         state: absent
       when: configuration is changed or compute_node.rc != 0
 
+    - name: Let Kolla-Ansible start the containers without waiting
+      ansible.builtin.include_tasks: tasks/start-order.yml
+      vars:
+        start_order: absent
+      when: configuration is changed or compute_node.rc != 0
+
     - name: Install OpenStack (up to an hour)
       ansible.builtin.shell:
         executable: /bin/bash
@@ -345,6 +357,12 @@
         dest: "{{ openstack_installed }}"
         content: ""
         mode: "0644"
+
+    # Not before: see tasks/start-order.yml.
+    - name: Make the containers wait for each other when the virtual machines start
+      ansible.builtin.include_tasks: tasks/start-order.yml
+      vars:
+        start_order: present
 
     # --- What the instances need -------------------------------------------
 

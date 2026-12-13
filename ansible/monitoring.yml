@@ -195,6 +195,29 @@
       retries: 30
       delay: 5
 
+    # --- The exporter of OpenStack -----------------------------------------
+
+    # OpenStack starts after the monitoring: the exporter waits for it.
+    - name: Install what waits for OpenStack
+      ansible.builtin.copy:
+        src: files/wait-for
+        dest: /usr/local/sbin/lab-wait-for
+        mode: "0755"
+
+    - name: Write how the exporter of OpenStack starts
+      ansible.builtin.template:
+        src: openstack-exporter.service.j2
+        dest: /etc/systemd/system/lab-openstack-exporter.service
+        mode: "0644"
+      register: exporter_service
+
+    - name: Start the exporter of OpenStack
+      ansible.builtin.systemd_service:
+        name: lab-openstack-exporter
+        state: "{{ 'restarted' if configuration is changed or access is changed or exporter_service is changed else 'started' }}"
+        enabled: true
+        daemon_reload: true
+
   handlers:
     # The containers start again by themselves.
     - name: Restart Docker

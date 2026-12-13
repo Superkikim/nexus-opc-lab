@@ -1,0 +1,21 @@
+# Written by nexus-opc-lab.
+[Unit]
+Description=OpenStack's exporter, started when OpenStack answers
+Wants=docker.service
+After=docker.service
+
+[Service]
+WorkingDirectory={{ monitoring_dir }}
+# Waiting is part of the start.
+TimeoutStartSec={{ start_wait + 30 }}
+ExecStartPre=/usr/local/sbin/lab-wait-for {{ start_wait }} {{ openstack_api }}:{{ openstack_ports.identity }}
+# The container's own logs go to the journal through Docker: not these.
+ExecStart=/usr/bin/docker compose --profile openstack up --force-recreate --no-deps openstack-exporter
+StandardOutput=null
+ExecStop=/usr/bin/docker compose --profile openstack stop openstack-exporter
+TimeoutStopSec=60
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

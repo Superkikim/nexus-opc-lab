@@ -1,0 +1,65 @@
+# Make OpenStack's containers wait for each other when their virtual machine
+# starts, and stop in the reverse order. Kolla-Ansible gives each container a
+# systemd service, and they all start at once: see docs/power.md.
+#
+# Kolla-Ansible starts the containers role after role. If they waited for each
+# other then, an install would wait for a service it has not started yet: it
+# removes this order before it runs, and writes it back after.
+#
+# Variables:
+#   start_order      "present" to write it, "absent" to remove it
+#   openstack_start  the groups of containers, and what they wait for
+
+- name: Remove what the containers wait for
+  ansible.builtin.file:
+    path: /etc/systemd/system/kolla-{{ item.1 }}-container.service.d
+    state: absent
+  loop: "{{ openstack_start | subelements('containers') }}"
+  loop_control:
+    label: "{{ item.0.vm }}: {{ item.1 }}"
+  delegate_to: "{{ item.0.vm }}"
+  when: start_order == 'absent'
+
+- name: Create the folders of what the containers wait for
+  ansible.builtin.file:
+    path: /etc/systemd/system/kolla-{{ item.1 }}-container.service.d
+    state: directory
+    mode: "0755"
+  loop: "{{ openstack_start | subelements('containers') }}"
+  loop_control:
+    label: "{{ item.0.vm }}: {{ item.1 }}"
+  delegate_to: "{{ item.0.vm }}"
+  when: start_order == 'present'
+
+# A container starts after those of the groups above it, and waits for what its
+# group needs. Stopping goes the other way.
+- name: Write what the containers wait for
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/kolla-{{ item.1 }}-container.service.d/lab.conf
+    content: |
+      # Written by nexus-opc-lab.
+      {% if earlier %}
+      [Unit]
+      After={% for name in earlier %}kolla-{{ name }}-container.service{{ ' ' if not loop.last }}{% endfor %}
+
+      {% endif %}
+      [Service]
+      # Waiting is part of the start.
+      TimeoutStartSec={{ start_wait + 30 }}
+      {% if item.0.waits %}
+      ExecStartPre=/usr/local/sbin/lab-wait-for {{ start_wait }} {{ item.0.waits | join(' ') }}
+      {% endif %}
+    mode: "0644"
+  vars:
+    earlier: "{{ openstack_start[:openstack_start.index(item.0)] | selectattr('vm', 'equalto', item.0.vm) | map(attribute='containers') | flatten }}"
+  loop: "{{ openstack_start | subelements('containers') }}"
+  loop_control:
+    label: "{{ item.0.vm }}: {{ item.1 }}"
+  delegate_to: "{{ item.0.vm }}"
+  when: start_order == 'present'
+
+- name: Load the new order
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  delegate_to: "{{ item }}"
+  loop: "{{ openstack_start | map(attribute='vm') | unique }}"

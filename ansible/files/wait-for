@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Wait until what a service needs answers. Installed as lab-wait-for, and run
+# before the service starts: see docs/power.md.
+#
+# Usage: lab-wait-for SECONDS TARGET...
+#
+# A TARGET is HOST:PORT (a connection opens), or an https:// address (it answers
+# with anything but an error of the server). Fails if one does not answer in time.
+
+set -u
+
+if [ "$#" -lt 2 ]; then
+    echo "Usage: lab-wait-for SECONDS TARGET..." >&2
+    exit 2
+fi
+
+readonly TIMEOUT=$1
+shift
+
+# How long to wait between two tries, and for one try.
+readonly PAUSE=2
+readonly TRY=5
+
+answers() {
+    local target=$1 code
+    case $target in
+        http://* | https://*)
+            code=$(curl --silent --insecure --output /dev/null --max-time "$TRY" --write-out '%{http_code}' "$target") || return 1
+            [ "$code" -ge 200 ] && [ "$code" -lt 500 ]
+            ;;
+        *)
+            timeout "$TRY" bash -c 'exec 3<>"/dev/tcp/$1/$2"' _ "${target%:*}" "${target##*:}" 2>/dev/null
+            ;;
+    esac
+}
+
+deadline=$((SECONDS + TIMEOUT))
+for target in "$@"; do
+    until answers "$target"; do
+        if [ "$SECONDS" -ge "$deadline" ]; then
+            echo "lab-wait-for: $target does not answer after $TIMEOUT seconds" >&2
+            exit 1
+        fi
+        sleep "$PAUSE"
+    done
+done

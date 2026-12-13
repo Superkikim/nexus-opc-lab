@@ -62,6 +62,59 @@ power_order:
 # Seconds OpenStack's instances have to shut down, within the compute node's.
 instances_stop: 300
 
+# Inside a virtual machine, a service starts only once what it needs answers
+# (lab-wait-for, from files/wait-for), and stops before it. It waits this long:
+# longer than the lab takes to start, so that a late start is not a failure.
+start_wait: 600
+
+# The ports they wait for, and OpenStack's public address.
+openstack_ports: { database: 3306, queue: 5672, identity: 5000, compute: 8774, placement: 8780 }
+openstack_api: "https://{{ openstack_ips.api }}"
+
+# OpenStack's containers that wait, in the order they start. Each one starts after
+# the groups above it on the same virtual machine, and stops before them. The
+# containers not listed here need nothing.
+#   waits  what a group needs before it starts
+openstack_start:
+  - vm: "{{ controller_vm }}"
+    containers: [keepalived, haproxy, mariadb, rabbitmq, memcached]
+    waits: []
+  # ProxySQL checks MariaDB as soon as it starts.
+  - vm: "{{ controller_vm }}"
+    containers: [proxysql]
+    waits: ["{{ vms[controller_vm].address }}:{{ openstack_ports.database }}"]
+  - vm: "{{ controller_vm }}"
+    containers: [keystone]
+    waits:
+      - "{{ openstack_ips.internal }}:{{ openstack_ports.database }}"
+      - "{{ vms[controller_vm].address }}:{{ openstack_ports.queue }}"
+  - vm: "{{ controller_vm }}"
+    containers:
+      - placement_api
+      - glance_api
+      - cinder_api
+      - cinder_scheduler
+      - cinder_volume
+      - neutron_server
+      - neutron_rpc_server
+      - neutron_periodic_worker
+      - neutron_ovn_maintenance_worker
+      - nova_api
+      - nova_conductor
+      - nova_metadata
+      - nova_novncproxy
+      - horizon
+    waits: ["{{ openstack_api }}:{{ openstack_ports.identity }}"]
+  # It looks for Placement as soon as it starts.
+  - vm: "{{ controller_vm }}"
+    containers: [nova_scheduler]
+    waits: ["{{ openstack_api }}:{{ openstack_ports.placement }}"]
+  - vm: "{{ compute_vm }}"
+    containers: [nova_compute]
+    waits:
+      - "{{ openstack_api }}:{{ openstack_ports.identity }}"
+      - "{{ openstack_api }}:{{ openstack_ports.compute }}"
+
 # Ceph, and its installer: https://docs.ceph.com/en/latest/releases/
 ceph_version: 20.2.5
 cephadm_sha256: 4cc603527d44ad8e753e1ed8a8e65cdcc05584fed74d1407425e0ae17ae13f55

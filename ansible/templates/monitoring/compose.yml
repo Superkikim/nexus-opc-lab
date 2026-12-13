@@ -32,7 +32,10 @@ services:
     restart: always
 
   # The metrics of OpenStack. It asks for some that OpenStack does not have here.
+  # It starts with lab-openstack-exporter, once OpenStack answers: OpenStack starts
+  # after the monitoring (see docs/power.md).
   openstack-exporter:
+    profiles: [openstack]
     image: ghcr.io/openstack-exporter/openstack-exporter:[[ openstack_exporter_version ]]
     # It also needs this to trust OpenStack's certificate, as it does not always
     # use the one in its configuration.
@@ -49,7 +52,7 @@ services:
       - [[ cloud_name ]]
     user: "[[ exporter_uid ]]"
     volumes: ["./openstack:[[ exporter_ca | dirname ]]:ro"]
-    restart: always
+    restart: "no"
 
   # To see them.
   grafana:
