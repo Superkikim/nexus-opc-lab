@@ -1,14 +1,14 @@
-# Step 3: Install Ceph
+# Step 4: Install Ceph
 
 **Result:** a storage cluster, ready for OpenStack.
 
 ## Before you start
 
-- [ ] [Step 2](virtual-machines.md) is done
+- [ ] [Step 3](identity.md) is done
 
 ## Run
 
-Nothing to run: `./deploy` continues from step 2.
+Nothing to run: `./deploy` continues from step 3.
 
 If it stops, run it again: it continues where it stopped.
 
@@ -20,11 +20,13 @@ ssh -F local_resources/data/ssh/config ceph1 sudo ceph -s
 
 Look for `HEALTH_OK`.
 
-Ceph also has a web interface, the dashboard. `./deploy` shows its address when it ends: `https://<machine address>:7142`, which leads to `ceph1`. Accept its certificate. If `ceph1` is not the active manager, the dashboard redirects to `ceph2`, which your computer cannot reach: use `ssh -D`, see [Reach the lab](../workflow.md#reach-the-lab).
+Ceph also has a web interface, the dashboard. `./deploy` shows its address when it ends: `https://<machine address>:8443`, which leads to `ceph1`. Accept its certificate. If `ceph1` is not the active manager, the dashboard redirects to `ceph2`, which your computer cannot reach: use `ssh -D`, see [Reach the lab](../workflow.md#reach-the-lab).
 
-The user is `opc`. Its password is `ceph_password` in `secrets.json`, in the [data directory](../workflow.md#where-your-data-goes). It is set when the cluster is created: changing it in `secrets.json` later has no effect.
+It sends you to [single sign-on](identity.md): sign in as `labadmin`.
 
-If the page does not load, use `ceph2`'s address: `https://10.77.0.42:8443`. The dashboard runs on `ceph1` or `ceph2`, and moves to the other if one stops.
+Ceph also keeps its own account, for the day Keycloak is down: see [Get in without single sign-on](identity.md#get-in-without-single-sign-on). Its user is `opc`. Its password is `ceph_password` in `secrets.json`, in the [data directory](../workflow.md#where-your-data-goes). It is set when the cluster is created: changing it in `secrets.json` later has no effect.
+
+If the page does not load, use `ceph2`'s address: `https://10.77.0.42:8443`, through `ssh -D`: single sign-on only works through the machine's address. The dashboard runs on `ceph1` or `ceph2`, and moves to the other if one stops.
 
 ## What is created
 

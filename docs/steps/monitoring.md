@@ -4,7 +4,7 @@
 
 ## Before you start
 
-- [ ] [Step 5](identity.md) is done
+- [ ] [Step 5](openstack.md) is done
 
 ## Run
 

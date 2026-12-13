@@ -49,4 +49,4 @@ OpenTofu never erases a virtual machine. To rebuild one, remove it in Proxmox VE
 
 ---
 
-Next: [Install Ceph](ceph.md)
+Next: [Install single sign-on](identity.md)

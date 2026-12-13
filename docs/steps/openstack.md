@@ -1,14 +1,14 @@
-# Step 4: Install OpenStack
+# Step 5: Install OpenStack
 
 **Result:** a private cloud, where you can start virtual machines: *instances*.
 
 ## Before you start
 
-- [ ] [Step 3](ceph.md) is done
+- [ ] [Step 4](ceph.md) is done
 
 ## Run
 
-Nothing to run: `./deploy` continues from step 3. This is the longest step: up to an hour.
+Nothing to run: `./deploy` continues from step 4. This is the longest step: up to an hour.
 
 If it stops, run it again: it continues where it stopped.
 
@@ -16,7 +16,7 @@ If it stops, run it again: it continues where it stopped.
 
 `./deploy` shows OpenStack's address when it ends: `https://<machine address>:7141`. Open it in a browser, and accept its certificate: the login page appears.
 
-The user is `admin`. Its password is `openstack_password` in `secrets.json`, in the [data directory](../workflow.md#where-your-data-goes).
+Choose **Single sign-on**, and sign in as [`labadmin`](identity.md). OpenStack also keeps its own account: choose **Keystone Credentials**, the user is `admin`, and its password is `openstack_password` in `secrets.json`, in the [data directory](../workflow.md#where-your-data-goes).
 
 There is also a command line, on the controller:
 
@@ -66,7 +66,7 @@ In the web interface, or with the `openstack` command:
 
    Neutron uses OVN (Open Virtual Network): part of it runs on `compute`, next to the instances.
 
-3. Ansible creates what the instances need.
+3. Ansible creates what the instances need, and the [groups of single sign-on](identity.md#add-a-person), with their roles in the `admin` project.
 
 When the machine shuts down, the instances shut down first. They start again with it: see [Power off and on](../power.md).
 
@@ -74,4 +74,4 @@ If you [rebuild](virtual-machines.md#how-it-works) `compute`, the next `./deploy
 
 ---
 
-Next: [Install single sign-on](identity.md)
+Next: [Install monitoring](monitoring.md)
