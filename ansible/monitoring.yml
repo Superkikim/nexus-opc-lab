@@ -10,6 +10,9 @@
 #   log               log of the long tasks
 #   grafana_password  password of Grafana
 #   monitoring_vm     name of the monitoring virtual machine
+#   identity_vm       name of the single sign-on virtual machine
+#   sso_user          the administrator of single sign-on
+#   grafana_client_secret  what Grafana shows to single sign-on
 
 - name: Install Prometheus, Loki and Grafana
   hosts: "{{ monitoring_vm }}"
@@ -24,9 +27,6 @@
     # The users in the containers.
     grafana_uid: "472"
     exporter_uid: "65534"
-    # The machine is the only host that is not a virtual machine: deploy gives
-    # its address.
-    machine_address: "{{ groups.all | difference(vms.keys()) | first }}"
     # OpenStack's certificate, as the OpenStack exporter sees it.
     exporter_ca: /etc/openstack/ca.pem
     plugins_dir: "{{ monitoring_dir }}/grafana/plugins"
@@ -99,7 +99,20 @@
         - { src: dashboards.yml, dest: grafana/provisioning/dashboards/lab.yml }
       register: configuration
 
-    - name: Configure access to OpenStack and Grafana's password
+    - name: Read single sign-on's certificate
+      ansible.builtin.slurp:
+        src: /opt/identity/certificate/{{ machine_address }}/cert.pem
+      delegate_to: "{{ identity_vm }}"
+      register: sso_certificate
+
+    - name: Let Grafana trust single sign-on
+      ansible.builtin.copy:
+        dest: "{{ certificate_dir }}/sso.pem"
+        content: "{{ sso_certificate.content | b64decode }}"
+        mode: "0644"
+      register: sso_trust
+
+    - name: Configure access to OpenStack and Grafana's secrets
       ansible.builtin.copy:
         dest: "{{ monitoring_dir }}/{{ item.dest }}"
         content: "{{ item.content }}"
@@ -108,7 +121,7 @@
       loop:
         - { dest: openstack/clouds.yaml, content: "{{ clouds | to_nice_yaml }}", owner: "{{ exporter_uid }}" }
         - { dest: openstack/ca.pem, content: "{{ lookup('file', openstack_ca) }}\n", owner: "{{ exporter_uid }}" }
-        - { dest: grafana.env, content: "GF_SECURITY_ADMIN_PASSWORD={{ grafana_password }}\n", owner: root }
+        - { dest: grafana.env, content: "GF_SECURITY_ADMIN_PASSWORD={{ grafana_password }}\nGF_AUTH_GENERIC_OAUTH_CLIENT_SECRET={{ grafana_client_secret }}\n", owner: root }
       vars:
         clouds: "{{ lookup('file', openstack_clouds) | from_yaml | combine({'clouds': {cloud_name: {'cacert': exporter_ca}}}, recursive=true) }}"
       register: access
@@ -200,7 +213,7 @@
         {{ log_task }}
         cd {{ monitoring_dir }}
         docker compose --progress plain pull
-        docker compose --progress plain up -d --remove-orphans {{ '--force-recreate' if configuration is changed or access is changed or plugin_unpacked is changed else '' }}
+        docker compose --progress plain up -d --remove-orphans {{ '--force-recreate' if configuration is changed or access is changed or plugin_unpacked is changed or sso_trust is changed else '' }}
       changed_when: false
 
     - name: Wait until they answer
