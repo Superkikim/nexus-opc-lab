@@ -199,6 +199,11 @@ prometheus_version: 3.16.0
 loki_version: 3.7.11
 grafana_version: 13.3.3
 openstack_exporter_version: 2.0.0-alpha
+# The Grafana plugin that draws the plan of the lab:
+# https://grafana.com/grafana/plugins/marcusolsson-dynamictext-panel/
+business_text_plugin: marcusolsson-dynamictext-panel
+business_text_version: 6.3.1
+business_text_sha256: ed6f7e8b07fa6bc6922c3e6a41948408833bb0c60a2a867579437048718dc5d5
 alloy_version: 1.22.0
 alloy_sha256: 29ca37327c02e30ff7cc3a1e0ff3779217f26092a1adc29ff4738f6a9e4370e3
 prometheus_port: 9090
@@ -213,6 +218,14 @@ servers_dashboard:
   uid: rYdddlPWk
   revision: 46
   sha256: e58ddc5dc535d4c901f94da9648bc3e3d5ae7b6f78e98e185bce8b289961cea3
+
+# The description of the machine's disks, volumes and network cards, for the plan
+# of the lab: where the collector writes it for the agent, and how often.
+inventory_dir: /var/lib/lab-inventory
+inventory_seconds: 30
+
+# The sources of metrics: the servers, Ceph and OpenStack.
+metric_sources: "{{ groups.all | length + ceph_mgrs | length + ceph_vms | length + 1 }}"
 
 # The dashboards the plan of the lab opens, by their identifier in Grafana. Those
 # of Ceph come with Ceph.

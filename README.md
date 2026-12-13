@@ -35,7 +35,7 @@ The goal is an automated deployment, from bare metal to a Kubernetes cluster rea
 - [Ceph](https://ceph.io)
 - [OpenStack](https://www.openstack.org), installed with [Kolla-Ansible](https://docs.openstack.org/kolla-ansible/latest/)
 - [OpenTofu](https://opentofu.org) and [Ansible](https://www.ansible.com)
-- [Prometheus](https://prometheus.io), [Loki](https://grafana.com/oss/loki/), [Grafana](https://grafana.com/oss/grafana/) and [Alloy](https://grafana.com/docs/alloy/latest/)
+- [Prometheus](https://prometheus.io), [Loki](https://grafana.com/oss/loki/), [Grafana](https://grafana.com/oss/grafana/) with its [Business Text](https://grafana.com/grafana/plugins/marcusolsson-dynamictext-panel/) plugin, and [Alloy](https://grafana.com/docs/alloy/latest/)
 - [nexus-seed](https://github.com/Superkikim/nexus-seed)
 
 Exact versions are pinned in the code, mostly in [`ansible/vars.yml`](ansible/vars.yml).

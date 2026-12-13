@@ -1,0 +1,98 @@
+/* The look of the plan of the lab: see lab-panel.js. Written by nexus-opc-lab. */
+
+.lab { position: relative; display: flex; flex-direction: column; gap: 8px; font-size: 12px; line-height: 1.35; }
+.lab.dark { --text: #e6e7ea; --faint: #a9adb6; --box: #1b1d23; --line: #474b55; }
+.lab.light { --text: #1f2126; --faint: #5c616b; --box: #ffffff; --line: #c6c9cf; }
+.lab { color: var(--text); }
+.lab * { box-sizing: border-box; }
+.lab .title { font-weight: 700; display: flex; align-items: center; gap: 6px; }
+.lab .sub, .lab .value { color: var(--faint); font-size: 11px; }
+.lab [data-menu] { cursor: pointer; }
+.lab [data-menu]:hover { filter: brightness(1.18); }
+
+.lab .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; display: inline-block; }
+.lab .dot.s0 { background: #37c25a; }
+.lab .dot.s1 { background: #ff9830; }
+.lab .dot.s2 { background: #f2495c; }
+.lab .dot.s3 { background: #6b707a; }
+.lab .legend { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 14px; color: var(--faint); font-size: 11px; }
+.lab .legend span { display: flex; align-items: center; gap: 5px; }
+
+.lab .stack { display: flex; gap: 8px; align-items: stretch; }
+.lab .layers { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.lab .layer, .lab aside {
+  border: 1px solid color-mix(in srgb, var(--c) 80%, transparent); border-radius: 6px;
+  background: color-mix(in srgb, var(--c) 10%, transparent); padding: 8px;
+}
+.lab .layer { display: flex; gap: 8px; }
+.lab .layer > header { width: 140px; flex: none; padding: 2px 4px; }
+.lab .layer > header .title { font-size: 14px; }
+.lab .body { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.lab .layer.soon { border-style: dashed; opacity: 0.55; }
+.lab aside { width: 170px; flex: none; display: flex; flex-direction: column; gap: 8px; }
+.lab aside > .title { font-size: 14px; }
+.lab aside .chip { flex: none; }
+
+.lab .box { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+.lab .chip { flex: 1 1 150px; background: color-mix(in srgb, var(--c) 22%, transparent); border-color: color-mix(in srgb, var(--c) 80%, transparent); }
+.lab .chip .value { margin-top: 6px; }
+.lab .tank, .lab .network { background: var(--box); }
+.lab .tank > div { position: relative; }
+.lab .tank .big { font-size: 20px; font-weight: 700; text-align: center; padding: 4px 0; }
+.lab .tank.disk { flex: 1 1 130px; max-width: 190px; }
+.lab .tank.pool { flex: 1 1 300px; }
+.lab .tank.wide { flex: 1 1 200px; }
+.lab .tank.wide .big { font-size: 30px; padding: 14px 0; }
+
+/* The liquid, with a wave that moves on its surface. */
+.lab .liquid { position: absolute; left: 0; right: 0; bottom: 0; min-height: 2px; background: rgba(61, 132, 214, 0.42); transition: height 1s; }
+.lab .liquid::before {
+  content: ""; position: absolute; left: 0; right: 0; top: -5px; height: 5px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='5'%3E%3Cpath d='M0 5 Q10 -3 20 5 T40 5Z' fill='%233d84d6' fill-opacity='0.42'/%3E%3C/svg%3E") repeat-x;
+  animation: lab-wave 4s linear infinite;
+}
+.lab .liquid.high { background: rgba(255, 152, 48, 0.45); }
+.lab .liquid.high::before { filter: hue-rotate(175deg) saturate(1.6); }
+.lab .liquid.full { background: rgba(242, 73, 92, 0.45); }
+.lab .liquid.full::before { filter: hue-rotate(140deg) saturate(1.6); }
+@keyframes lab-wave { to { background-position-x: 40px; } }
+@media (prefers-reduced-motion: reduce) { .lab .liquid::before { animation: none; } }
+
+.lab .vm { flex: 1 1 100px; background: color-mix(in srgb, var(--c) 18%, transparent); }
+.lab .gauges { display: flex; gap: 6px; margin-top: 6px; }
+.lab .gauge { flex: 1; position: relative; height: 46px; overflow: hidden; border: 1px solid var(--line); border-radius: 4px; background: var(--box); }
+.lab .gauge span:last-child { position: absolute; left: 0; right: 0; bottom: 2px; text-align: center; font-size: 10px; }
+
+.lab .storage { flex: 1; display: flex; flex-direction: column; gap: 5px; }
+.lab .row { display: flex; gap: 4px; align-items: stretch; }
+.lab .row > b { width: 90px; flex: none; display: flex; align-items: center; gap: 6px; font-size: 11px; }
+.lab .row.mirror { border: 2px solid var(--c); border-radius: 6px; padding: 4px; }
+.lab .row.mirror > b { width: 86px; }
+.lab .segment {
+  position: relative; overflow: hidden; flex-basis: 0; min-width: 90px; height: 28px; padding: 6px 8px;
+  border: 1px solid color-mix(in srgb, var(--c) 70%, transparent); border-radius: 4px; background: var(--box);
+}
+.lab .segment span:last-child { position: relative; white-space: nowrap; font-size: 11px; }
+
+.lab .layer > .body > .line { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 8px; }
+.lab .network { flex: 3 1 420px; }
+.lab .card { display: flex; align-items: center; gap: 10px; padding: 3px 8px; margin-top: 4px; border: 1px solid var(--line); border-radius: 4px; }
+.lab .card b { min-width: 60px; }
+.lab .card span { color: var(--faint); font-size: 11px; }
+.lab .card span.rate { margin-left: auto; color: var(--text); }
+.lab .card.s3 { opacity: 0.55; }
+
+.lab .menu {
+  position: absolute; z-index: 10; min-width: 210px; padding: 8px 0; border-radius: 6px;
+  background: var(--box); border: 1px solid var(--line); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+.lab .menu[hidden] { display: none; }
+.lab .menu .title { padding: 0 14px 4px; }
+.lab .menu a { display: block; padding: 4px 14px; color: #6e9fff; }
+.lab .menu a:hover { background: rgba(110, 159, 255, 0.15); }
+
+@media (max-width: 900px) {
+  .lab .stack { flex-direction: column; }
+  .lab aside { width: auto; flex-direction: row; flex-wrap: wrap; }
+  .lab .layer { flex-direction: column; }
+}

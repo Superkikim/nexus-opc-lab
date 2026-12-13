@@ -73,6 +73,7 @@ services:
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/etc/grafana/dashboards:ro
+      - ./grafana/plugins/[[ business_text_plugin ]]:/var/lib/grafana/plugins/[[ business_text_plugin ]]:ro
       - ./certificate:/etc/grafana/certificate:ro
       - grafana:/var/lib/grafana
     restart: always

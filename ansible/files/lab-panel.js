@@ -1,0 +1,415 @@
+// The plan of the lab, drawn by Grafana's Business Text panel. Written by
+// nexus-opc-lab.
+//
+// lab_plan (ansible/filter_plugins/lab_plan.py) puts CONFIG above this script,
+// and gives the queries it reads. The panel runs it each time the data change,
+// with "context".
+
+const OK = 0, WARNING = 1, DOWN = 2, UNUSED = 3;
+const root = context.element.querySelector('.lab');
+
+// --- The data ----------------------------------------------------------------
+
+// The result of each query: a list of { l: labels, v: value }.
+const data = {};
+for (const frame of context.panelData.series) {
+  const field = frame.fields.find((f) => f.type !== 'time');
+  if (field && field.values.length) {
+    const value = field.values[field.values.length - 1];
+    (data[frame.refId] ||= []).push({ l: field.labels || {}, v: Number(value) });
+  }
+}
+
+const all = (query, match = {}) =>
+  (data[query] || []).filter((s) => Object.entries(match).every(([key, value]) => s.l[key] === value));
+const one = (query, match) => all(query, match)[0]?.v;
+const sum = (samples) => samples.reduce((total, s) => total + s.v, 0);
+// The metrics of the collector, lab-inventory.
+const lab = (name, match = {}) => all('inventory', { __name__: `lab_${name}`, ...match });
+
+const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true });
+const esc = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const percent = (used, total) => (total > 0 && used !== undefined ? (100 * used) / total : undefined);
+// A share that is not nothing never shows as 0.
+const round = (value) => (value === undefined ? '?' : value > 0 && value < 1 ? '<1' : Math.round(value));
+
+// Sizes as their makers give them for disks (powers of 1000), and as the system
+// shows them for memory and volumes (powers of 1024).
+function size(bytes, base = 1024) {
+  if (!Number.isFinite(bytes)) return '?';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
+  let unit = 0;
+  while (bytes >= base && unit < units.length - 1) {
+    bytes /= base;
+    unit += 1;
+  }
+  return `${bytes < 10 && unit > 1 ? bytes.toFixed(1) : Math.round(bytes)} ${units[unit]}`;
+}
+
+const machine = all('up', { role: 'machine' })[0]?.l.instance || 'machine';
+
+function serverState(name) {
+  if (one('up', { instance: name }) !== 1) return DOWN;
+  const about = all('alerts').some((s) => s.l.where === name || (s.l.where || '').startsWith(`${name},`));
+  return about ? WARNING : OK;
+}
+
+// --- The links ---------------------------------------------------------------
+
+const link = (title, url) => ({ title, url });
+const dashboard = (title, uid, query = '') => link(title, `/d/${uid}${query}`);
+const logs = (title, expr) => {
+  const pane = {
+    datasource: 'loki',
+    queries: [{ refId: 'A', datasource: { type: 'loki', uid: 'loki' }, expr }],
+    range: { from: 'now-1h', to: 'now' },
+  };
+  return link(title, `/explore?schemaVersion=1&panes=${encodeURIComponent(JSON.stringify({ logs: pane }))}`);
+};
+const metrics = (name, title = 'Its metrics') =>
+  dashboard(title, CONFIG.dashboards.server, `?var-job=server&var-nodename=${name}&var-node=${name}`);
+const inProxmox = (vm) =>
+  link('Manage in Proxmox VE', `${CONFIG.pages.proxmox}/#v1:0:=qemu%2F${CONFIG.vms[vm].id}`);
+
+const menus = {
+  proxmox: [link('Manage in Proxmox VE', CONFIG.pages.proxmox), metrics(machine), logs('Its logs', `{host="${machine}"}`)],
+  ceph: [
+    link('Manage in Ceph', CONFIG.pages.ceph),
+    dashboard('The cluster', CONFIG.dashboards.ceph_cluster),
+    dashboard('Its disks', CONFIG.dashboards.ceph_disks),
+    dashboard('Its pools', CONFIG.dashboards.ceph_pools),
+  ],
+  openstack: [link('Manage in OpenStack', CONFIG.pages.openstack), logs('Its logs', '{source="openstack"}')],
+  machine: [metrics(machine, 'The machine’s metrics'), logs('The machine’s logs', `{host="${machine}"}`)],
+  logs: [logs('All the logs', '{host=~".+"}')],
+  errors: [logs('The errors', '{host=~".+"} | detected_level=~"error|critical|fatal"')],
+  servers: [dashboard('All the servers', CONFIG.dashboards.server)],
+  problems: [link('The rules that find them', '/alerting/list')],
+};
+
+// --- The pieces --------------------------------------------------------------
+
+const dot = (state) => (state === undefined ? '' : `<i class="dot s${state}"></i>`);
+
+// The attributes of an element that opens a menu of links when clicked.
+function clickable(key, links) {
+  if (!links) return '';
+  menus[key] = links;
+  return ` data-menu="${esc(key)}" tabindex="0"`;
+}
+
+// The liquid in a tank: orange when it is almost full, then red.
+function liquid(value) {
+  if (value === undefined) return '';
+  const level = value >= 90 ? ' full' : value >= 80 ? ' high' : '';
+  return `<span class="liquid${level}" style="height:${Math.min(100, value).toFixed(1)}%"></span>`;
+}
+
+function chip(title, value, state, key, links) {
+  return `<div class="box chip"${clickable(key, links)}><div class="title">${dot(state)}${esc(title)}</div>
+    <div class="value">${esc(value)}</div></div>`;
+}
+
+function tank(title, { sub = '', big = '', foot = '', fill, state, key, links, kind = '' }) {
+  return `<div class="box tank ${kind}"${clickable(key, links)}>${liquid(fill)}
+    <div class="title">${dot(state)}${esc(title)}</div><div class="sub">${esc(sub)}</div>
+    <div class="big">${esc(big)}</div><div class="sub">${esc(foot)}</div></div>`;
+}
+
+function layer(name, color, { sub = '', state, links, body, kind = '' }) {
+  return `<section class="layer ${kind}" style="--c:${color}">
+    <header${clickable(name, links)}><div class="title">${dot(state)}${esc(name)}</div>
+    <div class="sub">${esc(sub)}</div></header><div class="body">${body}</div></section>`;
+}
+
+// --- The disks ---------------------------------------------------------------
+
+const mirrorsMissing = sum(all('mirror_missing'));
+
+const disks = lab('disk_bytes').map((s) => {
+  const given = lab('disk_vm', { disk: s.l.disk })[0]?.l;
+  const parts = lab('part_bytes', { disk: s.l.disk }).sort((a, b) => a.l.order - b.l.order);
+  const order = given?.vm || parts.find((p) => p.l.use === 'group')?.l.group || s.l.disk;
+  return { name: s.l.disk, kind: s.l.kind, model: s.l.model, bytes: s.v, vm: given?.vm, parts, order };
+});
+disks.sort((a, b) => b.kind.localeCompare(a.kind) || natural(a.order, b.order) || natural(a.name, b.name));
+const count = {};
+for (const disk of disks) {
+  count[disk.kind] = (count[disk.kind] || 0) + 1;
+  disk.label = `${disk.kind.toUpperCase()} ${count[disk.kind]}`;
+}
+
+// Ceph's daemons on a virtual machine's disks of one kind: used, total, state.
+function osds(vm, kind) {
+  const found = all('osd_meta', { hostname: vm, device_class: kind }).map((s) => s.l.ceph_daemon);
+  if (!found.length) return undefined;
+  const total = (query) => sum(found.map((daemon) => ({ v: one(query, { ceph_daemon: daemon }) || 0 })));
+  return {
+    used: total('osd_used'),
+    total: total('osd_total'),
+    state: found.every((daemon) => one('osd_up', { ceph_daemon: daemon }) === 1) ? OK : DOWN,
+  };
+}
+
+// The space used in a partition, as far as the metrics tell.
+function partUsed(disk, part) {
+  if (part.l.use === 'filesystem') return lab('part_used_bytes', { part: part.l.part })[0]?.v || 0;
+  if (part.l.use === 'mirror') {
+    const group = lab('mirror_bytes', { mirror: part.l.group })[0]?.l.group;
+    return sum(lab('volume_used_bytes', { group }));
+  }
+  // Volumes given to virtual machines: Ceph's journals take all of theirs, and
+  // its SSD disks what Ceph has written.
+  return lab('vm_disk_bytes', { group: part.l.group }).reduce(
+    (total, v) => total + (v.l.role === 'journal' ? v.v : osds(v.l.vm, disk.kind)?.used || 0), 0);
+}
+
+function diskTile(disk) {
+  let fill, state = OK;
+  if (disk.vm) {
+    const ceph = osds(disk.vm, disk.kind);
+    fill = percent(ceph?.used, ceph?.total);
+    state = ceph ? ceph.state : UNUSED;
+  } else if (disk.parts.length) {
+    fill = percent(sum(disk.parts.map((part) => ({ v: partUsed(disk, part) }))), disk.bytes);
+    if (disk.parts.some((p) => p.l.use === 'mirror') && mirrorsMissing > 0) state = WARNING;
+  } else {
+    state = UNUSED;
+  }
+  // An NVMe drive's sensor has the name of its controller, without the namespace.
+  const temperature = all('temperature').find((s) => disk.name.startsWith(`${s.l.chip.replace('nvme_', '')}n`))?.v;
+  const rate = one('disk_rate', { device: disk.name });
+  const foot = [temperature && `${Math.round(temperature)} °C`, rate !== undefined && `${size(rate, 1000)}/s`];
+  const links = disk.vm
+    ? [inProxmox(disk.vm), dashboard('Its disks in Ceph', CONFIG.dashboards.ceph_disks), ...menus.machine]
+    : menus.machine;
+  return tank(disk.label, {
+    sub: `${size(disk.bytes, 1000)} · ${disk.name}`,
+    big: fill === undefined ? 'not used' : `${round(fill)} %`,
+    foot: foot.filter(Boolean).join(' · '),
+    fill, state, links, key: disk.label, kind: 'disk',
+  });
+}
+
+// --- The layers --------------------------------------------------------------
+
+function segment(title, bytes, used, color) {
+  // Small partitions stay readable: the widths grow with the square root.
+  return `<div class="segment" style="flex-grow:${Math.round(Math.sqrt(bytes / 1e9) * 10) || 1};--c:${color || 'var(--c)'}">
+    ${liquid(percent(used, bytes))}<span>${esc(title)}</span></div>`;
+}
+
+function storage() {
+  const rows = [];
+  for (const disk of disks.filter((d) => !d.vm)) {
+    const segments = disk.parts.map((part) => {
+      const bytes = part.v;
+      const name = {
+        filesystem: `${part.l.mount || part.l.fstype} ${size(bytes)}`,
+        mirror: `mirrored (${part.l.group}) ${size(bytes)}`,
+        group: `${lab('vm_disk_bytes', { group: part.l.group }).length ? 'Ceph' : 'LVM'} ${size(bytes)} · ${part.l.group}`,
+        other: `${part.l.fstype || 'empty'} ${size(bytes)}`,
+      }[part.l.use];
+      const used = part.l.use === 'mirror' ? undefined : partUsed(disk, part);
+      return segment(name, bytes, used, part.l.use === 'group' ? '#d0606a' : undefined);
+    });
+    rows.push(`<div class="row"${clickable(`layout ${disk.label}`, menus.machine)}><b>${disk.label}</b>
+      ${segments.join('') || segment('not partitioned', disk.bytes)}</div>`);
+  }
+  for (const mirror of lab('mirror_bytes')) {
+    const volumes = lab('volume_bytes', { group: mirror.l.group }).map((v) => {
+      const used = lab('volume_used_bytes', { group: v.l.group, volume: v.l.volume })[0]?.v;
+      const name = v.l.kind === 'pool' ? `thin pool ${v.l.volume}: virtual disks` : v.l.mount || v.l.volume;
+      const share = used === undefined ? '' : ` · ${round(percent(used, v.v))} %`;
+      return segment(`${name} ${size(v.v)}${share}`, v.v, used);
+    });
+    const state = mirrorsMissing > 0 ? WARNING : OK;
+    rows.push(`<div class="row mirror"${clickable(mirror.l.mirror, menus.machine)}>
+      <b>${dot(state)}${esc(mirror.l.level.toUpperCase())} ${esc(mirror.l.mirror)}</b>${volumes.join('')}</div>`);
+  }
+  const given = disks.filter((d) => d.vm);
+  if (given.length) {
+    const names = [...new Set(given.map((d) => d.vm))].sort(natural);
+    rows.push(`<div class="row"><b>${given.length} × ${[...new Set(given.map((d) => d.kind.toUpperCase()))].join(', ')}</b>
+      ${segment(`whole disks, given to ${names.join(', ')}`, 1e12, undefined, '#d0606a')}</div>`);
+  }
+  return `<div class="storage">${rows.join('')}</div>`;
+}
+
+function virtualMachines() {
+  const tiles = Object.keys(CONFIG.vms).map((name) => {
+    const cpu = one('cpu', { instance: name });
+    const memory = percent(
+      one('memory_total', { instance: name }) - one('memory_free', { instance: name }),
+      one('memory_total', { instance: name }));
+    const links = [inProxmox(name), metrics(name), logs('Its logs', `{host="${name}"}`)];
+    if (CONFIG.ceph_vms.includes(name)) {
+      links.push(dashboard('Seen by Ceph', CONFIG.dashboards.ceph_host, `?var-ceph_hosts=${name}`));
+    }
+    const gauge = (label, value) =>
+      `<div class="gauge">${liquid(Number.isFinite(value) ? value : undefined)}<span>${label}<br>
+        ${Number.isFinite(value) ? `${round(value)}%` : '?'}</span></div>`;
+    return `<div class="box vm"${clickable(name, links)}><div class="title">${dot(serverState(name))}${esc(name)}</div>
+      <div class="gauges">${gauge('CPU', cpu)}${gauge('RAM', memory)}</div></div>`;
+  });
+  const running = Object.keys(CONFIG.vms).filter((name) => one('up', { instance: name }) === 1).length;
+  return { running, body: tiles.join('') };
+}
+
+function ceph() {
+  const health = one('ceph_health') ?? DOWN;
+  const up = all('osd_up');
+  const pools = all('pool_stored')
+    .filter((s) => !s.l.name.startsWith('.'))
+    .sort((a, b) => natural(a.l.name, b.l.name))
+    .map((s) => {
+      const free = one('pool_free', { name: s.l.name });
+      const used = percent(s.v, s.v + free);
+      const kind = CONFIG.classes[s.l.name];
+      return tank(kind ? `${s.l.name} · ${kind.disks.toUpperCase()} · ${kind.copies} copies` : s.l.name, {
+        big: `${round(used)} %`, foot: `${size(s.v)} of ${size(s.v + free)}`,
+        fill: used, state: health, key: `pool ${s.l.name}`, links: menus.ceph, kind: 'pool',
+      });
+    });
+  return {
+    state: health,
+    sub: `${['HEALTH_OK', 'HEALTH_WARN', 'HEALTH_ERR'][health]} · ${sum(up)}/${up.length} OSDs`,
+    body: pools.join(''),
+  };
+}
+
+function openstack() {
+  const os = (name) => {
+    const samples = all('openstack', { __name__: `openstack_${name}` });
+    return samples.length ? sum(samples) : undefined;
+  };
+  const state = one('openstack_state') ?? DOWN;
+  const of = (used, total, format = (v) => v) =>
+    used === undefined ? '?' : `${format(used)} of ${format(total)} used`;
+  const chips = [
+    ['Processors', of(os('nova_vcpus_used'), os('nova_vcpus_available'), (v) => `${v} vCPU`)],
+    ['Memory', of(os('nova_memory_used_bytes'), os('nova_memory_available_bytes'), size)],
+    ['Volumes', `${os('cinder_volumes') ?? '?'}`],
+    ['Floating IPs', of(os('neutron_floating_ips'), CONFIG.floating_ips)],
+    ['Images', `${os('glance_images') ?? '?'}`],
+  ].map(([title, value]) => chip(title, value, state, `openstack ${title}`, menus.openstack));
+  return { state, sub: `${os('nova_running_vms') ?? '?'} instances`, body: chips.join('') };
+}
+
+function proxmox() {
+  const state = serverState(machine);
+  const storageName = CONFIG.vms_storage;
+  const chips = [
+    ['Given to the virtual machines',
+      `${sum(all('pve_cpus'))} vCPU on ${one('cores') ?? '?'} threads · ${size(sum(all('pve_memory')))} of memory`],
+    ['Virtual disks (thin)',
+      `${size(one('storage_used', { storage: storageName }))} of ${size(one('storage_total', { storage: storageName }))}`],
+    [`${CONFIG.lan_bridge} · local network`,
+      `bridge on ${lab('nic_up', { bridge: CONFIG.lan_bridge }).map((s) => s.l.nic).join(', ') || '?'}`],
+    [`${CONFIG.internal_bridge} · internal`, `${CONFIG.internal_network} · ${Object.keys(CONFIG.vms).length} VMs`],
+  ].map(([title, value]) => chip(title, value, state, `proxmox ${title}`, menus.proxmox));
+  return { state, sub: 'the hypervisor', body: chips.join('') };
+}
+
+function monitoring() {
+  const up = one('sources') ?? 0;
+  const hosts = one('log_hosts');
+  const problems = all('alerts').length;
+  const errors = one('log_errors') ?? 0;
+  const down = one('monitoring_state') ?? DOWN;
+  return `<aside style="--c:#8593a8"><div class="title">${dot(down ? WARNING : OK)}Monitoring</div>
+    ${chip('Prometheus', `${up} of ${CONFIG.sources} sources`, up >= CONFIG.sources ? OK : WARNING, 'prometheus', menus.servers)}
+    ${chip('Loki', hosts === undefined ? 'no logs' : `${hosts} hosts`, hosts === undefined ? DOWN : OK, 'loki', menus.logs)}
+    ${chip('Grafana', 'you are here', OK, 'grafana')}
+    ${chip('Problems', problems || 'none', problems ? DOWN : OK, 'problems', menus.problems)}
+    ${chip('Errors in the logs, last hour', errors, undefined, 'errors', menus.errors)}</aside>`;
+}
+
+function network() {
+  const cards = lab('nic_up').sort((a, b) => Number(!a.l.bridge) - Number(!b.l.bridge) || natural(a.l.nic, b.l.nic));
+  const rows = cards.map((card) => {
+    const used = card.l.bridge !== '';
+    const speed = lab('nic_speed_bytes', { nic: card.l.nic })[0]?.v;
+    let state = UNUSED, status = 'not used';
+    if (used) {
+      state = card.v ? OK : DOWN;
+      status = card.v ? `link up${speed ? ` · ${(speed * 8) / 1e9} Gb/s` : ''}` : 'no link';
+    }
+    const rate = (query) => size(one(query, { device: card.l.nic }) ?? 0, 1000);
+    return `<div class="card s${state}">${dot(state)}<b>${esc(card.l.nic)}</b>
+      <span>${esc(card.l.kind === 'wifi' ? 'Wi-Fi' : card.l.driver)}</span><span>${esc(status)}</span>
+      <span class="rate">${used ? `↓ ${rate('net_in')}/s ↑ ${rate('net_out')}/s` : ''}</span></div>`;
+  });
+  return `<div class="box network"${clickable('network', menus.machine)}><div class="title">Network</div>${rows.join('')}</div>`;
+}
+
+function hardware() {
+  const cpu = one('cpu', { instance: machine });
+  const total = one('memory_total', { instance: machine });
+  const used = total - one('memory_free', { instance: machine });
+  const temperature = all('temperature').find((s) => !s.l.chip.startsWith('nvme'))?.v;
+  const state = serverState(machine);
+  return `<div class="line">${disks.map(diskTile).join('')}</div><div class="line">
+    ${tank('Processor', {
+      big: `${round(cpu)} %`, fill: cpu, state, key: 'processor', links: menus.machine, kind: 'wide',
+      foot: `${one('cores') ?? '?'} threads${temperature ? ` · ${Math.round(temperature)} °C` : ''}`,
+    })}
+    ${tank('Memory', {
+      big: size(used), fill: percent(used, total), state, key: 'memory', links: menus.machine, kind: 'wide',
+      foot: `of ${size(total)}`,
+    })}
+    ${network()}</div>`;
+}
+
+// --- The page ----------------------------------------------------------------
+
+const vms = virtualMachines();
+root.className = `lab ${context.grafana.theme.isDark ? 'dark' : 'light'}`;
+root.innerHTML = `<style>${CONFIG.styles}</style>
+  <div class="legend"><span>${dot(OK)}fine</span><span>${dot(WARNING)}a problem</span><span>${dot(DOWN)}down</span>
+    <span>${dot(UNUSED)}not used</span><span>Click anything to manage it or to see more.</span></div>
+  <div class="stack"><div class="layers">
+    ${layer('Kubernetes', '#326ce5', { sub: '', body: 'coming: step 6', kind: 'soon' })}
+    ${layer('OpenStack', '#7c3aed', { ...openstack(), links: menus.openstack })}
+    ${layer('Ceph storage', '#d0606a', { ...ceph(), links: menus.ceph })}
+    ${layer('Virtual machines', '#8593a8', {
+      sub: `${vms.running} of ${Object.keys(CONFIG.vms).length} running`, body: vms.body,
+      state: vms.running === Object.keys(CONFIG.vms).length ? OK : DOWN, links: menus.proxmox,
+    })}
+    ${layer('Proxmox VE', '#d97706', { ...proxmox(), links: menus.proxmox })}
+    ${layer('Debian', '#c4527a', { sub: 'storage layout', state: serverState(machine), links: menus.machine, body: storage() })}
+  </div>${monitoring()}</div>
+  ${layer('Bare metal', '#9aa0aa', {
+    sub: lab('cpu_info')[0]?.l.model.replace(/ \d+-Core Processor/, '') || '',
+    state: serverState(machine), links: menus.machine, body: hardware(),
+  })}
+  <nav class="menu" hidden></nav>`;
+
+// --- The menu ----------------------------------------------------------------
+
+// It stays open when the data are refreshed.
+function show(key) {
+  const menu = root.querySelector('.menu');
+  const target = [...root.querySelectorAll('[data-menu]')].find((element) => element.dataset.menu === key);
+  root.dataset.open = target ? key : '';
+  menu.hidden = !target;
+  if (!target) return;
+  menu.innerHTML = `<div class="title">${esc(key.replace(/^(openstack|proxmox|pool|layout) /, ''))}</div>${menus[key]
+    .map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener">↗ ${esc(l.title)}</a>`)
+    .join('')}`;
+  const box = root.getBoundingClientRect();
+  const place = target.getBoundingClientRect();
+  menu.style.left = `${Math.max(0, Math.min(place.left - box.left + 12, box.width - menu.offsetWidth - 4))}px`;
+  menu.style.top = `${place.top - box.top + Math.min(place.height, 44)}px`;
+}
+
+root.onclick = (event) => {
+  if (event.target.closest('.menu')) return;
+  const key = event.target.closest('[data-menu]')?.dataset.menu;
+  show(key === root.dataset.open ? '' : key);
+};
+root.onkeydown = (event) => {
+  if (event.key === 'Escape') show('');
+  if (event.key === 'Enter' && event.target.dataset.menu) show(event.target.dataset.menu);
+};
+if (root.dataset.open) show(root.dataset.open);

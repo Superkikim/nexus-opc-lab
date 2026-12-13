@@ -3,7 +3,17 @@
 
 // --- Metrics ---
 
+{% if inventory_hostname in vms %}
 prometheus.exporter.unix "server" { }
+{% else %}
+// The machine also sends the description of its disks and network cards, which
+// lab-inventory writes.
+prometheus.exporter.unix "server" {
+	textfile {
+		directory = "{{ inventory_dir }}"
+	}
+}
+{% endif %}
 
 // Ceph's dashboards need "cluster".
 discovery.relabel "server" {

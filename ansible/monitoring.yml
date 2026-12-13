@@ -29,6 +29,10 @@
     machine_address: "{{ groups.all | difference(vms.keys()) | first }}"
     # OpenStack's certificate, as the OpenStack exporter sees it.
     exporter_ca: /etc/openstack/ca.pem
+    plugins_dir: "{{ monitoring_dir }}/grafana/plugins"
+    plugin_archive: "{{ plugins_dir }}/{{ business_text_plugin }}-{{ business_text_version }}.zip"
+    # OpenStack's floating IPs: from the first to the last.
+    floating_count: "{{ (openstack_ips.last.split('.') | last | int) - (openstack_ips.first.split('.') | last | int) + 1 }}"
     # A bug of Ceph's "Host Overview" dashboard: in two queries, "hostname" is
     # among the filters instead of at the end, and Grafana shows a parse error.
     # https://bugzilla.redhat.com/show_bug.cgi?id=2380071
@@ -53,6 +57,7 @@
         - "{{ monitoring_dir }}/grafana/provisioning/dashboards"
         - "{{ monitoring_dir }}/grafana/provisioning/datasources"
         - "{{ monitoring_dir }}/grafana/provisioning/plugins"
+        - "{{ plugins_dir }}"
         - "{{ dashboards_dir }}/Ceph"
         - "{{ certificate_dir }}"
 
@@ -65,7 +70,7 @@
 
     - name: Install Docker (a few minutes)
       ansible.builtin.apt:
-        name: [docker.io, docker-compose, nftables, openssl]
+        name: [docker.io, docker-compose, nftables, openssl, unzip]
         update_cache: true
         cache_valid_time: "{{ apt_cache_time }}"
         lock_timeout: "{{ apt_lock_timeout }}"
@@ -123,6 +128,28 @@
       register: access
       no_log: true
 
+    # Grafana's own panels cannot draw the plan of the lab.
+    - name: Download the plugin of Grafana that draws the plan of the lab
+      ansible.builtin.get_url:
+        url: https://grafana.com/api/plugins/{{ business_text_plugin }}/versions/{{ business_text_version }}/download
+        checksum: sha256:{{ business_text_sha256 }}
+        dest: "{{ plugin_archive }}"
+        mode: "0644"
+      register: plugin_download
+
+    - name: Look for the plugin
+      ansible.builtin.stat:
+        path: "{{ plugins_dir }}/{{ business_text_plugin }}/plugin.json"
+      register: plugin
+
+    - name: Unpack the plugin
+      ansible.builtin.unarchive:
+        src: "{{ plugin_archive }}"
+        dest: "{{ plugins_dir }}"
+        remote_src: true
+      when: plugin_download is changed or not plugin.stat.exists
+      register: plugin_unpacked
+
     - name: Make Grafana's certificate
       ansible.builtin.include_tasks: tasks/make-certificate.yml
       vars:
@@ -137,17 +164,12 @@
 
     # --- The dashboards ----------------------------------------------------
 
-    - name: Read the machine's name
-      ansible.builtin.command: hostname
-      delegate_to: "{{ machine_address }}"
-      register: machine
-      changed_when: false
-
     - name: Install the dashboard of the lab
       vars:
         plan: >-
-          {{ vms | lab_plan(machine.stdout, machine_address, web_pages, ceph_vms, controller_vm,
-          compute_vm, monitoring_vm, plan_dashboards) }}
+          {{ vms | lab_plan(ceph_vms, controller_vm, compute_vm, monitoring_vm, web_pages, machine_address,
+          plan_dashboards, ceph_classes, vms_storage, lan_bridge, internal_bridge, internal_network,
+          floating_count | int, metric_sources | int) }}
       ansible.builtin.template:
         src: monitoring/lab.json
         dest: "{{ dashboards_dir }}/lab.json"
@@ -192,7 +214,7 @@
         {{ log_task }}
         cd {{ monitoring_dir }}
         docker compose --progress plain pull
-        docker compose --progress plain up -d --remove-orphans {{ '--force-recreate' if configuration is changed or access is changed else '' }}
+        docker compose --progress plain up -d --remove-orphans {{ '--force-recreate' if configuration is changed or access is changed or plugin_unpacked is changed else '' }}
       changed_when: false
 
     - name: Wait until they answer
@@ -307,6 +329,50 @@
         enabled: true
         daemon_reload: true
 
+    # --- The description of the machine ------------------------------------
+
+    # For the plan of the lab: every disk, volume and network card it finds.
+    - name: Describe the disks and network cards of the machine
+      when: inventory_hostname not in vms
+      block:
+        - name: Create the folder of the description
+          ansible.builtin.file:
+            path: "{{ inventory_dir }}"
+            state: directory
+            mode: "0755"
+
+        - name: Install the collector
+          ansible.builtin.copy:
+            src: files/lab-inventory
+            dest: /usr/local/sbin/lab-inventory
+            mode: "0755"
+          register: collector
+
+        - name: Write how the collector starts
+          ansible.builtin.copy:
+            dest: /etc/systemd/system/lab-inventory.service
+            content: |
+              # Written by nexus-opc-lab.
+              [Unit]
+              Description=Describe the disks and network cards, for the plan of the lab
+
+              [Service]
+              ExecStart=/usr/local/sbin/lab-inventory {{ inventory_dir }}/lab.prom {{ inventory_seconds }}
+              Restart=on-failure
+              RestartSec={{ inventory_seconds }}
+
+              [Install]
+              WantedBy=multi-user.target
+            mode: "0644"
+          register: collector_service
+
+        - name: Start the collector
+          ansible.builtin.systemd_service:
+            name: lab-inventory
+            state: "{{ 'restarted' if collector is changed or collector_service is changed else 'started' }}"
+            enabled: true
+            daemon_reload: true
+
     # --- Proxmox VE --------------------------------------------------------
 
     # It sends its own metrics: no need to open its firewall.
@@ -329,8 +395,6 @@
   vars_files: [vars.yml]
 
   vars:
-    # The servers, Ceph and OpenStack.
-    expected: "{{ groups.all | length + ceph_mgrs | length + ceph_vms | length + 1 }}"
     up: "{{ sources.json.data.result[0].value[1] | default(0) | int }}"
 
   tasks:
@@ -338,7 +402,7 @@
       ansible.builtin.uri:
         url: http://localhost:{{ prometheus_port }}/api/v1/query?query={{ 'count(up == 1) or vector(0)' | urlencode }}
       register: sources
-      until: up | int >= expected | int
+      until: up | int >= metric_sources | int
       retries: 30
       delay: 10
       # The next task says what is missing.
@@ -346,6 +410,6 @@
 
     - name: Check that all the metrics arrive
       ansible.builtin.assert:
-        that: up | int >= expected | int
-        fail_msg: "Only {{ up }} of {{ expected }} sources of metrics are up."
+        that: up | int >= metric_sources | int
+        fail_msg: "Only {{ up }} of {{ metric_sources }} sources of metrics are up."
         quiet: true

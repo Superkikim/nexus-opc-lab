@@ -1,196 +1,129 @@
 """The plan of the lab: the first panel of the "Lab" dashboard, in Grafana.
 
-It is a Canvas panel: boxes for the machine, its virtual machines and their
-services. Each box takes the color of its state, and a click on it shows its
-links: how to manage it, and what to see about it.
-
-Every query answers 0 (fine), 1 (warning) or 2 (down), which the panel shows in
-green, orange or red.
+It is a Business Text panel: this filter gives it the queries it needs, and the
+script that draws the plan from their results (files/lab-panel.js), with its
+style (files/lab-panel.css).
 """
 
 import json
-from urllib.parse import quote
+from pathlib import Path
 
 PROMETHEUS = {"type": "prometheus", "uid": "prometheus"}
+LOKI = {"type": "loki", "uid": "loki"}
 
-# Heights and places in the panel, in pixels. Widths are percentages of the
-# panel, to follow the screen.
-FRAME = (0, 285)  # top, height
-SERVICES = (45, 55)
-VMS = (110, 90)
-MIRROR = (215, 50)
-HINT = (295, 25)
-MARGIN = 2.0  # of the frame, on each side
-GAP = 0.5  # around each box
+FILES = Path(__file__).resolve().parent.parent / "files"
 
-WHITE = "#ffffff"
-
-
-def server_state(name):
-    """Down if it sends no metrics, a warning if a problem is about it."""
-    server = f'up{{job="server", instance="{name}"}}'
-    alerts = f'ALERTS{{alertstate="firing", where=~"{name}(,.*)?"}}'
-    return f"max(2 * absent({server}) or count({alerts}) > bool 0 or vector(0))"
-
-
-CEPH_STATE = "max(ceph_health_status) or vector(2)"
-
-OPENSTACK_STATE = (
+OPENSTACK_PROBLEMS = (
     'count({__name__=~"openstack_(nova|neutron|cinder)_agent_state"} == 0'
     ' or {__name__=~"openstack_(nova|neutron|cinder|glance|identity|placement)_up"} == 0'
     ' or up{job="openstack"} == 0) > bool 0'
 )
-OPENSTACK_STATE = f"2 * ({OPENSTACK_STATE}) or vector(0)"
 
-# Metrics that stopped arriving, from the sources Prometheus reads itself.
-MONITORING_STATE = 'count(up{job!="server"} == 0) > bool 0 or vector(0)'
+# What the script reads, by name.
+QUERIES = {
+    "up": 'up{job="server"}',
+    "alerts": 'ALERTS{alertstate="firing"}',
+    # What lab-inventory finds on the machine.
+    "inventory": '{__name__=~"lab_.+"}',
+    "cpu": '100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[2m])))',
+    "cores": 'count(node_cpu_seconds_total{role="machine", mode="idle"})',
+    "memory_total": "node_memory_MemTotal_bytes",
+    "memory_free": "node_memory_MemAvailable_bytes",
+    "temperature": (
+        'max by (chip) (node_hwmon_temp_celsius{role="machine"} * on (instance, chip) group_left (chip_name)'
+        ' node_hwmon_chip_names{chip_name=~"k10temp|zenpower|coretemp|nvme"})'
+    ),
+    "disk_rate": (
+        'sum by (device) (rate(node_disk_read_bytes_total{role="machine"}[2m])'
+        ' + rate(node_disk_written_bytes_total{role="machine"}[2m]))'
+    ),
+    "net_in": 'rate(node_network_receive_bytes_total{role="machine"}[2m])',
+    "net_out": 'rate(node_network_transmit_bytes_total{role="machine"}[2m])',
+    "mirror_missing": (
+        'node_md_disks_required{role="machine"} - ignoring (state)'
+        ' node_md_disks{role="machine", state="active"}'
+    ),
+    "ceph_health": "max(ceph_health_status)",
+    "osd_meta": "ceph_osd_metadata",
+    "osd_up": "ceph_osd_up",
+    "osd_used": "ceph_osd_stat_bytes_used",
+    "osd_total": "ceph_osd_stat_bytes",
+    "pool_stored": "ceph_pool_stored * on (pool_id) group_left (name) ceph_pool_metadata",
+    "pool_free": "ceph_pool_max_avail * on (pool_id) group_left (name) ceph_pool_metadata",
+    "pve_cpus": "proxmox_vm_cpus",
+    "pve_memory": "proxmox_vm_maxmem",
+    "storage_used": "proxmox_storage_used",
+    "storage_total": "proxmox_storage_total",
+    "openstack": (
+        '{__name__=~"openstack_(nova_vcpus_used|nova_vcpus_available|nova_memory_used_bytes|'
+        'nova_memory_available_bytes|nova_running_vms|cinder_volumes|neutron_floating_ips|glance_images)"}'
+    ),
+    "openstack_state": f"2 * ({OPENSTACK_PROBLEMS}) or vector(0)",
+    "sources": "count(up == 1)",
+    "monitoring_state": 'count(up{job!="server"} == 0) > bool 0 or vector(0)',
+}
 
-MIRROR_STATE = (
-    'max(node_md_disks_required{role="machine"} - ignoring (state)'
-    ' node_md_disks{role="machine", state="active"} > bool 0) or vector(2)'
-)
+LOG_QUERIES = {
+    "log_hosts": 'count(count by (host) (count_over_time({host=~".+"}[1h])))',
+    "log_errors": 'sum(count_over_time({host=~".+"} | detected_level=~"error|critical|fatal" [1h]))',
+}
 
 
-def link(title, url):
-    return {"title": title, "url": url, "targetBlank": True}
+def target(name, expr, datasource):
+    query = {"refId": name, "datasource": datasource, "expr": expr}
+    if datasource == LOKI:
+        query["queryType"] = "instant"
+    else:
+        query["instant"] = True
+    return query
 
 
-def logs(title, selector):
-    """Grafana's Explore page, on these logs."""
-    pane = {
-        "datasource": "loki",
-        "queries": [{"refId": "A", "datasource": {"type": "loki", "uid": "loki"}, "expr": selector}],
-        "range": {"from": "now-1h", "to": "now"},
+def lab_plan(vms, ceph_vms, controller_vm, compute_vm, monitoring_vm, web_pages, machine_address,
+             dashboards, classes, vms_storage, lan_bridge, internal_bridge, internal_network,
+             floating_ips, sources):
+    """The panel. vms are the virtual machines as OpenTofu created them."""
+    first = [monitoring_vm, *ceph_vms, controller_vm, compute_vm]
+    order = first + sorted(set(vms) - set(first))
+    config = {
+        "vms": {name: {"id": vms[name]["id"]} for name in order},
+        "ceph_vms": ceph_vms,
+        "pages": {page["id"]: f"https://{machine_address}:{page['lan_port']}" for page in web_pages},
+        "dashboards": dashboards,
+        "classes": classes,
+        "vms_storage": vms_storage,
+        "lan_bridge": lan_bridge,
+        "internal_bridge": internal_bridge,
+        "internal_network": internal_network,
+        "floating_ips": floating_ips,
+        "sources": sources,
+        "styles": (FILES / "lab-panel.css").read_text(),
     }
-    return link(title, "/explore?schemaVersion=1&panes=" + quote(json.dumps({"logs": pane}), safe=""))
-
-
-def element(name, text, top_height, left, width, links=(), state=None, frame=False):
-    """A box. With a state, its background takes its color, or its border if it
-    is a frame around other boxes."""
-    top, height = top_height
-    color = {"field": state, "fixed": "text"} if state else {"fixed": "transparent"}
-    box = {
-        "name": name,
-        "type": "rectangle",
-        "constraint": {"horizontal": "scale", "vertical": "top"},
-        "placement": {"left": round(left, 3), "right": round(100 - left - width, 3), "top": top, "height": height},
-        "config": {
-            "align": "center",
-            "valign": "top" if frame else "middle",
-            "color": {"fixed": "text" if frame or not state else WHITE},
-            "size": 16 if state else 12,
-            "text": {"mode": "fixed", "fixed": text},
-        },
-        "background": {"color": {"fixed": "transparent"} if frame else color},
-        "border": {"color": color, "width": 2 if frame else 0, "radius": 4},
-        "links": list(links),
-    }
-    return box
-
-
-def lab_plan(vms, machine_name, machine_address, web_pages, ceph_vms, controller_vm, compute_vm,
-             monitoring_vm, dashboards):
-    """The panel, from the virtual machines as OpenTofu created them."""
-    pages = {page["id"]: f"https://{machine_address}:{page['lan_port']}" for page in web_pages}
-
-    def metrics(name):
-        query = f"var-job=server&var-nodename={name}&var-node={name}"
-        return link("Its metrics", f"/d/{dashboards['server']}?{query}")
-
-    def server_links(name):
-        return [metrics(name), logs("Its logs", f'{{host="{name}"}}')]
-
-    queries = {}
-    elements = []
-
-    def add(name, text, place, left, width, query=None, links=(), frame=False):
-        if query:
-            queries[name] = query
-        elements.append(element(name, text, place, left, width, links, name if query else None, frame))
-
-    # The machine, around everything else: it comes first, to stay behind.
-    add(machine_name, f"{machine_name}: the machine, with Proxmox VE", FRAME, 0, 100,
-        server_state(machine_name), [link("Manage in Proxmox VE", pages["proxmox"])] + server_links(machine_name),
-        frame=True)
-
-    groups = [
-        {
-            "name": "Monitoring",
-            "text": "Monitoring",
-            "vms": [monitoring_vm],
-            "state": MONITORING_STATE,
-            "links": [logs("All the logs", '{host=~".+"}'),
-                      link("All the servers", f"/d/{dashboards['server']}")],
-        },
-        {
-            "name": "Ceph",
-            "text": "Ceph: the storage",
-            "vms": ceph_vms,
-            "state": CEPH_STATE,
-            "links": [link("Manage in Ceph", pages["ceph"]),
-                      link("The cluster", f"/d/{dashboards['ceph_cluster']}"),
-                      link("Its disks", f"/d/{dashboards['ceph_disks']}"),
-                      link("Its pools", f"/d/{dashboards['ceph_pools']}")],
-        },
-        {
-            "name": "OpenStack",
-            "text": "OpenStack: the private cloud",
-            "vms": [controller_vm, compute_vm],
-            "state": OPENSTACK_STATE,
-            "links": [link("Manage in OpenStack", pages["openstack"]),
-                      logs("Its logs", '{source="openstack"}')],
-        },
-    ]
-
-    slot = (100 - 2 * MARGIN) / sum(len(group["vms"]) for group in groups)
-    left = MARGIN
-    for group in groups:
-        width = slot * len(group["vms"])
-        add(group["name"], group["text"], SERVICES, left + GAP, width - 2 * GAP, group["state"], group["links"])
-        for name in group["vms"]:
-            links = [link("Manage in Proxmox VE", f"{pages['proxmox']}/#v1:0:=qemu%2F{vms[name]['id']}")]
-            links += server_links(name)
-            if name in ceph_vms:
-                links.append(link("Seen by Ceph", f"/d/{dashboards['ceph_host']}?var-ceph_hosts={name}"))
-            add(name, name, VMS, left + GAP, slot - 2 * GAP, server_state(name), links)
-            left += slot
-
-    add("SSD mirror", "SSD mirror: the system and the virtual disks", MIRROR, MARGIN + GAP,
-        100 - 2 * (MARGIN + GAP), MIRROR_STATE, [metrics(machine_name)])
-    add("Hint", "Click a box to manage it or to see more. Green: fine. Orange: a problem. Red: down.",
-        HINT, 0, 100)
+    script = f"const CONFIG = {json.dumps(config)};\n" + (FILES / "lab-panel.js").read_text()
+    empty = '<div class="lab"></div>'
 
     return {
         "id": 100,
-        "type": "canvas",
+        "type": "marcusolsson-dynamictext-panel",
         "title": "The lab",
-        "gridPos": {"x": 0, "y": 0, "w": 24, "h": 10},
-        "datasource": PROMETHEUS,
-        "targets": [
-            {"refId": f"Q{number}", "datasource": PROMETHEUS, "expr": query, "legendFormat": name, "instant": True}
-            for number, (name, query) in enumerate(queries.items())
-        ],
-        "fieldConfig": {
-            "defaults": {
-                "color": {"mode": "thresholds"},
-                "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                        {"value": None, "color": "green"},
-                        {"value": 1, "color": "orange"},
-                        {"value": 2, "color": "red"},
-                    ],
-                },
-            },
-            "overrides": [],
-        },
+        "gridPos": {"x": 0, "y": 0, "w": 24, "h": 30},
+        "datasource": {"type": "datasource", "uid": "-- Mixed --"},
+        "targets": [target(name, expr, PROMETHEUS) for name, expr in QUERIES.items()]
+        + [target(name, expr, LOKI) for name, expr in LOG_QUERIES.items()],
+        "fieldConfig": {"defaults": {}, "overrides": []},
         "options": {
-            "inlineEditing": False,
-            "showAdvancedTypes": False,
-            "panZoom": False,
-            "tooltip": {"mode": "single", "disableForOneClick": False},
-            "root": {"name": "root", "type": "frame", "elements": elements},
+            # All the data at once, to one script.
+            "renderMode": "data",
+            "content": empty,
+            "defaultContent": empty,
+            "afterRender": script,
+            "helpers": "",
+            "styles": "",
+            "editors": ["afterRender"],
+            "editor": {"format": "auto", "language": "javascript"},
+            "externalStyles": [],
+            "contentPartials": [],
+            "status": "",
+            "wrap": True,
         },
     }
 

@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""Describe the machine's disks, volumes and network cards as metrics.
+
+The agent reads them from a file, for the plan of the lab in Grafana: nothing in
+it is written down in advance, so it shows every disk and card the machine has.
+
+Usage: lab-inventory FILE [SECONDS]    write FILE, again every SECONDS
+       lab-inventory -                 print the metrics once
+
+Written by nexus-opc-lab.
+"""
+
+import glob
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+
+def run_json(*command):
+    return json.loads(subprocess.run(command, check=True, capture_output=True, text=True).stdout)
+
+
+def virtual_machines():
+    """The disks Proxmox VE gives to its virtual machines, whole or as volumes."""
+    whole, volumes = {}, {}
+    for path in glob.glob("/etc/pve/qemu-server/*.conf"):
+        with open(path) as file:
+            # The snapshots come after the current configuration.
+            text = file.read().split("\n[")[0]
+        settings = dict(line.split(": ", 1) for line in text.splitlines() if ": " in line)
+        name = settings.get("name", "")
+        for key, value in settings.items():
+            if not re.fullmatch(r"(scsi|sata|virtio)\d+", key):
+                continue
+            source, *options = value.split(",")
+            role = dict(o.split("=", 1) for o in options if "=" in o).get("serial", "system")
+            if source.startswith("/dev/"):
+                whole[os.path.basename(os.path.realpath(source))] = (name, role)
+            elif ":" in source:
+                volumes[source.split(":", 1)[1]] = (name, role)
+    return whole, volumes
+
+
+def used_bytes(mount):
+    stat = os.statvfs(mount)
+    return (stat.f_blocks - stat.f_bfree) * stat.f_frsize
+
+
+def inventory():
+    metrics = []
+
+    def metric(name, value, **labels):
+        quoted = ",".join(f"{key}={json.dumps(str(label))}" for key, label in labels.items())
+        metrics.append(f"lab_{name}{{{quoted}}} {value}")
+
+    columns = "NAME,TYPE,SIZE,ROTA,RM,TRAN,FSTYPE,MOUNTPOINT,MODEL"
+    tree = run_json("lsblk", "--json", "--bytes", "-o", columns)["blockdevices"]
+    lvs = run_json("lvs", "--reportformat", "json", "--units", "b", "--nosuffix",
+                   "-o", "vg_name,lv_name,lv_size,data_percent,segtype")["report"][0]["lv"]
+    pvs = run_json("pvs", "--reportformat", "json", "-o", "pv_name,vg_name")["report"][0]["pv"]
+    groups = {os.path.basename(pv["pv_name"]): pv["vg_name"] for pv in pvs}
+    whole, volumes = virtual_machines()
+
+    mounts, mirrors = {}, set()
+
+    def walk(device):
+        if device.get("mountpoint"):
+            mounts[device["name"]] = device["mountpoint"]
+        for child in device.get("children", []):
+            walk(child)
+
+    for disk in tree:
+        walk(disk)
+        # Not the USB key, nor the volumes that look like disks.
+        if disk["type"] != "disk" or disk["rm"] or disk["tran"] == "usb" or re.match(r"zd|rbd|nbd", disk["name"]):
+            continue
+        name = disk["name"]
+        metric("disk_bytes", disk["size"], disk=name, model=(disk["model"] or "").strip(),
+               kind="hdd" if disk["rota"] else "ssd")
+        if name in whole:
+            vm, role = whole[name]
+            metric("disk_vm", 1, disk=name, vm=vm, role=role)
+            continue
+        for order, part in enumerate(c for c in disk.get("children", []) if c["type"] == "part"):
+            mirror = next((c for c in part.get("children", []) if c["type"].startswith("raid")), None)
+            mount = part.get("mountpoint") or ""
+            if mirror:
+                use, group = "mirror", mirror["name"]
+                if mirror["name"] not in mirrors:
+                    mirrors.add(mirror["name"])
+                    metric("mirror_bytes", mirror["size"], mirror=mirror["name"], level=mirror["type"],
+                           group=groups.get(mirror["name"], ""))
+            elif part["name"] in groups:
+                use, group = "group", groups[part["name"]]
+            elif mount:
+                use, group = "filesystem", ""
+                metric("part_used_bytes", used_bytes(mount), disk=name, part=part["name"])
+            else:
+                use, group = "other", ""
+            metric("part_bytes", part["size"], disk=name, part=part["name"], order=order, use=use,
+                   group=group, mount=mount, fstype=part["fstype"] or "")
+
+    for lv in lvs:
+        group, volume, size = lv["vg_name"], lv["lv_name"], int(lv["lv_size"])
+        if volume in volumes:
+            vm, role = volumes[volume]
+            # A thin volume takes its space from its pool.
+            if lv["segtype"] != "thin":
+                metric("vm_disk_bytes", size, group=group, volume=volume, vm=vm, role=role)
+            continue
+        if lv["segtype"] == "thin":
+            continue
+        # The name of the volume, as lsblk shows it.
+        mount = mounts.get(f"{group.replace('-', '--')}-{volume.replace('-', '--')}", "")
+        pool = lv["segtype"] == "thin-pool"
+        metric("volume_bytes", size, group=group, volume=volume, mount=mount,
+               kind="pool" if pool else "filesystem" if mount else "other")
+        if pool:
+            metric("volume_used_bytes", int(size * float(lv["data_percent"] or 0) / 100), group=group, volume=volume)
+        elif mount.startswith("/"):
+            metric("volume_used_bytes", used_bytes(mount), group=group, volume=volume)
+
+    # The network cards: the interfaces that have a device behind them.
+    for path in sorted(glob.glob("/sys/class/net/*/device")):
+        interface = os.path.dirname(path)
+        card = os.path.basename(interface)
+
+        def read(file):
+            try:
+                with open(os.path.join(interface, file)) as content:
+                    return content.read().strip()
+            except OSError:  # A card that is down has no carrier nor speed.
+                return ""
+
+        master = os.path.join(interface, "master")
+        bridge = os.path.basename(os.path.realpath(master)) if os.path.exists(master) else ""
+        metric("nic_up", 1 if read("carrier") == "1" else 0, nic=card, bridge=bridge,
+               driver=os.path.basename(os.path.realpath(os.path.join(path, "driver"))),
+               kind="wifi" if os.path.isdir(os.path.join(interface, "wireless")) else "ethernet")
+        speed = read("speed")
+        if speed.isdigit():
+            metric("nic_speed_bytes", int(speed) * 125000, nic=card)
+
+    with open("/proc/cpuinfo") as file:
+        model = re.search(r"model name\s*: (.*)", file.read())
+    metric("cpu_info", 1, model=model.group(1) if model else "")
+
+    return "\n".join(metrics) + "\n"
+
+
+def main():
+    if sys.argv[1] == "-":
+        sys.stdout.write(inventory())
+        return
+    target, every = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 0
+    while True:
+        # Replaced in one step: the agent never reads half a file.
+        with open(f"{target}.new", "w") as file:
+            file.write(inventory())
+        os.chmod(f"{target}.new", 0o644)
+        os.replace(f"{target}.new", target)
+        if not every:
+            break
+        time.sleep(every)
+
+
+if __name__ == "__main__":
+    main()

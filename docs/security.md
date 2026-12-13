@@ -49,7 +49,7 @@ Ping also gets through, to any address. Nothing else of the internal network can
 
 OpenStack's web interface and API are encrypted. The password of `admin` is in the data directory.
 
-Grafana is encrypted, and its password is in the data directory. Prometheus and Loki, which have no password, only answer the lab's servers: the machine and the virtual machines, not OpenStack's instances. The agent on each server is not root, but can read every file there, without changing any: OpenStack's log files belong to its containers. The `monitoring` virtual machine holds the password of OpenStack's `admin`: the OpenStack exporter needs an administrator to see the whole cloud.
+Grafana is encrypted, and its password is in the data directory. Prometheus and Loki, which have no password, only answer the lab's servers: the machine and the virtual machines, not OpenStack's instances. The agent on each server is not root, but can read every file there, without changing any: OpenStack's log files belong to its containers. On the machine, the collector that describes its disks and network cards runs as root, as listing LVM volumes requires: it only reads, and writes one file. The `monitoring` virtual machine holds the password of OpenStack's `admin`: the OpenStack exporter needs an administrator to see the whole cloud.
 
 Ansible and Kolla-Ansible do not copy what their tasks receive, passwords included, to the servers' logs. Only root can read the installation logs on the servers.
 
