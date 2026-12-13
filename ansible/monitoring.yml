@@ -24,6 +24,9 @@
     # The users in the containers.
     grafana_uid: "472"
     exporter_uid: "65534"
+    # The machine is the only host that is not a virtual machine: deploy gives
+    # its address.
+    machine_address: "{{ groups.all | difference(vms.keys()) | first }}"
     # OpenStack's certificate, as the OpenStack exporter sees it.
     exporter_ca: /etc/openstack/ca.pem
     # A bug of Ceph's "Host Overview" dashboard: in two queries, "hostname" is
@@ -134,7 +137,17 @@
 
     # --- The dashboards ----------------------------------------------------
 
+    - name: Read the machine's name
+      ansible.builtin.command: hostname
+      delegate_to: "{{ machine_address }}"
+      register: machine
+      changed_when: false
+
     - name: Install the dashboard of the lab
+      vars:
+        plan: >-
+          {{ vms | lab_plan(machine.stdout, machine_address, web_pages, ceph_vms, controller_vm,
+          compute_vm, monitoring_vm, plan_dashboards) }}
       ansible.builtin.template:
         src: monitoring/lab.json
         dest: "{{ dashboards_dir }}/lab.json"
