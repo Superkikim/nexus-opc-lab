@@ -64,10 +64,8 @@
 .lab .gauge span:last-child { position: absolute; left: 0; right: 0; bottom: 2px; text-align: center; font-size: 10px; }
 
 .lab .storage { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
-.lab .row { display: flex; gap: 4px; align-items: stretch; }
+.lab .row { display: flex; gap: 4px; align-items: stretch; border: 2px solid var(--c); border-radius: 6px; padding: 4px; }
 .lab .row > b { width: 90px; flex: none; display: flex; align-items: center; gap: 6px; font-size: 11px; }
-.lab .row.mirror { border: 2px solid var(--c); border-radius: 6px; padding: 4px; }
-.lab .row.mirror > b { width: 86px; }
 .lab .segment {
   position: relative; overflow: hidden; flex-basis: 0; min-width: max-content; height: 28px; padding: 6px 8px;
   border: 1px solid color-mix(in srgb, var(--c) 70%, transparent); border-radius: 4px; background: var(--box);

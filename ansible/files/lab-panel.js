@@ -164,18 +164,26 @@ function partUsed(disk, part) {
     (total, v) => total + (v.l.role === 'journal' ? v.v : osds(v.l.vm, disk.kind)?.used || 0), 0);
 }
 
+// A disk's state: down when a Ceph daemon on it is, a problem when its mirror
+// misses a member.
+function diskState(disk) {
+  if (disk.vm) return osds(disk.vm, disk.kind)?.state ?? UNUSED;
+  if (!disk.parts.length) return UNUSED;
+  const down = disk.parts.filter((p) => p.l.use === 'group').some((part) => lab('vm_disk_bytes', { group: part.l.group })
+    .some((v) => v.l.role !== 'journal' && osds(v.l.vm, disk.kind)?.state === DOWN));
+  if (down) return DOWN;
+  return disk.parts.some((p) => p.l.use === 'mirror') && mirrorsMissing > 0 ? WARNING : OK;
+}
+
 function diskTile(disk) {
-  let fill, state = OK;
+  let fill;
   if (disk.vm) {
     const ceph = osds(disk.vm, disk.kind);
     fill = percent(ceph?.used, ceph?.total);
-    state = ceph ? ceph.state : UNUSED;
   } else if (disk.parts.length) {
     fill = percent(sum(disk.parts.map((part) => ({ v: partUsed(disk, part) }))), disk.bytes);
-    if (disk.parts.some((p) => p.l.use === 'mirror') && mirrorsMissing > 0) state = WARNING;
-  } else {
-    state = UNUSED;
   }
+  const state = diskState(disk);
   // An NVMe drive's sensor has the name of its controller, without the namespace.
   const temperature = all('temperature').find((s) => disk.name.startsWith(`${s.l.chip.replace('nvme_', '')}n`))?.v;
   const rate = one('disk_rate', { device: disk.name });
@@ -199,41 +207,48 @@ function segment(title, bytes, used, color) {
     ${liquid(percent(used, bytes))}<span>${esc(title)}</span></div>`;
 }
 
+// One framed line for each disk and each mirror: its state, its name, its parts.
+function storageRow(name, state, segments, key) {
+  return `<div class="row"${clickable(key, menus.machine)}><b>${dot(state)}${esc(name)}</b>${segments.join('')}</div>`;
+}
+
+// The share that is used, written after the name of a part.
+const share = (used, total) => (used === undefined ? '' : ` · ${round(percent(used, total))} %`);
+
 function storage() {
-  const rows = [];
-  for (const disk of disks.filter((d) => !d.vm)) {
+  const local = disks.filter((d) => !d.vm).map((disk) => {
     const segments = disk.parts.map((part) => {
       const bytes = part.v;
+      const ceph = part.l.use === 'group' && lab('vm_disk_bytes', { group: part.l.group }).length > 0;
+      const used = part.l.use === 'mirror' ? undefined : partUsed(disk, part);
       const name = {
         filesystem: `${part.l.mount || part.l.fstype} ${size(bytes)}`,
         mirror: `mirrored (${part.l.group}) ${size(bytes)}`,
-        group: `${lab('vm_disk_bytes', { group: part.l.group }).length ? 'Ceph' : 'LVM'} ${size(bytes)} · ${part.l.group}`,
+        group: `${ceph ? 'Ceph' : 'LVM'} ${size(bytes)} · ${part.l.group}${ceph ? share(used, bytes) : ''}`,
         other: `${part.l.fstype || 'empty'} ${size(bytes)}`,
       }[part.l.use];
-      const used = part.l.use === 'mirror' ? undefined : partUsed(disk, part);
       return segment(name, bytes, used, part.l.use === 'group' ? '#d0606a' : undefined);
     });
-    rows.push(`<div class="row"${clickable(`layout ${disk.label}`, menus.machine)}><b>${disk.label}</b>
-      ${segments.join('') || segment('not partitioned', disk.bytes)}</div>`);
-  }
-  for (const mirror of lab('mirror_bytes')) {
+    return storageRow(disk.label, diskState(disk),
+      segments.length ? segments : [segment('not partitioned', disk.bytes)], `layout ${disk.label}`);
+  });
+  const mirrors = lab('mirror_bytes').map((mirror) => {
     const volumes = lab('volume_bytes', { group: mirror.l.group }).map((v) => {
       const used = lab('volume_used_bytes', { group: v.l.group, volume: v.l.volume })[0]?.v;
       const name = v.l.kind === 'pool' ? `thin pool ${v.l.volume}: virtual disks` : v.l.mount || v.l.volume;
-      const share = used === undefined ? '' : ` · ${round(percent(used, v.v))} %`;
-      return segment(`${name} ${size(v.v)}${share}`, v.v, used);
+      return segment(`${name} ${size(v.v)}${share(used, v.v)}`, v.v, used);
     });
-    const state = mirrorsMissing > 0 ? WARNING : OK;
-    rows.push(`<div class="row mirror"${clickable(mirror.l.mirror, menus.machine)}>
-      <b>${dot(state)}${esc(mirror.l.level.toUpperCase())} ${esc(mirror.l.mirror)}</b>${volumes.join('')}</div>`);
-  }
-  const given = disks.filter((d) => d.vm);
-  if (given.length) {
-    const names = [...new Set(given.map((d) => d.vm))].sort(natural);
-    rows.push(`<div class="row"><b>${given.length} × ${[...new Set(given.map((d) => d.kind.toUpperCase()))].join(', ')}</b>
-      ${segment(`whole disks, given to ${names.join(', ')}`, 1e12, undefined, '#d0606a')}</div>`);
-  }
-  return `<div class="storage">${rows.join('')}</div>`;
+    return storageRow(`${mirror.l.level.toUpperCase()} ${mirror.l.mirror}`,
+      mirrorsMissing > 0 ? WARNING : OK, volumes, mirror.l.mirror);
+  });
+  // The disks given whole to a virtual machine.
+  const given = disks.filter((d) => d.vm).map((disk) => {
+    const ceph = osds(disk.vm, disk.kind);
+    const name = `${ceph ? 'Ceph ' : ''}${size(disk.bytes, 1000)} · ${disk.vm}${share(ceph?.used, ceph?.total)}`;
+    return storageRow(disk.label, diskState(disk),
+      [segment(name, ceph?.total || disk.bytes, ceph?.used, '#d0606a')], `layout ${disk.label}`);
+  });
+  return `<div class="storage">${[...local, ...mirrors, ...given].join('')}</div>`;
 }
 
 function virtualMachines() {
