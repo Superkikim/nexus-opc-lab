@@ -68,7 +68,9 @@ instances_stop: 300
 start_wait: 600
 
 # The ports they wait for, and OpenStack's public address.
-openstack_ports: { database: 3306, queue: 5672, identity: 5000, compute: 8774, placement: 8780 }
+# "identity" is Keystone on OpenStack's public address: its load balancer listens
+# on the public port there, which is keystone_lan_port (see below).
+openstack_ports: { database: 3306, queue: 5672, identity: "{{ keystone_lan_port }}", compute: 8774, placement: 8780 }
 openstack_api: "https://{{ openstack_ips.api }}"
 
 # OpenStack's containers that wait, in the order they start. Each one starts after

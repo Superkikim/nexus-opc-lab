@@ -489,7 +489,7 @@
           clouds: "{{ {cloud_name: cloud} }}"
         cloud:
           auth:
-            auth_url: https://{{ openstack_ips.api }}:5000
+            auth_url: https://{{ openstack_ips.api }}:{{ openstack_ports.identity }}
             username: admin
             password: "{{ openstack_password }}"
             project_name: admin
