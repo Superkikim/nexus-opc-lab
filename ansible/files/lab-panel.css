@@ -3,7 +3,7 @@
 .lab { position: relative; display: flex; flex-direction: column; gap: 8px; font-size: 12px; line-height: 1.35; }
 .lab.dark { --text: #e6e7ea; --faint: #a9adb6; --box: #1b1d23; --line: #474b55; }
 .lab.light { --text: #1f2126; --faint: #5c616b; --box: #ffffff; --line: #c6c9cf; }
-.lab { color: var(--text); }
+.lab { color: var(--text); --wave: 3px; }
 .lab * { box-sizing: border-box; }
 .lab .title { font-weight: 700; display: flex; align-items: center; gap: 6px; }
 .lab .sub, .lab .value { color: var(--faint); font-size: 11px; }
@@ -47,8 +47,8 @@
 /* The liquid, with a wave that moves on its surface. */
 .lab .liquid { position: absolute; left: 0; right: 0; bottom: 0; min-height: 2px; background: rgba(61, 132, 214, 0.42); transition: height 1s; }
 .lab .liquid::before {
-  content: ""; position: absolute; left: 0; right: 0; top: -5px; height: 5px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='5'%3E%3Cpath d='M0 5 Q10 -3 20 5 T40 5Z' fill='%233d84d6' fill-opacity='0.42'/%3E%3C/svg%3E") repeat-x;
+  content: ""; position: absolute; left: 0; right: 0; top: calc(-1 * var(--wave)); height: var(--wave);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='6' viewBox='0 0 40 6' preserveAspectRatio='none'%3E%3Cpath d='M0 3 Q10 -3 20 3 T40 3 V6 H0Z' fill='%233d84d6' fill-opacity='0.42'/%3E%3C/svg%3E") repeat-x 0 0 / 40px 100%;
   animation: lab-wave 4s linear infinite;
 }
 .lab .liquid.high { background: rgba(255, 152, 48, 0.45); }
@@ -69,7 +69,7 @@
 .lab .row.mirror { border: 2px solid var(--c); border-radius: 6px; padding: 4px; }
 .lab .row.mirror > b { width: 86px; }
 .lab .segment {
-  position: relative; overflow: hidden; flex-basis: 0; min-width: 90px; height: 28px; padding: 6px 8px;
+  position: relative; overflow: hidden; flex-basis: 0; min-width: max-content; height: 28px; padding: 6px 8px;
   border: 1px solid color-mix(in srgb, var(--c) 70%, transparent); border-radius: 4px; background: var(--box);
 }
 .lab .segment span:last-child { position: relative; white-space: nowrap; font-size: 11px; }
