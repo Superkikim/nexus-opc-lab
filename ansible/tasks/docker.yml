@@ -1,0 +1,32 @@
+# Docker, for the virtual machines that only host containers. Their logs go to the
+# system's, which the monitoring reads.
+#
+# Variables:
+#   docker_tools  other packages to install with it
+
+- name: Create the folder of Docker's settings
+  ansible.builtin.file:
+    path: /etc/docker
+    state: directory
+    mode: "0755"
+
+- name: Send the logs of the containers to the system's
+  ansible.builtin.copy:
+    dest: /etc/docker/daemon.json
+    content: "{{ {'log-driver': 'journald'} | to_nice_json }}\n"
+    mode: "0644"
+  register: docker_settings
+
+- name: Install Docker (a few minutes)
+  ansible.builtin.apt:
+    name: "{{ ['docker.io', 'docker-compose', 'openssl'] + docker_tools | default([]) }}"
+    update_cache: true
+    cache_valid_time: "{{ apt_cache_time }}"
+    lock_timeout: "{{ apt_lock_timeout }}"
+
+# Before the containers start. Those already running start again by themselves.
+- name: Apply Docker's new settings
+  ansible.builtin.systemd_service:
+    name: docker
+    state: restarted
+  when: docker_settings is changed

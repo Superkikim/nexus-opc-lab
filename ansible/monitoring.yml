@@ -48,7 +48,6 @@
         state: directory
         mode: "0755"
       loop:
-        - /etc/docker
         - "{{ monitoring_dir }}/prometheus"
         - "{{ monitoring_dir }}/loki"
         - "{{ monitoring_dir }}/openstack"
@@ -61,19 +60,10 @@
         - "{{ dashboards_dir }}/Ceph"
         - "{{ certificate_dir }}"
 
-    - name: Send the logs of the containers to the system's
-      ansible.builtin.copy:
-        dest: /etc/docker/daemon.json
-        content: "{{ {'log-driver': 'journald'} | to_nice_json }}\n"
-        mode: "0644"
-      notify: Restart Docker
-
-    - name: Install Docker (a few minutes)
-      ansible.builtin.apt:
-        name: [docker.io, docker-compose, nftables, openssl, unzip]
-        update_cache: true
-        cache_valid_time: "{{ apt_cache_time }}"
-        lock_timeout: "{{ apt_lock_timeout }}"
+    - name: Install Docker
+      ansible.builtin.include_tasks: tasks/docker.yml
+      vars:
+        docker_tools: [nftables, unzip]
 
     # Prometheus and Loki have no password. Grafana has one: it is for people.
     # The machine and the virtual machines send their metrics and logs, not
@@ -89,10 +79,6 @@
           }
         ports: "{{ prometheus_port }}, {{ loki_port }}"
         servers: "{{ [internal_gateway] + vms.values() | map(attribute='address') | list }}"
-
-    # Docker takes its new settings before the containers start.
-    - name: Apply now
-      ansible.builtin.meta: flush_handlers
 
     # --- The configuration -------------------------------------------------
 
@@ -252,13 +238,6 @@
         state: "{{ 'restarted' if configuration is changed or access is changed or exporter_service is changed else 'started' }}"
         enabled: true
         daemon_reload: true
-
-  handlers:
-    # The containers start again by themselves.
-    - name: Restart Docker
-      ansible.builtin.systemd_service:
-        name: docker
-        state: restarted
 
 - name: Send the metrics and the logs
   hosts: all
