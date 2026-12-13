@@ -1,17 +1,24 @@
-# Make a self-signed certificate, for ten years, if there is none yet.
+# Make a self-signed certificate, for ten years, if there is none yet, or if the
+# one there does not cover all the addresses.
 #
 # Variables:
-#   certificate_dir      folder of cert.pem and key.pem
-#   certificate_name     what it is for
-#   certificate_address  address of the server
+#   certificate_dir        folder of cert.pem and key.pem
+#   certificate_name       what it is for
+#   certificate_addresses  addresses of the server
 
 - name: Make the certificate
   ansible.builtin.shell: |
     set -e
     umask 077
     cd {{ certificate_dir }}
+    valid=yes
+    for address in {{ certificate_addresses | join(' ') }}; do
+        openssl x509 -in cert.pem -noout -checkip "$address" 2>/dev/null | grep -q ' does match ' || valid=
+    done
+    [ -n "$valid" ] && exit 0
     openssl req -x509 -newkey rsa:3072 -nodes -days 3650 -subj "/CN=nexus-opc-lab {{ certificate_name }}" \
-        -addext "subjectAltName=IP:{{ certificate_address }}" \
+        -addext "subjectAltName=IP:{{ certificate_addresses | join(',IP:') }}" \
         -addext "keyUsage=critical,digitalSignature,keyCertSign" -keyout key.pem -out cert.pem
-  args:
-    creates: "{{ certificate_dir }}/cert.pem"
+    echo changed
+  register: certificate_made
+  changed_when: "'changed' in certificate_made.stdout_lines"

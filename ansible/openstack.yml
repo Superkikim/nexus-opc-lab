@@ -11,6 +11,9 @@
 #   openstack_password  password of admin
 #   controller_vm       name of the controller
 #   compute_vm          name of the compute node
+#   identity_vm         name of the single sign-on virtual machine
+#   keystone_client_secret  what OpenStack shows to single sign-on
+#   machine_address     the machine's address on the local network
 
 # --- The servers ---------------------------------------------------------------
 
@@ -92,6 +95,8 @@
     # The interfaces of the controller: for OpenStack itself, and for its instances.
     openstack_interface: "{{ vm_interface }}"
     instances_interface: eth1
+    # What OpenStack needs to know single sign-on.
+    federation_dir: /etc/kolla/federation
     kolla_dir: /opt/kolla
     inventory_file: /etc/kolla/inventory
     # This file exists once OpenStack is installed with its current configuration.
@@ -232,12 +237,51 @@
       vars:
         certificate_dir: /etc/kolla/certificates
         certificate_name: OpenStack
-        certificate_address: "{{ openstack_ips.api }}"
+        # Its own address, and the machine's, where browsers reach Keystone.
+        certificate_addresses: ["{{ openstack_ips.api }}", "{{ machine_address }}"]
 
     - name: Give the certificate to Kolla-Ansible
-      ansible.builtin.shell: umask 077 && cd /etc/kolla/certificates && cat cert.pem key.pem >haproxy.pem
-      args:
-        creates: /etc/kolla/certificates/haproxy.pem
+      ansible.builtin.shell: |
+        set -e
+        umask 077
+        cd /etc/kolla/certificates
+        cat cert.pem key.pem >haproxy.new
+        if cmp -s haproxy.new haproxy.pem; then rm haproxy.new; else mv haproxy.new haproxy.pem; echo changed; fi
+      register: proxy_certificate
+      changed_when: "'changed' in proxy_certificate.stdout_lines"
+
+    # --- Single sign-on ----------------------------------------------------
+
+    - name: Create the folders of single sign-on
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop: [/etc/kolla/certificates/ca, "{{ federation_dir }}/metadata"]
+
+    - name: Read single sign-on's certificate
+      ansible.builtin.slurp:
+        src: /opt/identity/certificate/{{ machine_address }}/cert.pem
+      delegate_to: "{{ identity_vm }}"
+      register: sso_certificate
+
+    # Kolla-Ansible copies what is there into its containers.
+    - name: Let OpenStack trust single sign-on
+      ansible.builtin.copy:
+        dest: /etc/kolla/certificates/ca/sso.crt
+        content: "{{ sso_certificate.content | b64decode }}"
+        mode: "0644"
+      register: sso_trust
+
+    - name: Read how single sign-on describes itself
+      ansible.builtin.uri:
+        url: "{{ sso_issuer }}/.well-known/openid-configuration"
+        ca_path: /etc/kolla/certificates/ca/sso.crt
+        return_content: true
+      register: sso_description
+      until: sso_description.status == 200
+      retries: 5
+      delay: 2
 
     # --- Access to Ceph ----------------------------------------------------
 
@@ -287,6 +331,10 @@
         content: "{{ item.content }}"
         mode: "0600"
       loop:
+        # The names of these files are Apache's: the address of single sign-on.
+        - { dest: "{{ federation_dir }}/metadata/{{ provider }}.provider", content: "{{ sso_description.content }}" }
+        - { dest: "{{ federation_dir }}/metadata/{{ provider }}.client", content: "{{ {'client_id': 'keystone', 'client_secret': keystone_client_secret} | to_json }}" }
+        - { dest: "{{ federation_dir }}/mapping.json", content: "{{ lookup('template', 'keystone-mapping.json.j2') }}" }
         - { dest: "{{ inventory_file }}", content: "{{ lookup('template', 'kolla-inventory.j2') }}{{ kolla_roles.stdout }}\n" }
         - { dest: /etc/kolla/globals.yml, content: "{{ lookup('template', 'kolla-globals.yml.j2') }}" }
         - { dest: /etc/kolla/config/cinder.conf, content: "[DEFAULT]\ndefault_volume_type = {{ default_class }}\n" }
@@ -303,6 +351,7 @@
         ceph_conf: "{{ ceph_configuration.stdout | regex_replace('(?m)^[ \t]+', '') }}\n"
         ceph_keyring: "{{ ceph_key.stdout | regex_replace('(?m)^[ \t]+', '') }}\n"
         keyring: ceph.client.{{ ceph_openstack_user }}.keyring
+        provider: "{{ sso_issuer | regex_replace('^https://', '') | urlencode | replace('/', '%2F') }}"
       register: configuration
       no_log: true
 
@@ -320,13 +369,14 @@
       ansible.builtin.file:
         path: "{{ openstack_installed }}"
         state: absent
-      when: configuration is changed or compute_node.rc != 0
+      when: &install_again >-
+        configuration is changed or proxy_certificate is changed or sso_trust is changed or compute_node.rc != 0
 
     - name: Let Kolla-Ansible start the containers without waiting
       ansible.builtin.include_tasks: tasks/start-order.yml
       vars:
         start_order: absent
-      when: configuration is changed or compute_node.rc != 0
+      when: *install_again
 
     - name: Install OpenStack (up to an hour)
       ansible.builtin.shell:
@@ -396,6 +446,13 @@
         if missing flavor show {{ name }}; then
             openstack flavor create --vcpus {{ flavor.cores }} --ram {{ flavor.memory * 1024 }} --disk {{ flavor.disk }} {{ name }}
         fi
+        {% endfor %}
+        # The groups of single sign-on, and what they may do.
+        {% for group, role in {sso_groups.admins: 'admin', sso_groups.viewers: 'reader'}.items() %}
+        if missing group show --domain {{ sso_id }} {{ group }}; then
+            openstack group create --domain {{ sso_id }} {{ group }}
+        fi
+        openstack role add --group {{ group }} --group-domain {{ sso_id }} --project admin {{ role }}
         {% endfor %}
         if [ "$(openstack image show -f value -c status debian 2>/dev/null)" != active ]; then
             # An interrupted run may have left half an image.

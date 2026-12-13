@@ -1,5 +1,5 @@
 # Install single sign-on: Keycloak and its database, in containers, then let
-# Proxmox VE use it. Grafana does in monitoring.yml. See docs/steps/identity.md.
+# Proxmox VE use it. The other services do when they are installed. See docs/steps/identity.md.
 #
 # Hosts: the identity virtual machine, and the machine itself.
 #
@@ -13,6 +13,8 @@
 #   keycloak_database_password  password of its database
 #   grafana_client_secret       what Grafana shows to Keycloak
 #   proxmox_client_secret       what Proxmox VE shows to Keycloak
+#   keystone_client_secret      what OpenStack shows to Keycloak
+#   machine_address             the machine's address on the local network
 #   proxmox_port                port of Proxmox VE's web interface
 
 - name: Install Keycloak
@@ -42,7 +44,7 @@
       ansible.builtin.include_tasks: tasks/make-certificate.yml
       vars:
         certificate_name: single sign-on
-        certificate_address: "{{ machine_address }}"
+        certificate_addresses: ["{{ machine_address }}"]
 
     - name: Let Keycloak read its certificate
       ansible.builtin.file:
@@ -76,6 +78,7 @@
             LAB_USER_PASSWORD={{ sso_password }}
             LAB_GRAFANA_SECRET={{ grafana_client_secret }}
             LAB_PROXMOX_SECRET={{ proxmox_client_secret }}
+            LAB_KEYSTONE_SECRET={{ keystone_client_secret }}
       register: secrets_files
       no_log: true
 
@@ -113,8 +116,8 @@
 
   vars:
     pve_groups:
-      - { name: "{{ sso_groups.admins }}-{{ pve_sso_realm }}", role: Administrator }
-      - { name: "{{ sso_groups.viewers }}-{{ pve_sso_realm }}", role: PVEAuditor }
+      - { name: "{{ sso_groups.admins }}-{{ sso_id }}", role: Administrator }
+      - { name: "{{ sso_groups.viewers }}-{{ sso_id }}", role: PVEAuditor }
 
   tasks:
     - name: Trust single sign-on
@@ -148,7 +151,7 @@
 
     - name: Add single sign-on to the realms of Proxmox VE
       ansible.builtin.command:
-        argv: "{{ ['pveum', 'realm', 'add', pve_sso_realm, '--type', 'openid', '--username-claim', 'username'] + settings }}"
+        argv: "{{ ['pveum', 'realm', 'add', sso_id, '--type', 'openid', '--username-claim', 'username'] + settings }}"
       vars:
         settings: &settings
           - --issuer-url
@@ -170,13 +173,13 @@
           - "1"
           - --comment
           - Single sign-on
-      when: pve_sso_realm not in realms.stdout | from_json | map(attribute='realm')
+      when: sso_id not in realms.stdout | from_json | map(attribute='realm')
       changed_when: true
       no_log: true
 
     - name: Keep its settings up to date
       ansible.builtin.command:
-        argv: "{{ ['pveum', 'realm', 'modify', pve_sso_realm] + settings }}"
+        argv: "{{ ['pveum', 'realm', 'modify', sso_id] + settings }}"
       vars:
         settings: *settings
       changed_when: false

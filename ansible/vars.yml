@@ -164,16 +164,20 @@ sso_lan_port: 7143
 # machine's own. Keycloak accepts no other.
 sso_url: "https://{{ machine_address }}:{{ sso_lan_port }}"
 sso_issuer: "{{ sso_url }}/realms/{{ sso_realm }}"
-# Where browsers find the pages that use it, on the machine.
+# Where browsers find the pages that use it, on the machine (machine_address, given
+# by deploy). Ceph keeps its own port: otherwise it refuses what Keycloak sends.
 grafana_lan_port: 7140
+horizon_lan_port: 7141
+# Keystone, OpenStack's identity service: browsers go through it to sign in.
+keystone_lan_port: 7144
 grafana_url: "https://{{ machine_address }}:{{ grafana_lan_port }}"
+horizon_url: "https://{{ machine_address }}:{{ horizon_lan_port }}"
+keystone_url: "https://{{ machine_address }}:{{ keystone_lan_port }}"
+ceph_url: "https://{{ machine_address }}:{{ ceph_port }}"
 proxmox_url: "https://{{ machine_address }}:{{ proxmox_port }}"
-# Proxmox VE's name for it, which ends the names of its groups there.
-pve_sso_realm: sso
-
-# The machine is the only host of a playbook that is not a virtual machine: deploy
-# gives its address.
-machine_address: "{{ groups.all | difference(vms.keys()) | first }}"
+# The name of single sign-on in the services: Proxmox VE's realm, which ends the
+# names of its groups there, and OpenStack's domain.
+sso_id: sso
 
 # The web pages of the lab, for people. The local network reaches each one on the
 # machine's own address, on its own port: the machine passes the connection on.
@@ -181,7 +185,8 @@ machine_address: "{{ groups.all | difference(vms.keys()) | first }}"
 #   address, port  where the page is, on the internal network: none for a page
 #                  of the machine itself
 #   lan_port       its port on the machine. 7140 to 7149 are not assigned by
-#                  IANA, and no common software uses them.
+#                  IANA, and no common software uses them. Ceph's is its own:
+#                  see above.
 #   user, password the account, and the name of its password in secrets.json
 #   path           where to start on the page, if not at its root
 web_pages:
@@ -207,7 +212,7 @@ web_pages:
     icon: "\u2601\uFE0F"
     address: "{{ openstack_ips.api }}"
     port: "{{ horizon_port }}"
-    lan_port: 7141
+    lan_port: "{{ horizon_lan_port }}"
     user: admin
     password: openstack_password
   - id: ceph
@@ -216,7 +221,7 @@ web_pages:
     icon: "\U0001F4BE"
     address: "{{ vms[ceph_vms | first].address }}"
     port: "{{ ceph_port }}"
-    lan_port: 7142
+    lan_port: "{{ ceph_port }}"
     user: "{{ admin_user }}"
     password: ceph_password
   - id: keycloak

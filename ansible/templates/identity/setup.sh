@@ -55,6 +55,30 @@ JSON
 }
 client grafana "$LAB_GRAFANA_SECRET" '["[[ grafana_url ]]/login/generic_oauth", "[[ grafana_url ]]/login"]'
 client proxmox "$LAB_PROXMOX_SECRET" '["[[ proxmox_url ]]", "[[ proxmox_url ]]/*"]'
+client keystone "$LAB_KEYSTONE_SECRET" '["[[ keystone_url ]]/redirect_uri"]'
+
+# Ceph speaks SAML: its client is named after its address. It only gets the name
+# of the person: with the default scopes, Keycloak sends what Ceph refuses.
+ceph="[[ ceph_url ]]/auth/saml2"
+id="$(values clients -r "$realm" -q clientId="$ceph/metadata" --fields id)"
+settings="\"clientId\": \"$ceph/metadata\", \"protocol\": \"saml\", \"enabled\": true,
+    \"redirectUris\": [\"$ceph\"], \"frontchannelLogout\": true, \"fullScopeAllowed\": false,
+    \"attributes\": {\"saml.authnstatement\": \"true\", \"saml.server.signature\": \"true\",
+    \"saml.client.signature\": \"false\", \"saml.force.post.binding\": \"true\",
+    \"saml_name_id_format\": \"username\", \"saml_assertion_consumer_url_post\": \"$ceph\",
+    \"saml_single_logout_service_url_redirect\": \"$ceph/logout\"}"
+if [ -n "$id" ]; then
+    kc update "clients/$id" -r "$realm" -f - <<JSON
+{$settings}
+JSON
+else
+    kc create clients -r "$realm" -f - <<JSON
+{$settings, "defaultClientScopes": [], "optionalClientScopes": [],
+    "protocolMappers": [{"name": "username", "protocol": "saml",
+    "protocolMapper": "saml-user-property-mapper", "config": {"user.attribute": "username",
+    "attribute.name": "username", "attribute.nameformat": "Basic"}}]}
+JSON
+fi
 
 # The administrator of the lab. Its password is only set once: you may change it.
 user_id() {

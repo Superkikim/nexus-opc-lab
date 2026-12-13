@@ -5,6 +5,9 @@
 #   vms_file       the virtual machines, as OpenTofu created them
 #   log            log of the long tasks
 #   ceph_password  password of Ceph's web interface
+#   identity_vm    name of the single sign-on virtual machine
+#   sso_user       the administrator of single sign-on
+#   machine_address  the machine's address on the local network
 
 - name: Install Ceph
   hosts: all
@@ -197,4 +200,63 @@
         ceph health detail
         exit 1
       changed_when: false
+      run_once: true
+
+    # --- Single sign-on ----------------------------------------------------
+
+    # With it, the web interface sends people to Keycloak. To get Ceph's own
+    # form back: "ceph dashboard sso disable". See docs/steps/identity.md.
+    - name: Read single sign-on's certificate
+      ansible.builtin.slurp:
+        src: /opt/identity/certificate/{{ machine_address }}/cert.pem
+      delegate_to: "{{ identity_vm }}"
+      register: sso_certificate
+      run_once: true
+
+    - name: Trust single sign-on
+      ansible.builtin.copy:
+        dest: /etc/ceph/sso.crt
+        content: "{{ sso_certificate.content | b64decode }}"
+        mode: "0644"
+      run_once: true
+
+    - name: Read how single sign-on describes itself
+      ansible.builtin.uri:
+        url: "{{ sso_issuer }}/protocol/saml/descriptor"
+        ca_path: /etc/ceph/sso.crt
+        return_content: true
+      register: sso_description
+      until: sso_description.status == 200
+      retries: 5
+      delay: 2
+      run_once: true
+
+    - name: Let Ceph's web interface use single sign-on
+      ansible.builtin.command:
+        argv:
+          - cephadm
+          - shell
+          - --
+          - ceph
+          - dashboard
+          - sso
+          - setup
+          - saml2
+          - "{{ ceph_url }}"
+          - "{{ sso_description.content }}"
+          # The attribute that holds the name of the person.
+          - username
+          - "{{ sso_issuer }}"
+      changed_when: false
+      run_once: true
+
+    # Ceph does not read groups: it needs an account of its own for each person,
+    # which holds their role. Its password is never used.
+    - name: Make the administrator of single sign-on one of Ceph's
+      ansible.builtin.shell: |
+        cephadm shell -- ceph dashboard ac-user-show {{ sso_user }} >/dev/null 2>&1 && exit 0
+        openssl rand -base64 24 | cephadm shell -- ceph dashboard ac-user-create {{ sso_user }} -i - administrator --force-password &&
+            echo changed
+      register: ceph_user
+      changed_when: "'changed' in ceph_user.stdout"
       run_once: true

@@ -40,3 +40,26 @@ cinder_ceph_backends:
 # Not needed here.
 enable_heat: false
 enable_fluentd: false
+
+# Single sign-on, with Keycloak. Browsers go through Keystone to sign in: they
+# reach it on the machine's address.
+keystone_external_fqdn: {{ machine_address }}
+keystone_public_port: {{ keystone_lan_port }}
+keystone_trusted_dashboards:
+  - {{ horizon_url }}/auth/websso/
+  - https://{{ openstack_ips.api }}/auth/websso/
+kolla_copy_ca_into_containers: true
+keystone_federation_oidc_response_type: code
+# The load balancer says that browsers use HTTPS.
+keystone_federation_oidc_forwarded_headers: X-Forwarded-Proto
+keystone_identity_providers:
+  - name: {{ sso_id }}
+    openstack_domain: {{ sso_id }}
+    protocol: openid
+    identifier: {{ sso_issuer }}
+    public_name: Single sign-on
+    attribute_mapping: {{ sso_id }}
+    metadata_folder: {{ federation_dir }}/metadata
+keystone_identity_mappings:
+  - name: {{ sso_id }}
+    file: {{ federation_dir }}/mapping.json

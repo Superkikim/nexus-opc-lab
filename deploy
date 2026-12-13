@@ -3,7 +3,7 @@
 # Deploy the lab on one machine. See docs/workflow.md.
 #
 # For now: boots the machine with nexus-seed, installs Debian and Proxmox VE,
-# creates the virtual machines, then installs Ceph, OpenStack, single sign-on and
+# creates the virtual machines, then installs single sign-on, Ceph, OpenStack and
 # monitoring.
 # ALL the disks of the machine are erased.
 
@@ -212,7 +212,8 @@ path = sys.argv[1]
 values = json.load(open(path)) if os.path.exists(path) else {}
 missing = [name for name in ("root_password", "opc_password", "ceph_password", "openstack_password", "grafana_password",
                         "sso_password", "keycloak_password", "keycloak_database_password",
-                        "grafana_client_secret", "proxmox_client_secret") if name not in values]
+                        "grafana_client_secret", "proxmox_client_secret",
+                        "keystone_client_secret") if name not in values]
 if missing:
     values.update({name: secrets.token_urlsafe(18) for name in missing})
     with open(path + ".new", "w") as file:
@@ -419,7 +420,7 @@ playbook() {
         ssd_gb "$SSD_GB" min_ssd_gb "$MIN_SSD_GB" restart_mark "$RESTART_MARK" \
         admin_user "$ADMIN_USER" proxmox_port "$PROXMOX_PORT" ceph_port "$CEPH_PORT" \
         controller_vm "$CONTROLLER_VM" compute_vm "$COMPUTE_VM" monitoring_vm "$MONITORING_VM" \
-        identity_vm "$IDENTITY_VM" sso_user "$SSO_USER")"
+        identity_vm "$IDENTITY_VM" sso_user "$SSO_USER" machine_address "${address:-}")"
     scripts/progress "$1" "$2" "${hosts%%,*}" "$LOG" &
     progress=$!
     "$venv/bin/ansible-playbook" -i "$hosts," -u "$2" --ssh-common-args="-F '$1'" \
@@ -608,22 +609,22 @@ playbook "$lab_ssh" "$ADMIN_USER" vms-disks.yml
 playbook "$lab_ssh" "$ADMIN_USER" vms-power.yml
 playbook "$lab_ssh" "$ADMIN_USER" vms.yml "$vms"
 
-# --- Step 3: install Ceph --------------------------------------------------------
+# --- Step 3: install single sign-on ----------------------------------------------
 
-step 3 "Ceph"
+# Before the services that use it: each one plugs itself into it.
+step 3 "Single sign-on"
+playbook "$lab_ssh" "$ADMIN_USER" identity.yml "$IDENTITY_VM,$address"
+
+# --- Step 4: install Ceph --------------------------------------------------------
+
+step 4 "Ceph"
 playbook "$lab_ssh" "$ADMIN_USER" ceph.yml "$ceph_vms"
 
-# --- Step 4: install OpenStack ---------------------------------------------------
+# --- Step 5: install OpenStack ---------------------------------------------------
 
-step 4 "OpenStack"
+step 5 "OpenStack"
 mkdir -p "$openstack_dir"
 playbook "$lab_ssh" "$ADMIN_USER" openstack.yml "$CONTROLLER_VM,$COMPUTE_VM,${ceph_vms%%,*}"
-
-# --- Step 5: install single sign-on ----------------------------------------------
-
-# Before the monitoring, whose Grafana uses it.
-step 5 "Single sign-on"
-playbook "$lab_ssh" "$ADMIN_USER" identity.yml "$IDENTITY_VM,$address"
 
 # --- Step 6: install monitoring --------------------------------------------------
 
@@ -638,8 +639,9 @@ access() {
     cat <<EOF
 
   Passwords are in $secrets
-  Grafana and Proxmox VE also take $SSO_USER, through single sign-on: its
-  password is sso_password. It manages the other accounts, in Keycloak.
+  Every page also takes $SSO_USER, through single sign-on: its password is
+  sso_password. It manages the other accounts, in Keycloak. The accounts above
+  stay, for the day single sign-on is down.
   On Proxmox VE, the realm is "sso" for $SSO_USER, "Linux PAM" for $ADMIN_USER.
   The browser warns about the certificates: they are the lab's own, accept them.
 
