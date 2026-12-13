@@ -243,11 +243,27 @@
           - setup
           - saml2
           - "{{ ceph_url }}"
-          - "{{ sso_description.content }}"
+          # Keycloak says it wants signed requests, which this client does not
+          # require: left as is, Ceph asks for a certificate of its own.
+          - "{{ sso_description.content | regex_replace('WantAuthnRequestsSigned=\"true\"', 'WantAuthnRequestsSigned=\"false\"') }}"
           # The attribute that holds the name of the person.
           - username
           - "{{ sso_issuer }}"
       changed_when: false
+      run_once: true
+
+    # Ceph accepts settings that it then refuses to use: ask it. The standby
+    # manager answers with a redirection too.
+    - name: Check that Ceph sends people to single sign-on
+      ansible.builtin.uri:
+        url: https://{{ vms[ceph_vms | first].address }}:{{ ceph_port }}/auth/saml2/login
+        validate_certs: false
+        follow_redirects: none
+        status_code: [302, 303]
+      register: answer
+      until: answer.status in [302, 303]
+      retries: 5
+      delay: 2
       run_once: true
 
     # Ceph does not read groups: it needs an account of its own for each person,
