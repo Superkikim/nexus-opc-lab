@@ -6,12 +6,16 @@ nexus-opc-lab deploys a private cloud on one machine. Start with [docs/workflow.
 
 A service added to `./deploy` (Kubernetes, GitLab, a database console...) is not finished until it uses single sign-on:
 
-- it has its own client in Keycloak, in [`ansible/templates/identity/setup.sh`](ansible/templates/identity/setup.sh), with its secret made by `deploy` in `secrets.json`
+- it has its own client in Keycloak, in [`ansible/templates/identity/setup.sh`](ansible/templates/identity/setup.sh), with its secret in the vault
 - the groups `lab-admins` and `lab-viewers` give its rights
 - it keeps a local administrator, for the day Keycloak is down
 - if it has a web page, it is in `web_pages`, in [`ansible/vars.yml`](ansible/vars.yml)
 - its step comes after single sign-on in `deploy`
 - [docs/steps/identity.md](docs/steps/identity.md) says how to sign in to it
+
+## Every secret goes into the vault
+
+A new password or secret is one more line of `PASSWORDS` in [`scripts/vault`](scripts/vault); a new key or access file, one of `KEPT_FILES`. Nothing else keeps a password in the data directory. The vault does not depend on single sign-on: it serves when Keycloak is down.
 
 ## Rules of the repository
 

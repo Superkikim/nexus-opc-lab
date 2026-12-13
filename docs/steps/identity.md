@@ -18,7 +18,7 @@ On a lab installed before this step existed, `./deploy` creates the `identity` v
 
 ## Check
 
-The password of `labadmin` is `sso_password` in `secrets.json`, in the [data directory](../workflow.md#where-your-data-goes). The pages work once their own step is done.
+The password of `labadmin` is the first entry of [the vault](../workflow.md#passwords-and-keys). The pages work once their own step is done.
 
 | Page | How to sign in |
 |---|---|
@@ -54,12 +54,14 @@ openssl rand -base64 24 | sudo cephadm shell -- ceph dashboard ac-user-create <n
 
 If Keycloak is down, every service keeps its own account:
 
+Their passwords are in the **Rescue accounts** of [the vault](../workflow.md#passwords-and-keys).
+
 | Page | How |
 |---|---|
-| Proxmox VE | Realm **Linux PAM**, user `opc`, `opc_password` |
-| OpenStack | **Keystone Credentials**, user `admin`, `openstack_password` |
-| Grafana | Its login form, user `opc`, `grafana_password` |
-| Ceph | Its form is off with single sign-on. Turn it back, then use `opc`, `ceph_password`: `ssh -F local_resources/data/ssh/config ceph1 sudo ceph dashboard sso disable`. The next `./deploy` turns single sign-on on again. |
+| Proxmox VE | Realm **Linux PAM**, user `opc` |
+| OpenStack | **Keystone Credentials**, user `admin` |
+| Grafana | Its login form, user `opc` |
+| Ceph | Its form is off with single sign-on. Turn it back, then use `opc`: `ssh -F local_resources/data/ssh/config ceph1 sudo ceph dashboard sso disable`. The next `./deploy` turns single sign-on on again. |
 
 ## How it works
 
@@ -71,7 +73,7 @@ Keycloak and its database, PostgreSQL, run in containers in the `identity` virtu
 
 A service sends your browser to Keycloak, which checks your password, and sends you back with your name and your groups. The service never sees your password. Ceph speaks SAML; the others, OpenID Connect.
 
-The password of `labadmin` is set once: change it in Keycloak if you wish, `secrets.json` then keeps the old one.
+The password of `labadmin` is set once: change it in Keycloak if you wish, then change it in the vault too.
 
 Keycloak is reached at the machine's address. If you change it with `--ip`, run `./deploy`: certificates are made again, and the services follow.
 

@@ -16,7 +16,7 @@ If it stops, run it again: it continues where it stopped.
 
 `./deploy` shows Grafana's address when it ends: `https://<machine address>:7140`. Open it in a browser, and accept its certificate.
 
-Click **Sign in with single sign-on**, as [`labadmin`](identity.md). If Keycloak is down, Grafana's own account still works: the user is `opc`, and its password is `grafana_password` in `secrets.json`, in the [data directory](../workflow.md#where-your-data-goes).
+Click **Sign in with single sign-on**, as [`labadmin`](identity.md). If Keycloak is down, Grafana's own account still works: the user is `opc`, and its password is the entry **Grafana** of [the vault](../workflow.md#passwords-and-keys).
 
 The first page is the **Lab** dashboard. If no dot of **The lab** is orange or red, everything is fine.
 

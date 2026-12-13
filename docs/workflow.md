@@ -123,7 +123,7 @@ The page is one file: it has its data inside, needs no server, and works offline
 
 | Tab | What it shows |
 |---|---|
-| Lab | Cards for the lab's web pages: click to open one. Each tells its user, and the name of its password. |
+| Lab | Cards for the lab's web pages: click to open one. Each tells its user, and the entry of [the vault](#passwords-and-keys) that holds its password. Links to download KeePassXC. |
 | Report | Duration, errors, warnings and changes; each step with its duration, and what failed or warned. |
 | Log | Two views: the events, in a table that scrolls, filtered by step, machine or status and searched; or the console text, searched. |
 
@@ -147,7 +147,7 @@ The lab's web pages are on the machine's own address, each on its own port. **No
 
 Every page also accepts `labadmin`, through [single sign-on](steps/identity.md). The accounts above stay, for the day it is down.
 
-The report gives these addresses, with the machine's own, and the name of each password. SSH to the virtual machines goes through the machine: see [Security](security.md#access).
+The report gives these addresses, with the machine's own, and the entry of [the vault](#passwords-and-keys) that holds each password. SSH to the virtual machines goes through the machine: see [Security](security.md#access).
 
 Some things are not reachable this way: OpenStack's command line and API from your computer, the console of an instance, and what runs in the instances. For these, open a tunnel through the machine, which only lasts as long as the command runs:
 
@@ -197,6 +197,25 @@ To start from scratch, with the USB key:
 
 Then boot the machine on the USB key again: choose it in the firmware's boot menu, as the machine now starts on its SSDs first. The same USB key and app code work again.
 
+## Passwords and keys
+
+`./deploy` puts every password and key of the lab in one **vault**, a KeePass database: `vault.kdbx`, in the [data directory](#where-your-data-goes). Open it with [KeePassXC](https://keepassxc.org/download/) ([Windows](https://keepassxc.org/download/#windows), [Linux](https://keepassxc.org/download/#linux), [macOS](https://keepassxc.org/download/#mac)).
+
+Its password is `vault_password` in `secrets.json`, next to it. It is the only password `./deploy` gives you.
+
+| In the vault | What |
+|---|---|
+| Top | [Single sign-on](steps/identity.md), the account to use |
+| Rescue accounts | The account of each service, for the day single sign-on is down |
+| Internal, never typed | What the services use between themselves |
+| Keys and files | The lab's SSH key, OpenStack's and OpenTofu's access, the keys of the USB key |
+
+**Change the vault's password** in KeePassXC if you wish: `./deploy` then asks for it, and `secrets.json` no longer keeps it. If you lose it, you lose the lab's passwords: install it again, with another data directory.
+
+Changing a password in the vault does not change it in the service. You can add your own entries: `./deploy` leaves them alone.
+
+**A limit of the lab:** the vault does not protect the whole data directory. The SSH key, `clouds.yaml` and OpenTofu's token are still there as plain files, as `ssh`, `openstack` and `./deploy` use them.
+
 ## Where your data goes
 
 Everything specific to your lab goes into one data directory: `local_resources/data` by default, ignored by Git.
@@ -209,7 +228,7 @@ DATA_DIR=/path/to/my-lab
 
 In the commands of this documentation, `local_resources/data` stands for your data directory: if you moved it, use its path instead.
 
-**Keep this directory as long as the machine runs:** it holds its passwords and SSH keys, and what OpenTofu knows of its virtual machines. Its `logs` are the history of your runs.
+**Keep this directory as long as the machine runs:** it holds its vault and SSH keys, and what OpenTofu knows of its virtual machines. Its `logs` are the history of your runs.
 
 For a second machine, use another data directory.
 

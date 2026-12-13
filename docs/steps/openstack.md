@@ -16,7 +16,7 @@ If it stops, run it again: it continues where it stopped.
 
 `./deploy` shows OpenStack's address when it ends: `https://<machine address>:7141`. Open it in a browser, and accept its certificate: the login page appears.
 
-Choose **Single sign-on**, and sign in as [`labadmin`](identity.md). OpenStack also keeps its own account: choose **Keystone Credentials**, the user is `admin`, and its password is `openstack_password` in `secrets.json`, in the [data directory](../workflow.md#where-your-data-goes).
+Choose **Single sign-on**, and sign in as [`labadmin`](identity.md). OpenStack also keeps its own account: choose **Keystone Credentials**, the user is `admin`, and its password is the entry **OpenStack** of [the vault](../workflow.md#passwords-and-keys).
 
 There is also a command line, on the controller:
 

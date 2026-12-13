@@ -39,6 +39,7 @@ The goal is an automated deployment, from bare metal to a Kubernetes cluster rea
 - [OpenTofu](https://opentofu.org) and [Ansible](https://www.ansible.com)
 - [Prometheus](https://prometheus.io), [Loki](https://grafana.com/oss/loki/), [Grafana](https://grafana.com/oss/grafana/) with its [Business Text](https://grafana.com/grafana/plugins/marcusolsson-dynamictext-panel/) plugin, and [Alloy](https://grafana.com/docs/alloy/latest/)
 - [nexus-seed](https://github.com/Superkikim/nexus-seed)
+- [KeePass](https://keepass.info)'s format for the vault, with [pykeepass](https://github.com/libkeepass/pykeepass)
 
 Exact versions are pinned in the code, mostly in [`ansible/vars.yml`](ansible/vars.yml).
 

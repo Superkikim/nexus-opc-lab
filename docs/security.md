@@ -13,7 +13,7 @@ How the lab is protected: the best that stays simple, for a lab on a home networ
 
 For people, [single sign-on](steps/identity.md) adds `labadmin`: an administrator of every web interface and of Keycloak's `lab` realm, with its own password. It has no SSH access. The accounts above stay, for the day Keycloak is down.
 
-The key and the passwords are in the [data directory](workflow.md#where-your-data-goes): **whoever has it controls the machine.**
+The passwords are in [the vault](workflow.md#passwords-and-keys), in the [data directory](workflow.md#where-your-data-goes), with copies of the keys. The keys are also there as plain files: **whoever has this directory controls the machine.**
 
 To connect:
 
@@ -54,15 +54,15 @@ Keycloak accepts one address only, the machine's, port 7143, and so does OpenSta
 
 **A limit of the lab:** this filter only applies to the local network. OpenStack's instances are on the internal network, next to the lab's servers. An instance can reach OpenStack's own services Ceph and Keycloak's sign-in pages, and not all of them have a password. Run only instances you trust.
 
-OpenStack's web interface and API are encrypted. The password of `admin` is in the data directory. OpenStack trusts Keycloak's certificate.
+OpenStack's web interface and API are encrypted. The password of `admin` is in the vault. OpenStack trusts Keycloak's certificate.
 
-Grafana is encrypted, and its password is in the data directory. Prometheus and Loki, which have no password, only answer the lab's servers: the machine and the virtual machines, not OpenStack's instances. The agent on each server is not root, but can read every file there, without changing any: OpenStack's log files belong to its containers. On the machine, the collector that describes its disks and network cards runs as root, as listing LVM volumes requires: it only reads, and writes one file. The `monitoring` virtual machine holds the password of OpenStack's `admin`: the OpenStack exporter needs an administrator to see the whole cloud.
+Grafana is encrypted, and its password is in the vault. Prometheus and Loki, which have no password, only answer the lab's servers: the machine and the virtual machines, not OpenStack's instances. The agent on each server is not root, but can read every file there, without changing any: OpenStack's log files belong to its containers. On the machine, the collector that describes its disks and network cards runs as root, as listing LVM volumes requires: it only reads, and writes one file. The `monitoring` virtual machine holds the password of OpenStack's `admin`: the OpenStack exporter needs an administrator to see the whole cloud.
 
 Ansible and Kolla-Ansible do not copy what their tasks receive, passwords included, to the servers' logs. Only root can read the installation logs on the servers.
 
-Keycloak is encrypted. It slows down who guesses passwords. Its database only answers Keycloak. Its console for all realms, `/admin/`, is reachable like the rest: its user is `admin`, and its password is `keycloak_password` in the data directory. Proxmox VE trusts Keycloak's certificate, which `./deploy` adds to the machine's.
+Keycloak is encrypted. It slows down who guesses passwords. Its database only answers Keycloak. Its console for all realms, `/admin/`, is reachable like the rest: its user is `admin`, and its password is in the vault. Proxmox VE trusts Keycloak's certificate, which `./deploy` adds to the machine's.
 
-Ceph has its own SSH key, to manage its virtual machines. The password of its web interface is in the data directory.
+Ceph has its own SSH key, to manage its virtual machines. The password of its web interface is in the vault.
 
 OpenTofu has its own account in Proxmox VE, limited to virtual machines. Its token is in the data directory.
 

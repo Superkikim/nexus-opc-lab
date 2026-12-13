@@ -24,7 +24,7 @@ Ceph also has a web interface, the dashboard. `./deploy` shows its address when 
 
 It sends you to [single sign-on](identity.md): sign in as `labadmin`.
 
-Ceph also keeps its own account, for the day Keycloak is down: see [Get in without single sign-on](identity.md#get-in-without-single-sign-on). Its user is `opc`. Its password is `ceph_password` in `secrets.json`, in the [data directory](../workflow.md#where-your-data-goes). It is set when the cluster is created: changing it in `secrets.json` later has no effect.
+Ceph also keeps its own account, for the day Keycloak is down: see [Get in without single sign-on](identity.md#get-in-without-single-sign-on). Its user is `opc`. Its password is the entry **Ceph** of [the vault](../workflow.md#passwords-and-keys). It is set when the cluster is created.
 
 If the page does not load, use `ceph2`'s address: `https://10.77.0.42:8443`, through `ssh -D`: single sign-on only works through the machine's address. The dashboard runs on `ceph1` or `ceph2`, and moves to the other if one stops.
 
