@@ -87,7 +87,7 @@ def lab_plan(vms, ceph_vms, controller_vm, compute_vm, monitoring_vm, web_pages,
     config = {
         "vms": {name: {"id": vms[name]["id"]} for name in order},
         "ceph_vms": ceph_vms,
-        "pages": {page["id"]: f"https://{machine_address}:{page['lan_port']}" for page in web_pages},
+        "pages": {page["id"]: f"https://{machine_address}:{page['lan_port']}{page.get('path', '')}" for page in web_pages},
         "dashboards": dashboards,
         "classes": classes,
         "vms_storage": vms_storage,

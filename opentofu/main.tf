@@ -32,12 +32,13 @@ locals {
     }
   }
 
-  # OpenStack and monitoring, with the names deploy gives. null: what the others
+  # OpenStack, monitoring and single sign-on, with the names deploy gives. null: what the others
   # leave. The controller has a second network card, for OpenStack's instances.
   others = {
     (var.controller_vm) = { group = "openstack", number = 11, cards = 2, cores = 4, memory = 16, disk = null, hdd = null, ssd_disks = [] }
     (var.compute_vm)    = { group = "openstack", number = 21, cards = 1, cores = floor(var.cores * 3 / 4), memory = null, disk = 40, hdd = null, ssd_disks = [] }
     (var.monitoring_vm) = { group = "monitoring", number = 31, cards = 1, cores = 2, memory = 4, disk = 40, hdd = null, ssd_disks = [] }
+    (var.identity_vm)   = { group = "identity", number = 32, cards = 1, cores = 2, memory = 4, disk = 20, hdd = null, ssd_disks = [] }
   }
 
   planned     = merge(local.ceph, local.others)

@@ -1,0 +1,47 @@
+# Written by nexus-opc-lab.
+
+name: identity
+
+services:
+  # Keycloak's database.
+  postgres:
+    image: docker.io/library/postgres:[[ postgres_version ]]
+    environment:
+      POSTGRES_USER: keycloak
+      POSTGRES_DB: keycloak
+    # The password.
+    env_file: postgres.env
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: [CMD, pg_isready, -U, keycloak]
+      interval: 5s
+    restart: always
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:[[ keycloak_version ]]
+    command: start
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres/keycloak
+      KC_DB_USERNAME: keycloak
+      # One instance: nothing to share with others.
+      KC_CACHE: local
+      KC_HOSTNAME: [[ sso_url ]]
+      KC_HTTPS_CERTIFICATE_FILE: /etc/keycloak/certificate/cert.pem
+      KC_HTTPS_CERTIFICATE_KEY_FILE: /etc/keycloak/certificate/key.pem
+      # Only inside the container, for the setup: this port is not published.
+      KC_HTTP_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+    # The passwords.
+    env_file: keycloak.env
+    ports: ["[[ sso_port ]]:8443"]
+    volumes:
+      - ./certificate/[[ machine_address ]]:/etc/keycloak/certificate:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: always
+
+volumes:
+  postgres:

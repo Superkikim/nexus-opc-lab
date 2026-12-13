@@ -1,0 +1,192 @@
+# Install single sign-on: Keycloak and its database, in containers, then let
+# Proxmox VE use it. Grafana does in monitoring.yml. See docs/steps/identity.md.
+#
+# Hosts: the identity virtual machine, and the machine itself.
+#
+# Variables:
+#   vms_file                    the virtual machines, as OpenTofu created them
+#   log                         log of the long tasks
+#   identity_vm                 name of the single sign-on virtual machine
+#   sso_user                    its administrator
+#   sso_password                its password
+#   keycloak_password           password of Keycloak's own administrator
+#   keycloak_database_password  password of its database
+#   grafana_client_secret       what Grafana shows to Keycloak
+#   proxmox_client_secret       what Proxmox VE shows to Keycloak
+#   proxmox_port                port of Proxmox VE's web interface
+
+- name: Install Keycloak
+  hosts: "{{ identity_vm }}"
+  gather_facts: false
+  become: true
+  vars_files: [vars.yml]
+
+  vars:
+    identity_dir: /opt/identity
+    certificate_dir: "{{ identity_dir }}/certificate/{{ machine_address }}"
+    # The user in Keycloak's container.
+    keycloak_uid: "1000"
+
+  tasks:
+    - name: Install Docker
+      ansible.builtin.include_tasks: tasks/docker.yml
+
+    - name: Create the folder of the certificate
+      ansible.builtin.file:
+        path: "{{ certificate_dir }}"
+        state: directory
+        mode: "0755"
+
+    # For the machine's address: a new address gets a new certificate.
+    - name: Make Keycloak's certificate
+      ansible.builtin.include_tasks: tasks/make-certificate.yml
+      vars:
+        certificate_name: single sign-on
+        certificate_address: "{{ machine_address }}"
+
+    - name: Let Keycloak read its certificate
+      ansible.builtin.file:
+        path: "{{ certificate_dir }}/{{ item }}"
+        owner: "{{ keycloak_uid }}"
+        mode: "{{ '0600' if item == 'key.pem' else '0644' }}"
+      loop: [cert.pem, key.pem]
+
+    - name: Configure the containers
+      ansible.builtin.template:
+        src: identity/{{ item }}
+        dest: "{{ identity_dir }}/{{ item }}"
+        variable_start_string: "[["
+        variable_end_string: "]]"
+        mode: "0644"
+      loop: [compose.yml, setup.sh]
+      register: configuration
+
+    - name: Give the containers their passwords
+      ansible.builtin.copy:
+        dest: "{{ identity_dir }}/{{ item.dest }}"
+        content: "{{ item.content }}"
+        mode: "0600"
+      loop:
+        - dest: postgres.env
+          content: "POSTGRES_PASSWORD={{ keycloak_database_password }}\n"
+        - dest: keycloak.env
+          content: |
+            KC_DB_PASSWORD={{ keycloak_database_password }}
+            KC_BOOTSTRAP_ADMIN_PASSWORD={{ keycloak_password }}
+            LAB_USER_PASSWORD={{ sso_password }}
+            LAB_GRAFANA_SECRET={{ grafana_client_secret }}
+            LAB_PROXMOX_SECRET={{ proxmox_client_secret }}
+      register: secrets_files
+      no_log: true
+
+    - name: Start the containers (a few minutes)
+      ansible.builtin.shell: |
+        {{ log_task }}
+        cd {{ identity_dir }}
+        docker compose --progress plain pull
+        docker compose --progress plain up -d --remove-orphans {{ '--force-recreate' if configuration is changed or secrets_files is changed else '' }}
+      changed_when: false
+
+    - name: Wait until Keycloak answers (a few minutes)
+      ansible.builtin.uri:
+        url: https://localhost:{{ sso_port }}/realms/master
+        validate_certs: false
+      register: answer
+      until: answer.status == 200
+      retries: 60
+      delay: 5
+
+    - name: Set up the groups, the services and the administrator
+      ansible.builtin.shell: cd {{ identity_dir }} && docker compose exec -T keycloak bash -c "$(cat setup.sh)"
+      changed_when: false
+
+    - name: Read Keycloak's certificate
+      ansible.builtin.slurp:
+        src: "{{ certificate_dir }}/cert.pem"
+      register: certificate
+
+- name: Let Proxmox VE use single sign-on
+  hosts: "all:!{{ identity_vm }}"
+  gather_facts: false
+  become: true
+  vars_files: [vars.yml]
+
+  vars:
+    pve_groups:
+      - { name: "{{ sso_groups.admins }}-{{ pve_sso_realm }}", role: Administrator }
+      - { name: "{{ sso_groups.viewers }}-{{ pve_sso_realm }}", role: PVEAuditor }
+
+  tasks:
+    - name: Trust single sign-on
+      ansible.builtin.copy:
+        dest: /usr/local/share/ca-certificates/lab-sso.crt
+        content: "{{ hostvars[identity_vm].certificate.content | b64decode }}"
+        mode: "0644"
+      register: trust
+
+    - name: Apply this trust
+      ansible.builtin.shell: update-ca-certificates && systemctl restart pvedaemon pveproxy
+      when: trust is changed
+      changed_when: true
+
+    # Proxmox VE adds the name of the realm to the groups it receives.
+    - name: Give the groups their roles in Proxmox VE
+      ansible.builtin.shell: |
+        set -e
+        pveum group list --output-format json | grep -q '"{{ item.name }}"' || { pveum group add {{ item.name }}; echo changed; }
+        pveum acl modify / --groups {{ item.name }} --roles {{ item.role }}
+      loop: "{{ pve_groups }}"
+      loop_control:
+        label: "{{ item.name }}: {{ item.role }}"
+      register: group
+      changed_when: "'changed' in group.stdout_lines"
+
+    - name: List the realms of Proxmox VE
+      ansible.builtin.command: pveum realm list --output-format json
+      register: realms
+      changed_when: false
+
+    - name: Add single sign-on to the realms of Proxmox VE
+      ansible.builtin.command:
+        argv: "{{ ['pveum', 'realm', 'add', pve_sso_realm, '--type', 'openid', '--username-claim', 'username'] + settings }}"
+      vars:
+        settings: &settings
+          - --issuer-url
+          - "{{ sso_issuer }}"
+          - --client-id
+          - proxmox
+          - --client-key
+          - "{{ proxmox_client_secret }}"
+          - --scopes
+          - email profile
+          - --autocreate
+          - "1"
+          - --groups-claim
+          - groups
+          # Leaving a group in Keycloak takes its rights away.
+          - --groups-overwrite
+          - "1"
+          - --default
+          - "1"
+          - --comment
+          - Single sign-on
+      when: pve_sso_realm not in realms.stdout | from_json | map(attribute='realm')
+      changed_when: true
+      no_log: true
+
+    - name: Keep its settings up to date
+      ansible.builtin.command:
+        argv: "{{ ['pveum', 'realm', 'modify', pve_sso_realm] + settings }}"
+      vars:
+        settings: *settings
+      changed_when: false
+      no_log: true
+
+    # Also checks that the machine reaches it, and trusts it.
+    - name: Check that Proxmox VE can reach single sign-on
+      ansible.builtin.uri:
+        url: "{{ sso_issuer }}/.well-known/openid-configuration"
+      register: answer
+      until: answer.status == 200
+      retries: 5
+      delay: 2

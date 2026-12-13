@@ -166,7 +166,7 @@ show(["lab", "report", "log"].includes(location.hash.slice(1)) ? location.hash.s
 // --- Lab ---------------------------------------------------------------------
 if (data.services) {
   for (const page of data.services.pages) {
-    const url = "https://" + data.services.machine + ":" + page.lan_port;
+    const url = "https://" + data.services.machine + ":" + page.lan_port + (page.path || "");
     const card = el("a", "card", "", el("div", "icon", page.icon || ""), el("h3", "", page.title), el("p", "", page.what || ""),
       el("dl", "", "", el("dt", "", "Address"), el("dd", "", url), el("dt", "", "User"), el("dd", "", page.user), el("dt", "", "Password"), el("dd", "", page.password)));
     card.href = url;

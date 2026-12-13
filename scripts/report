@@ -29,7 +29,7 @@ def services(path):
         saved = json.load(file)
     rows = [("Page", "Address", "User", "Password")]
     for page in saved["pages"]:
-        rows.append((page["title"], "https://%s:%s" % (saved["machine"], page["lan_port"]), page["user"], page["password"]))
+        rows.append((page["title"], "https://%s:%s%s" % (saved["machine"], page["lan_port"], page.get("path", "")), page["user"], page["password"]))
     widths = [max(len(row[column]) for row in rows) for column in range(4)]
     for row in rows:
         print("  " + "  ".join(cell.ljust(width) for cell, width in zip(row, widths)).rstrip(), flush=True)

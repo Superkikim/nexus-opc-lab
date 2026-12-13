@@ -107,6 +107,11 @@ variable "monitoring_vm" {
   type        = string
 }
 
+variable "identity_vm" {
+  description = "Name of the single sign-on virtual machine"
+  type        = string
+}
+
 variable "ssh_public_key" {
   description = "The lab's SSH key, which opens the virtual machines"
   type        = string

@@ -54,7 +54,7 @@ ceph_mgrs: "{{ ceph_vms[:2] }}"
 #   settle  seconds before starting the next group
 #   stop    seconds a virtual machine has to shut down, before it is cut off
 power_order:
-  - { vms: ["{{ monitoring_vm }}"], settle: 0, stop: 120 }
+  - { vms: ["{{ monitoring_vm }}", "{{ identity_vm }}"], settle: 0, stop: 120 }
   - { vms: "{{ ceph_vms }}", settle: 60, stop: 180 }
   - { vms: ["{{ controller_vm }}"], settle: 120, stop: 180 }
   - { vms: ["{{ compute_vm }}"], settle: 0, stop: 420 }
@@ -149,6 +149,32 @@ openstack_ips:
 # Port of OpenStack's web interface, on its public address.
 horizon_port: 443
 
+# Single sign-on: Keycloak, with its database. One instance, for a lab. Its realm
+# holds the accounts of people; the group of a person gives its rights.
+# https://www.keycloak.org/server/configuration
+keycloak_version: 26.8.2
+postgres_version: 18.7-alpine
+sso_realm: lab
+sso_groups: { admins: lab-admins, viewers: lab-viewers }
+sso_email: "{{ sso_user }}@lab.internal"
+# Its port on its virtual machine, and on the machine.
+sso_port: 443
+sso_lan_port: 7143
+# Where browsers and services reach it: the same address for all, which is the
+# machine's own. Keycloak accepts no other.
+sso_url: "https://{{ machine_address }}:{{ sso_lan_port }}"
+sso_issuer: "{{ sso_url }}/realms/{{ sso_realm }}"
+# Where browsers find the pages that use it, on the machine.
+grafana_lan_port: 7140
+grafana_url: "https://{{ machine_address }}:{{ grafana_lan_port }}"
+proxmox_url: "https://{{ machine_address }}:{{ proxmox_port }}"
+# Proxmox VE's name for it, which ends the names of its groups there.
+pve_sso_realm: sso
+
+# The machine is the only host of a playbook that is not a virtual machine: deploy
+# gives its address.
+machine_address: "{{ groups.all | difference(vms.keys()) | first }}"
+
 # The web pages of the lab, for people. The local network reaches each one on the
 # machine's own address, on its own port: the machine passes the connection on.
 # Nothing is added on the computer that runs deploy. See docs/security.md.
@@ -157,6 +183,7 @@ horizon_port: 443
 #   lan_port       its port on the machine. 7140 to 7149 are not assigned by
 #                  IANA, and no common software uses them.
 #   user, password the account, and the name of its password in secrets.json
+#   path           where to start on the page, if not at its root
 web_pages:
   - id: proxmox
     title: Proxmox VE
@@ -171,7 +198,7 @@ web_pages:
     icon: "\U0001F4C8"
     address: "{{ vms[monitoring_vm].address }}"
     port: "{{ grafana_port }}"
-    lan_port: 7140
+    lan_port: "{{ grafana_lan_port }}"
     user: "{{ admin_user }}"
     password: grafana_password
   - id: openstack
@@ -192,6 +219,16 @@ web_pages:
     lan_port: 7142
     user: "{{ admin_user }}"
     password: ceph_password
+  - id: keycloak
+    title: Keycloak
+    what: The accounts of people, and their rights
+    icon: "\U0001F511"
+    address: "{{ vms[identity_vm].address }}"
+    port: "{{ sso_port }}"
+    lan_port: "{{ sso_lan_port }}"
+    path: "/admin/{{ sso_realm }}/console/"
+    user: "{{ sso_user }}"
+    password: sso_password
 
 # Monitoring: its versions, where it receives metrics and logs, and the dashboard
 # of the servers.

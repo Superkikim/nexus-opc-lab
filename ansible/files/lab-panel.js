@@ -369,7 +369,7 @@ root.innerHTML = `<style>${CONFIG.styles}</style>
   <div class="legend"><span>${dot(OK)}fine</span><span>${dot(WARNING)}a problem</span><span>${dot(DOWN)}down</span>
     <span>${dot(UNUSED)}not used</span><span>Click anything to manage it or to see more.</span></div>
   <div class="stack"><div class="layers">
-    ${layer('Kubernetes', '#326ce5', { sub: '', body: 'coming: step 6', kind: 'soon' })}
+    ${layer('Kubernetes', '#326ce5', { sub: '', body: 'coming: step 7', kind: 'soon' })}
     ${layer('OpenStack', '#7c3aed', { ...openstack(), links: menus.openstack })}
     ${layer('Ceph storage', '#d0606a', { ...ceph(), links: menus.ceph })}
     ${layer('Virtual machines', '#8593a8', {

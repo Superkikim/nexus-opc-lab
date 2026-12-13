@@ -7,6 +7,7 @@
 #   controller_vm  name of the controller
 #   compute_vm     name of the compute node
 #   monitoring_vm  name of the monitoring virtual machine
+#   identity_vm    name of the single sign-on virtual machine
 
 - name: Order the start and the stop of the virtual machines
   hosts: all

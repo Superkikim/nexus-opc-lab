@@ -10,6 +10,8 @@
 #   proxmox_port   port of Proxmox VE's web interface
 #   admin_user     the administration account
 #   monitoring_vm  name of the monitoring virtual machine
+#   identity_vm    name of the single sign-on virtual machine
+#   sso_user       the administrator of single sign-on
 
 - name: Filter what the local network reaches
   hosts: all
@@ -34,12 +36,33 @@
     - name: Pass the web pages to the local network, and let it reach OpenStack, its instances, Grafana and Ceph's web interface
       ansible.builtin.include_tasks: tasks/firewall.yml
       vars:
+        to_sso: >-
+          ip daddr {{ machine_address }} tcp dport {{ sso_lan_port }}
+          dnat ip to {{ vms[identity_vm].address }}:{{ sso_port }}
         firewall_rules: |
           chain pages {
               type nat hook prerouting priority dstnat; policy accept;
           {% for page in web_pages if page.address is defined %}
               iifname "{{ lan_bridge }}" tcp dport {{ page.lan_port }} dnat ip to {{ page.address }}:{{ page.port }}
           {% endfor %}
+          }
+
+          # Services of the lab reach single sign-on as browsers do, on the
+          # machine's address: the virtual machines, then the machine itself.
+          chain pages_from_inside {
+              type nat hook prerouting priority dstnat; policy accept;
+              iifname "{{ internal_bridge }}" {{ to_sso }}
+          }
+
+          chain pages_from_here {
+              type nat hook output priority -100; policy accept;
+              {{ to_sso }}
+          }
+
+          # Their answers come back through the machine.
+          chain back_from_inside {
+              type nat hook postrouting priority srcnat; policy accept;
+              oifname "{{ internal_bridge }}" ip saddr { {{ internal_network }}, {{ machine_address }} } ip daddr {{ vms[identity_vm].address }} tcp dport {{ sso_port }} ct status dnat masquerade
           }
 
           chain forward {
@@ -52,6 +75,7 @@
               meta l4proto { icmp, ipv6-icmp } accept
               ip daddr { {{ openstack_ips.api }}, {{ openstack_ips.first }}-{{ openstack_ips.last }} } accept
               ip daddr {{ vms[monitoring_vm].address }} tcp dport {{ grafana_port }} accept
+              ip daddr {{ vms[identity_vm].address }} tcp dport {{ sso_port }} accept
               ip daddr { {{ ceph_mgrs | map('extract', vms, 'address') | join(', ') }} } tcp dport {{ ceph_port }} accept
               drop
           }
