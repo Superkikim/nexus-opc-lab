@@ -28,6 +28,19 @@ Ceph also keeps its own account, for the day Keycloak is down: see [Get in witho
 
 If the page does not load, use `ceph2`'s address: `https://10.77.0.42:8443`, through `ssh -D`: single sign-on only works through the machine's address. The dashboard runs on `ceph1` or `ceph2`, and moves to the other if one stops.
 
+## Single sign-on in Ceph
+
+Ceph's dashboard works differently from the other services:
+
+- **It does not read the groups of Keycloak.** Each person also needs an account in Ceph, with the same name and their own role. `./deploy` creates the one of `labadmin`; for the others, see [Add a person](identity.md#add-a-person).
+- **Its own login form is off.** If Keycloak is down, turn it back on, then sign in as `opc`:
+
+  ```sh
+  ssh -F local_resources/data/ssh/config ceph1 sudo ceph dashboard sso disable
+  ```
+
+  The next `./deploy` turns single sign-on on again.
+
 ## What is created
 
 Two storage classes, each with its own disks:
