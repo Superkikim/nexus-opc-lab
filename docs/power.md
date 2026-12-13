@@ -21,7 +21,7 @@ Each level needs those under it. The lab starts from the bottom, and stops from 
 | Starts | Stops | What | Needs |
 |---|---|---|---|
 | 1 | 6 | The machine: Proxmox VE and the network | Power |
-| 2 | 5 | `monitoring` | The machine. It starts first, to watch the others. |
+| 2 | 5 | `monitoring`, `identity` | The machine. They start first: one watches the others, the other lets you in. |
 | 3 | 4 | Ceph: `ceph1` to `ceph5` | The machine |
 | 4 | 3 | `controller`: OpenStack's services | Ceph, which holds the images and volumes |
 | 5 | 2 | `compute` | The controller, and Ceph |
@@ -52,14 +52,14 @@ Kolla-Ansible starts the containers one role after the other: the install remove
 1. **The button** asks Debian, on the machine, to shut down.
 2. **Proxmox VE** asks the virtual machines to shut down, group by group, and waits for each group.
 3. **`compute`** first shuts down the instances, and waits for them.
-4. **In each virtual machine**, systemd stops the containers: OpenStack's, in the reverse order of its start, Ceph's, or those of monitoring.
+4. **In each virtual machine**, systemd stops the containers: OpenStack's, in the reverse order of its start, Ceph's, or those of monitoring and Keycloak.
 5. **The machine** turns off.
 
 At start, the same path in reverse. The instances that were running start again.
 
 | Group | Time to shut down, at most | Wait before the next group starts |
 |---|---|---|
-| `monitoring` | 2 minutes | none |
+| `monitoring`, `identity` | 2 minutes | none |
 | Ceph | 3 minutes | 1 minute |
 | `controller` | 3 minutes | 2 minutes |
 | `compute`, with its instances | 7 minutes | none |
@@ -70,7 +70,7 @@ The order and these times are `power_order`, in [`ansible/vars.yml`](../ansible/
 
 ## Kubernetes
 
-Planned, with step 6: its nodes are instances, so they shut down with them. Each node will then stop its applications first.
+Planned, with step 7: its nodes are instances, so they shut down with them. Each node will then stop its applications first.
 
 ## Check
 

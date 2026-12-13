@@ -11,6 +11,8 @@ How the lab is protected: the best that stays simple, for a lab on a home networ
 
 `opc` becomes root with `sudo`, without password.
 
+For people, [single sign-on](steps/identity.md) adds `labadmin`: an administrator of Grafana, Proxmox VE and Keycloak's `lab` realm, with its own password. It has no SSH access. The accounts above stay, for the day Keycloak is down.
+
 The key and the passwords are in the [data directory](workflow.md#where-your-data-goes): **whoever has it controls the machine.**
 
 To connect:
@@ -29,6 +31,7 @@ The virtual machines, Ceph and OpenStack are on the internal network, and the ma
 | Grafana | 7140 | The `monitoring` virtual machine, 443 |
 | OpenStack | 7141 | Its public address, `10.77.0.10`, 443 |
 | Ceph | 7142 | `ceph1`, 8443 |
+| Keycloak | 7143 | The `identity` virtual machine, 443 |
 
 These ports, 7140 to 7149, are not assigned by IANA, and no common software uses them. They are in `web_pages`, in [`ansible/vars.yml`](../ansible/vars.yml), where the firewall and the report take them from.
 
@@ -40,18 +43,23 @@ Anyone on the local network can also add a route to the internal network, and th
 | OpenStack's instances | Their floating IPs, `10.77.0.100` to `10.77.0.199` | All: their security groups filter |
 | Grafana | The `monitoring` virtual machine | 443 |
 | Ceph's web interface | `ceph1` and `ceph2` | 8443 |
+| Keycloak | The `identity` virtual machine | 443 |
 
 Ping also gets through, to any address. Nothing else of the internal network can be reached from the local network: not OpenStack's own services and databases, nor Prometheus and Loki. SSH to the virtual machines goes through the machine. The internal network itself reaches the local network and the Internet freely.
 
 `./deploy` adds no route on your computer.
 
-**A limit of the lab:** this filter only applies to the local network. OpenStack's instances are on the internal network, next to the lab's servers. An instance can reach OpenStack's own services and Ceph, and not all of them have a password. Run only instances you trust.
+Keycloak accepts one address only, the machine's, port 7143. So what uses it inside the lab, a virtual machine or the machine itself, is passed on the same way as the local network.
+
+**A limit of the lab:** this filter only applies to the local network. OpenStack's instances are on the internal network, next to the lab's servers. An instance can reach OpenStack's own services Ceph and Keycloak's sign-in pages, and not all of them have a password. Run only instances you trust.
 
 OpenStack's web interface and API are encrypted. The password of `admin` is in the data directory.
 
 Grafana is encrypted, and its password is in the data directory. Prometheus and Loki, which have no password, only answer the lab's servers: the machine and the virtual machines, not OpenStack's instances. The agent on each server is not root, but can read every file there, without changing any: OpenStack's log files belong to its containers. On the machine, the collector that describes its disks and network cards runs as root, as listing LVM volumes requires: it only reads, and writes one file. The `monitoring` virtual machine holds the password of OpenStack's `admin`: the OpenStack exporter needs an administrator to see the whole cloud.
 
 Ansible and Kolla-Ansible do not copy what their tasks receive, passwords included, to the servers' logs. Only root can read the installation logs on the servers.
+
+Keycloak is encrypted. It slows down who guesses passwords. Its database only answers Keycloak. Its console for all realms, `/admin/`, is reachable like the rest: its user is `admin`, and its password is `keycloak_password` in the data directory. Proxmox VE trusts Keycloak's certificate, which `./deploy` adds to the machine's.
 
 Ceph has its own SSH key, to manage its virtual machines. The password of its web interface is in the data directory.
 

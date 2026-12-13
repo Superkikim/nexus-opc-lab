@@ -2,7 +2,7 @@
 
 One command builds the lab on one machine, from bare metal to Kubernetes (planned).
 
-> **Status:** steps 0 to 5 are available. Step 6, Kubernetes, is planned.
+> **Status:** steps 0 to 4 and 6 are available. Step 5, single sign-on, is being tested. Step 7, Kubernetes, is planned.
 
 ```mermaid
 flowchart TD
@@ -15,7 +15,8 @@ flowchart TD
         D["Debian and Proxmox VE"] --> E["Virtual machines"]
         E --> F["Ceph"]
         F --> G["OpenStack"]
-        G --> H["Monitoring"]
+        G --> S["Single sign-on"]
+        S --> H["Monitoring"]
         H --> I["Kubernetes (planned)"]
     end
     C2 --> D
@@ -55,8 +56,9 @@ The first time, `./deploy` downloads nexus-seed, Ansible and OpenTofu into the p
 | 2 | [Create the virtual machines](steps/virtual-machines.md) | Servers for Ceph and OpenStack |
 | 3 | [Install Ceph](steps/ceph.md) | Storage |
 | 4 | [Install OpenStack](steps/openstack.md) | A private cloud |
-| 5 | [Install monitoring](steps/monitoring.md) | One page shows how the lab is doing |
-| 6 | Install Kubernetes (planned) | Applications can be deployed |
+| 5 | [Install single sign-on](steps/identity.md) | One account for several web interfaces |
+| 6 | [Install monitoring](steps/monitoring.md) | One page shows how the lab is doing |
+| 7 | Install Kubernetes (planned) | Applications can be deployed |
 
 Steps without a link are not documented yet.
 
@@ -75,7 +77,7 @@ After the confirmation, nothing is asked until the end. A first run takes about 
 
 ## What it shows
 
-Each step has a title, `STEP 3/5: Ceph` for example. Under it, each task shows the time it started, and its results:
+Each step has a title, `STEP 3/6: Ceph` for example. Under it, each task shows the time it started, and its results:
 
 ```
 18:47:38 TASK [Look for the cluster]
@@ -141,6 +143,9 @@ The lab's web pages are on the machine's own address, each on its own port. **No
 | Grafana | `https://<machine address>:7140` | `opc` |
 | OpenStack | `https://<machine address>:7141` | `admin` |
 | Ceph | `https://<machine address>:7142` | `opc` |
+| Keycloak | `https://<machine address>:7143/admin/lab/console/` | `labadmin` |
+
+Grafana and Proxmox VE also accept `labadmin`, through [single sign-on](steps/identity.md).
 
 The report gives these addresses, with the machine's own, and the name of each password. SSH to the virtual machines goes through the machine: see [Security](security.md#access).
 

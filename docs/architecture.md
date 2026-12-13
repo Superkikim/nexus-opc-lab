@@ -13,14 +13,15 @@ Applications run on top of the stack, and rely on the same automation and monito
 | Bare metal | A single physical machine |
 | Debian | Operating system of the machine |
 | Proxmox VE | Hypervisor: runs the virtual machines, with KVM |
-| Virtual machines | Stand in for the physical servers of a larger deployment: Ceph nodes, OpenStack controller and compute nodes, monitoring |
+| Virtual machines | Stand in for the physical servers of a larger deployment: Ceph nodes, OpenStack controller and compute nodes, single sign-on, monitoring |
 | Ceph | Distributed storage for OpenStack: images, volumes and instance disks |
 | OpenStack | Infrastructure as a Service (IaaS): self-service instances, networks and volumes, isolated by project |
 | Kubernetes | Runs the applications in containers, on OpenStack instances |
 
-Two sets of tools cover all the layers:
+Three sets of tools serve all the layers:
 
 - **Automation:** OpenTofu creates the virtual machines and the OpenStack instances. Ansible installs and configures everything else; OpenStack is deployed with Kolla-Ansible.
+- **Identity:** Keycloak holds the accounts of people, and their groups give their rights. Grafana and Proxmox VE use it so far.
 - **Monitoring:** Prometheus collects the metrics, Loki the logs. Grafana displays them.
 
 ## Hardware
@@ -75,7 +76,7 @@ The machine is the router between the two:
 
 - It gives the internal network access to the Internet, through NAT.
 - Your computer reaches the lab's web pages through the machine's own address, each on its own port. Nothing is added on your computer. See [Reach the lab](workflow.md#reach-the-lab).
-- From the local network, it lets through only OpenStack's public address, the floating IPs, Grafana (port 443), Ceph's web interface (port 8443) and ping. See [Security](security.md#access).
+- From the local network, it lets through only OpenStack's public address, the floating IPs, Grafana and Keycloak (port 443), Ceph's web interface (port 8443) and ping. See [Security](security.md#access).
 
 | Addresses | Use |
 |---|---|

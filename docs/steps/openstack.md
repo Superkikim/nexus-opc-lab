@@ -74,4 +74,4 @@ If you [rebuild](virtual-machines.md#how-it-works) `compute`, the next `./deploy
 
 ---
 
-Next: [Install monitoring](monitoring.md)
+Next: [Install single sign-on](identity.md)

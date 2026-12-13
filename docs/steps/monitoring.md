@@ -1,14 +1,14 @@
-# Step 5: Install monitoring
+# Step 6: Install monitoring
 
 **Result:** one page shows how the whole lab is doing, and leads to everything in it.
 
 ## Before you start
 
-- [ ] [Step 4](openstack.md) is done
+- [ ] [Step 5](identity.md) is done
 
 ## Run
 
-Nothing to run: `./deploy` continues from step 4.
+Nothing to run: `./deploy` continues from step 5.
 
 If it stops, run it again: it continues where it stopped.
 
@@ -16,7 +16,7 @@ If it stops, run it again: it continues where it stopped.
 
 `./deploy` shows Grafana's address when it ends: `https://<machine address>:7140`. Open it in a browser, and accept its certificate.
 
-The user is `opc`. Its password is `grafana_password` in `secrets.json`, in the [data directory](../workflow.md#where-your-data-goes).
+Click **Sign in with single sign-on**, as [`labadmin`](identity.md). If Keycloak is down, Grafana's own account still works: the user is `opc`, and its password is `grafana_password` in `secrets.json`, in the [data directory](../workflow.md#where-your-data-goes).
 
 The first page is the **Lab** dashboard. If no dot of **The lab** is orange or red, everything is fine.
 
@@ -51,7 +51,7 @@ The plan draws the lab as the [layers of its architecture](../architecture.md), 
 | Debian | The storage: partitions, mirror, volumes |
 | Bare metal | Every disk (space used, temperature of the SSDs, activity), the processor, the memory, and every network card |
 
-Click a layer or a box: a menu opens, to manage it in Proxmox VE, Ceph or OpenStack, or to see its metrics and logs. The web interfaces open on the machine's address, and each asks for its own password: see [Security](../security.md#access).
+Click a layer or a box: a menu opens, to manage it in Proxmox VE, Ceph or OpenStack, or to see its metrics and logs. The web interfaces open on the machine's address, and each asks you to sign in: see [Security](../security.md#access).
 
 Disks and network cards are not written down anywhere: a collector on the machine, [`lab-inventory`](../../ansible/files/lab-inventory), finds them every 30 seconds. A machine with 20 disks shows 20 disks.
 

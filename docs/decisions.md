@@ -8,6 +8,9 @@ Why the lab is built this way.
 |---|---|
 | Virtual machines stand in for servers | Ceph and OpenStack usually run on physical servers. In virtual machines, they can be broken and rebuilt without reinstalling the machine. The price: OpenStack instances are nested virtual machines, which are slower. |
 | Ceph is a separate cluster | It can be rebuilt or studied without OpenStack. Kubernetes gets its persistent volumes from OpenStack, which stores them in Ceph. |
+| Keycloak holds the accounts of people | One account and its group, instead of one account per service. It speaks OpenID Connect, which Grafana, Proxmox VE and Kubernetes understand. One instance, without high availability: a lab. |
+| The services keep their own administrators | Single sign-on is one more thing that can fail, and you must still get in to repair it. |
+| Keycloak has its own virtual machine | A full disk or memory in the monitoring must not block every login, and the accounts should not sit next to what receives data from every server. |
 | A single machine | A lab should fit on one computer. Ceph survives the loss of one of its nodes, but nothing survives the loss of the machine. |
 | The machine is dedicated to the lab | All its disks can be used, with nothing to preserve and no risk of erasing the wrong one. |
 | Only the system is mirrored on the SSDs | Ceph keeps its own copies: mirroring its part would waste space and write everything twice. The price: losing an SSD also loses the HDDs whose journal it holds, and Ceph may have to be rebuilt. |

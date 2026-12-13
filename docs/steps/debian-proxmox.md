@@ -21,7 +21,7 @@ It asks you to confirm, twice:
 
 Open `https://<machine address>:8006` in a browser, and accept its certificate: the Proxmox VE login page appears.
 
-The user is `opc`. Its password is `opc_password` in `secrets.json`, in the [data directory](../workflow.md#where-your-data-goes).
+The user is `opc`, in the realm **Linux PAM**. Its password is `opc_password` in `secrets.json`, in the [data directory](../workflow.md#where-your-data-goes).
 
 ## How it works
 
