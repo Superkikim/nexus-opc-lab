@@ -29,18 +29,11 @@ The first page is the **Lab** dashboard. If no dot of **The lab** is orange or r
 | **Ceph** (folder) | Ceph's own dashboards, with [one of their bugs](https://bugzilla.redhat.com/show_bug.cgi?id=2380071) corrected |
 | *Drilldown > Logs* | The logs of all the servers, in one place |
 
-The **Lab** dashboard, from top to bottom:
-
-| Panel | What it shows |
-|---|---|
-| The lab | The plan of the lab: see [The plan](#the-plan) |
-| The machine: processor, memory, temperatures | Over time. Temperatures: the processor, and the hottest SSD |
-| Problems (table) | Each problem, and where it is |
-| Latest errors in the logs | The errors of all the servers |
+The **Lab** dashboard is the plan of the lab, and nothing else: its boxes lead to the metrics, the problems and the errors.
 
 ### The plan
 
-The plan draws the lab as the [layers of its architecture](../architecture.md), from the hardware up to OpenStack, with monitoring on the side. A dot gives the state: green, fine; orange, a problem; red, down; grey, not used. Tanks fill with what is used: orange above 80 %, red above 90 %.
+The plan draws the lab as the [layers of its architecture](../architecture.md), from the hardware up to OpenStack, with monitoring on the side. The errors in the logs are counted over the last 5 minutes: their dot turns orange above 100. A dot gives the state: green, fine; orange, a problem; red, down; grey, not used. Tanks fill with what is used: orange above 80 %, red above 90 %.
 
 | Layer | What it shows |
 |---|---|

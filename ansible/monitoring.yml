@@ -168,7 +168,7 @@
         plan: >-
           {{ vms | lab_plan(ceph_vms, controller_vm, compute_vm, monitoring_vm, web_pages, machine_address,
           plan_dashboards, ceph_classes, vms_storage, lan_bridge, internal_bridge, internal_network,
-          floating_count | int, metric_sources | int) }}
+          floating_count | int, metric_sources | int, log_errors_window, log_errors_warning | int) }}
       ansible.builtin.template:
         src: monitoring/lab.json
         dest: "{{ dashboards_dir }}/lab.json"

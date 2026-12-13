@@ -65,7 +65,7 @@ QUERIES = {
 
 LOG_QUERIES = {
     "log_hosts": 'count(count by (host) (count_over_time({host=~".+"}[1h])))',
-    "log_errors": 'sum(count_over_time({host=~".+"} | detected_level=~"error|critical|fatal" [1h]))',
+    "log_errors": 'sum(count_over_time({host=~".+"} | detected_level=~"error|critical|fatal" [WINDOW]))',
 }
 
 
@@ -80,7 +80,7 @@ def target(name, expr, datasource):
 
 def lab_plan(vms, ceph_vms, controller_vm, compute_vm, monitoring_vm, web_pages, machine_address,
              dashboards, classes, vms_storage, lan_bridge, internal_bridge, internal_network,
-             floating_ips, sources):
+             floating_ips, sources, errors_window, errors_warning):
     """The panel. vms are the virtual machines as OpenTofu created them."""
     first = [monitoring_vm, *ceph_vms, controller_vm, compute_vm]
     order = first + sorted(set(vms) - set(first))
@@ -96,6 +96,7 @@ def lab_plan(vms, ceph_vms, controller_vm, compute_vm, monitoring_vm, web_pages,
         "internal_network": internal_network,
         "floating_ips": floating_ips,
         "sources": sources,
+        "errors": {"window": errors_window, "warning": errors_warning},
         "styles": (FILES / "lab-panel.css").read_text(),
     }
     script = f"const CONFIG = {json.dumps(config)};\n" + (FILES / "lab-panel.js").read_text()
@@ -108,7 +109,7 @@ def lab_plan(vms, ceph_vms, controller_vm, compute_vm, monitoring_vm, web_pages,
         "gridPos": {"x": 0, "y": 0, "w": 24, "h": 30},
         "datasource": {"type": "datasource", "uid": "-- Mixed --"},
         "targets": [target(name, expr, PROMETHEUS) for name, expr in QUERIES.items()]
-        + [target(name, expr, LOKI) for name, expr in LOG_QUERIES.items()],
+        + [target(name, expr.replace("WINDOW", errors_window), LOKI) for name, expr in LOG_QUERIES.items()],
         "fieldConfig": {"defaults": {}, "overrides": []},
         "options": {
             # All the data at once, to one script.

@@ -253,6 +253,10 @@ alloy_sha256: 29ca37327c02e30ff7cc3a1e0ff3779217f26092a1adc29ff4738f6a9e4370e3
 prometheus_port: 9090
 loki_port: 3100
 grafana_port: 443
+# The errors in the logs, on the plan of the lab: over how long they are counted,
+# and above how many it shows a problem. A restart of services makes hundreds.
+log_errors_window: 5m
+log_errors_warning: 100
 # How often the metrics are read, unless a source needs longer.
 metrics_interval: 15s
 # Ceph's dashboards need the same "cluster" label on Ceph's metrics and the

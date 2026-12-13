@@ -322,7 +322,8 @@ function monitoring() {
     ${chip('Loki', hosts === undefined ? 'no logs' : `${hosts} hosts`, hosts === undefined ? DOWN : OK, 'loki', menus.logs)}
     ${chip('Grafana', 'you are here', OK, 'grafana')}
     ${chip('Problems', problems || 'none', problems ? DOWN : OK, 'problems', menus.problems)}
-    ${chip('Errors in the logs, last hour', errors, undefined, 'errors', menus.errors)}</aside>`;
+    ${chip(`Errors in the logs, ${CONFIG.errors.window}`, errors,
+      errors > CONFIG.errors.warning ? WARNING : OK, 'errors', menus.errors)}</aside>`;
 }
 
 function network() {
