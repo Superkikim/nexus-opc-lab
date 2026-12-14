@@ -7,6 +7,8 @@
 
 const OK = 0, WARNING = 1, DOWN = 2, UNUSED = 3;
 const root = context.element.querySelector('.lab');
+// The name of its layer, also given to what it takes and to its problems.
+const HYPERVISOR = 'Proxmox VE';
 
 // --- The data ----------------------------------------------------------------
 
@@ -89,7 +91,7 @@ const menus = {
 // Where to look at a problem, from the labels of its alert.
 function problemUrl({ where, hostname, instance }) {
   if (where === 'Ceph') return dashboard('', CONFIG.dashboards.ceph_cluster).url;
-  if (where === 'Proxmox VE') return CONFIG.pages.proxmox;
+  if (where === HYPERVISOR) return CONFIG.pages.proxmox;
   if (hostname) return logs('', `{host="${hostname}"}`).url;
   if (instance === machine || instance in CONFIG.vms) return metrics(instance).url;
   return '/alerting/list';
@@ -221,48 +223,65 @@ function segment(title, bytes, used) {
     ${liquid(percent(used, bytes))}<span>${esc(title)}</span></div>`;
 }
 
-// One framed line for each disk and each mirror: its state, its name, its parts.
-function storageRow(name, state, segments, key) {
-  return `<div class="disk-row"${clickable(key, menus.machine)}><b>${dot(state)}${esc(name)}</b>${segments.join('')}</div>`;
+// One framed line for each disk and each mirror: its state, its path, its parts.
+function storageRow(path, state, segments, note = '') {
+  return `<div class="disk-row"${clickable(`layout ${path}`, menus.machine)}>
+    <b>${dot(state)}${esc(`${path} ${note}`)}</b>${segments.join('')}</div>`;
 }
 
-// The share that is used, written after the name of a part.
-const share = (used, total) => (used === undefined ? '' : ` · ${round(percent(used, total))} %`);
+// The storage as Debian holds it. What a layer above takes is only named: the
+// layer itself shows what it does with it.
+// A partition goes by its name alone: its line gives the path of its disk.
+function partSegment(part) {
+  const path = part.l.part;
+  const bytes = size(part.v);
+  if (part.l.use === 'filesystem') {
+    const used = lab('part_used_bytes', { part: part.l.part })[0]?.v;
+    return segment(`${path} · ${part.l.mount || part.l.fstype} ${bytes}`, part.v, used);
+  }
+  if (part.l.use === 'mirror') return segment(`${path} ${bytes} · member of ${part.l.group}`, part.v);
+  if (part.l.use === 'group' && lab('vm_disk_bytes', { group: part.l.group }).length) {
+    return segment(`${path} ${bytes} → ${HYPERVISOR}`, part.v);
+  }
+  return segment(`${path} ${bytes} · ${part.l.group || part.l.fstype || 'empty'}`, part.v);
+}
 
+function mirrorRow(mirror) {
+  const volumes = lab('volume_bytes', { group: mirror.l.group });
+  const segments = volumes.map((v) => {
+    if (v.l.kind === 'pool') return segment(`→ ${HYPERVISOR} ${size(v.v)}`, v.v);
+    const used = lab('volume_used_bytes', { group: v.l.group, volume: v.l.volume })[0]?.v;
+    const share = used === undefined ? '' : ` · ${round(percent(used, v.v))} %`;
+    const mount = v.l.mount ? ` · ${v.l.mount}` : '';
+    return segment(`/dev/${v.l.group}/${v.l.volume}${mount} ${size(v.v)}${share}`, v.v, used);
+  });
+  const free = mirror.v - sum(volumes);
+  if (free > 0) segments.push(segment(`free ${size(free)}`, free));
+  return storageRow(`/dev/${mirror.l.mirror}`, mirrorsMissing > 0 ? WARNING : OK, segments,
+    mirror.l.level.toUpperCase());
+}
+
+function diskRow(disk) {
+  let segments;
+  if (disk.vm) {
+    segments = [segment(`${size(disk.bytes, 1000)} → ${disk.vm}`, disk.bytes)];
+  } else if (disk.parts.length) {
+    segments = disk.parts.map(partSegment);
+  } else {
+    segments = [segment(`${size(disk.bytes, 1000)} · not partitioned`, disk.bytes)];
+  }
+  return storageRow(`/dev/${disk.name}`, diskState(disk), segments);
+}
+
+// The disks that are partitioned, the mirrors made of them, then the disks given
+// whole to a virtual machine.
 function storage() {
-  const local = disks.filter((d) => !d.vm).map((disk) => {
-    const segments = disk.parts.map((part) => {
-      const bytes = part.v;
-      const ceph = part.l.use === 'group' && lab('vm_disk_bytes', { group: part.l.group }).length > 0;
-      const used = part.l.use === 'mirror' ? undefined : partUsed(disk, part);
-      const name = {
-        filesystem: `${part.l.mount || part.l.fstype} ${size(bytes)}`,
-        mirror: `mirrored (${part.l.group}) ${size(bytes)}`,
-        group: `${ceph ? 'Ceph' : 'LVM'} ${size(bytes)} · ${part.l.group}${ceph ? share(used, bytes) : ''}`,
-        other: `${part.l.fstype || 'empty'} ${size(bytes)}`,
-      }[part.l.use];
-      return segment(name, bytes, used);
-    });
-    return storageRow(disk.label, diskState(disk),
-      segments.length ? segments : [segment('not partitioned', disk.bytes)], `layout ${disk.label}`);
-  });
-  const mirrors = lab('mirror_bytes').map((mirror) => {
-    const volumes = lab('volume_bytes', { group: mirror.l.group }).map((v) => {
-      const used = lab('volume_used_bytes', { group: v.l.group, volume: v.l.volume })[0]?.v;
-      const name = v.l.kind === 'pool' ? `thin pool ${v.l.volume}: virtual disks` : v.l.mount || v.l.volume;
-      return segment(`${name} ${size(v.v)}${share(used, v.v)}`, v.v, used);
-    });
-    return storageRow(`${mirror.l.level.toUpperCase()} ${mirror.l.mirror}`,
-      mirrorsMissing > 0 ? WARNING : OK, volumes, mirror.l.mirror);
-  });
-  // The disks given whole to a virtual machine.
-  const given = disks.filter((d) => d.vm).map((disk) => {
-    const ceph = osds(disk.vm, disk.kind);
-    const name = `${ceph ? 'Ceph ' : ''}${size(disk.bytes, 1000)} · ${disk.vm}${share(ceph?.used, ceph?.total)}`;
-    return storageRow(disk.label, diskState(disk),
-      [segment(name, ceph?.total || disk.bytes, ceph?.used)], `layout ${disk.label}`);
-  });
-  return `<div class="storage">${[...local, ...mirrors, ...given].join('')}</div>`;
+  const byPath = [...disks].sort((a, b) => natural(a.name, b.name));
+  return `<div class="storage">${[
+    ...byPath.filter((d) => !d.vm).map(diskRow),
+    ...lab('mirror_bytes').map(mirrorRow),
+    ...byPath.filter((d) => d.vm).map(diskRow),
+  ].join('')}</div>`;
 }
 
 function virtualMachines() {
@@ -406,7 +425,7 @@ root.innerHTML = `<style>${CONFIG.styles}</style>
       sub: `${vms.running} of ${Object.keys(CONFIG.vms).length} running`, body: vms.body,
       state: vms.running === Object.keys(CONFIG.vms).length ? OK : DOWN, links: menus.proxmox,
     })}
-    ${layer('Proxmox VE', '#d97706', { ...proxmox(), links: menus.proxmox })}
+    ${layer(HYPERVISOR, '#d97706', { ...proxmox(), links: menus.proxmox })}
     ${layer('Debian', '#c4527a', { sub: 'storage layout', state: serverState(machine), links: menus.machine, body: storage() })}
   </div>${monitoring()}</div>
   ${layer('Bare metal', '#9aa0aa', {

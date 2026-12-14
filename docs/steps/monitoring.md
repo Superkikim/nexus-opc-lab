@@ -41,7 +41,7 @@ The plan draws the lab as the [layers of its architecture](../architecture.md), 
 | Ceph storage | Its health, its daemons, and how full each storage class is |
 | Virtual machines | Each one, with its processor and memory |
 | Proxmox VE | What is given to the virtual machines, their disks, the bridges |
-| Debian | The storage, one line for each disk and each mirror: partitions, volumes, how full they are |
+| Debian | The storage as Debian holds it, one line for each disk and each mirror, by path: partitions, mirror, filesystems. What Proxmox VE or a virtual machine takes is only named |
 | Bare metal | Every disk (space used, temperature of the SSDs, activity), the processor, the memory, and every network card |
 
 Click a layer or a box: a menu opens, to manage it in Proxmox VE, Ceph or OpenStack, or to see its metrics and logs. The web interfaces open on the machine's address, and each asks you to sign in: see [Security](../security.md#access).
