@@ -23,9 +23,23 @@ def run_json(*command):
     return json.loads(subprocess.run(command, check=True, capture_output=True, text=True).stdout)
 
 
+def volume_groups():
+    """The volume group behind each storage of Proxmox VE."""
+    groups, storage = {}, ""
+    with open("/etc/pve/storage.cfg") as file:
+        for line in file:
+            words = line.split()
+            if line[:1].strip() and words[0].endswith(":"):
+                storage = words[1]
+            elif words[:1] == ["vgname"]:
+                groups[storage] = words[1]
+    return groups
+
+
 def virtual_machines():
     """The disks Proxmox VE gives to its virtual machines, whole or as volumes."""
     whole, volumes = {}, {}
+    groups = volume_groups()
     for path in glob.glob("/etc/pve/qemu-server/*.conf"):
         with open(path) as file:
             # The snapshots come after the current configuration.
@@ -37,10 +51,13 @@ def virtual_machines():
                 continue
             source, *options = value.split(",")
             role = dict(o.split("=", 1) for o in options if "=" in o).get("serial", "system")
+            given = {"vm": name, "role": role, "slot": key}
             if source.startswith("/dev/"):
-                whole[os.path.basename(os.path.realpath(source))] = (name, role)
+                whole[os.path.basename(os.path.realpath(source))] = given
             elif ":" in source:
-                volumes[source.split(":", 1)[1]] = (name, role)
+                # Two groups may hold volumes of the same name.
+                storage, volume = source.split(":", 1)
+                volumes[groups.get(storage), volume] = given
     return whole, volumes
 
 
@@ -81,8 +98,7 @@ def inventory():
         metric("disk_bytes", disk["size"], disk=name, model=(disk["model"] or "").strip(),
                kind="hdd" if disk["rota"] else "ssd")
         if name in whole:
-            vm, role = whole[name]
-            metric("disk_vm", 1, disk=name, vm=vm, role=role)
+            metric("disk_vm", 1, disk=name, **whole[name])
             continue
         for order, part in enumerate(c for c in disk.get("children", []) if c["type"] == "part"):
             mirror = next((c for c in part.get("children", []) if c["type"].startswith("raid")), None)
@@ -105,11 +121,12 @@ def inventory():
 
     for lv in lvs:
         group, volume, size = lv["vg_name"], lv["lv_name"], int(lv["lv_size"])
-        if volume in volumes:
-            vm, role = volumes[volume]
-            # A thin volume takes its space from its pool.
-            if lv["segtype"] != "thin":
-                metric("vm_disk_bytes", size, group=group, volume=volume, vm=vm, role=role)
+        if (group, volume) in volumes:
+            metric("vm_disk_bytes", size, group=group, volume=volume, **volumes[group, volume])
+            # A thin volume only takes what was written on it, from its pool.
+            if lv["segtype"] == "thin":
+                used = int(size * float(lv["data_percent"] or 0) / 100)
+                metric("vm_disk_used_bytes", used, group=group, volume=volume)
             continue
         if lv["segtype"] == "thin":
             continue

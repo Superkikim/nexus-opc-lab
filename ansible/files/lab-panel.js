@@ -114,10 +114,11 @@ function clickable(key, links) {
   return ` data-menu="${esc(key)}" tabindex="0"`;
 }
 
-// The liquid in a tank: orange when it is almost full, then red.
-function liquid(value) {
+// The liquid in a tank: orange when it is almost full, then red, unless being
+// full is its normal state.
+function liquid(value, warns = true) {
   if (value === undefined) return '';
-  const level = value >= 90 ? ' full' : value >= 80 ? ' high' : '';
+  const level = !warns ? '' : value >= 90 ? ' full' : value >= 80 ? ' high' : '';
   return `<span class="liquid${level}" style="height:${Math.min(100, value).toFixed(1)}%"></span>`;
 }
 
@@ -284,6 +285,38 @@ function storage() {
   ].join('')}</div>`;
 }
 
+// The disks of a virtual machine, in the order of its slots: whole disks of the
+// machine, and volumes.
+function vmDisks(vm) {
+  return [
+    ...lab('disk_vm', { vm }).map((s) => ({
+      ...s.l, path: `/dev/${s.l.disk}`, bytes: lab('disk_bytes', { disk: s.l.disk })[0]?.v, base: 1000,
+    })),
+    ...lab('vm_disk_bytes', { vm }).map((s) => ({ ...s.l, path: `/dev/${s.l.group}/${s.l.volume}`, bytes: s.v, base: 1024 })),
+  ].sort((a, b) => natural(a.slot, b.slot));
+}
+
+// One line for each disk: its use, its size, and how full it is. A thin volume
+// is filled by what was written on it, a disk of Ceph by what its daemon holds,
+// and Ceph takes all of a journal.
+function vmDisk(disk) {
+  const role = disk.exported_role;
+  const journal = role === 'journal';
+  const thin = disk.volume && lab('vm_disk_used_bytes', { group: disk.group, volume: disk.volume })[0]?.v;
+  const ceph = osds(disk.vm, role);
+  const fill = thin !== undefined ? percent(thin, disk.bytes) : journal ? 100 : percent(ceph?.used, ceph?.total);
+  // A kind of disk is written as a name: SSD, HDD.
+  const name = lab('disk_bytes', { kind: role }).length ? role.toUpperCase() : role;
+  const links = [
+    { title: disk.path },
+    ...(fill === undefined ? [] : [{ title: journal ? 'All taken by Ceph' : `${round(fill)} % used` }]),
+    inProxmox(disk.vm),
+    ...(ceph ? [dashboard('Its disks in Ceph', CONFIG.dashboards.ceph_disks)] : []),
+  ];
+  return `<div class="vm-disk"${clickable(`disk ${disk.vm} ${disk.slot}`, links)}>${liquid(fill, !journal)}
+    <span>${esc(`${name} ${size(disk.bytes, disk.base)}`)}</span></div>`;
+}
+
 function virtualMachines() {
   const tiles = Object.keys(CONFIG.vms).map((name) => {
     const cpu = one('cpu', { instance: name });
@@ -298,7 +331,8 @@ function virtualMachines() {
       `<div class="gauge">${liquid(Number.isFinite(value) ? value : undefined)}<span>${label}<br>
         ${Number.isFinite(value) ? `${round(value)}%` : '?'}</span></div>`;
     return `<div class="box vm"${clickable(name, links)}><div class="title">${dot(serverState(name))}${esc(name)}</div>
-      <div class="gauges">${gauge('CPU', cpu)}${gauge('RAM', memory)}</div></div>`;
+      <div class="gauges">${gauge('CPU', cpu)}${gauge('RAM', memory)}</div>
+      <div class="vm-disks">${vmDisks(name).map(vmDisk).join('')}</div></div>`;
   });
   const running = Object.keys(CONFIG.vms).filter((name) => one('up', { instance: name }) === 1).length;
   return { running, body: tiles.join('') };
@@ -443,7 +477,7 @@ function show(key) {
   root.dataset.open = target ? key : '';
   menu.hidden = !target;
   if (!target) return;
-  menu.innerHTML = `<div class="title">${esc(key.replace(/^(openstack|proxmox|pool|layout) /, ''))}</div>${menus[key]
+  menu.innerHTML = `<div class="title">${esc(key.replace(/^(openstack|proxmox|pool|layout|disk) /, ''))}</div>${menus[key]
     .map((l) => (l.url ? `<a href="${esc(l.url)}" target="_blank" rel="noopener">↗ ${esc(l.title)}</a>`
       : `<p>${esc(l.title)}</p>`))
     .join('')}`;

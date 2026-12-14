@@ -39,7 +39,7 @@ The plan draws the lab as the [layers of its architecture](../architecture.md), 
 |---|---|
 | OpenStack | Instances, processors and memory used, volumes, floating IPs, images |
 | Ceph storage | Its health, its daemons, and how full each storage class is |
-| Virtual machines | Each one, with its processor and memory |
+| Virtual machines | Each one, with its processor, its memory and one line for each of its disks: how full it is, and its path on a click |
 | Proxmox VE | What is given to the virtual machines, their disks, the bridges |
 | Debian | The storage as Debian holds it, one line for each disk and each mirror, by path: partitions, mirror, filesystems. What Proxmox VE or a virtual machine takes is only named |
 | Bare metal | Every disk (space used, temperature of the SSDs, activity), the processor, the memory, and every network card |
