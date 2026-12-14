@@ -112,7 +112,10 @@ def lab_plan(vms, ceph_vms, controller_vm, compute_vm, monitoring_vm, web_pages,
     return {
         "id": 100,
         "type": "marcusolsson-dynamictext-panel",
-        "title": "The lab",
+        # No frame nor title around the plan. The script gives the panel its
+        # height: h only serves until it has run.
+        "title": "",
+        "transparent": True,
         "gridPos": {"x": 0, "y": 0, "w": 24, "h": 30},
         "datasource": {"type": "datasource", "uid": "-- Mixed --"},
         "targets": [target(name, expr, PROMETHEUS) for name, expr in QUERIES.items()]

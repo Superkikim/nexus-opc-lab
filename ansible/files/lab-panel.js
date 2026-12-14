@@ -480,6 +480,36 @@ root.innerHTML = `<style>${CONFIG.styles}</style>
   })}
   <nav class="menu" hidden></nav>`;
 
+// --- The height --------------------------------------------------------------
+
+// Grafana gives a panel a fixed height, with a scroll bar of its own when its
+// content is taller. The panel takes the height of the plan instead, so only the
+// page scrolls. Only for a panel alone on its dashboard: nothing below it moves.
+const item = root.closest('.react-grid-item');
+const grid = item?.parentElement;
+
+function fit() {
+  if (!item || !root.isConnected || !root.offsetHeight) return;
+  if (grid.querySelectorAll(':scope > .react-grid-item').length !== 1) return;
+  // What scrolls inside the panel, and the space under the plan in there.
+  let view = root.parentElement, under = 0;
+  while (view !== item && !/auto|scroll/.test(getComputedStyle(view).overflowY)) {
+    const style = getComputedStyle(view);
+    under += parseFloat(style.paddingBottom) + parseFloat(style.marginBottom);
+    view = view.parentElement;
+  }
+  if (view === item) return;
+  under += parseFloat(getComputedStyle(view).paddingBottom);
+  // An open menu may reach below the plan.
+  const menu = root.querySelector('.menu');
+  const bottom = Math.max(root.getBoundingClientRect().bottom, menu.hidden ? 0 : menu.getBoundingClientRect().bottom);
+  const content = bottom - view.getBoundingClientRect().top + view.scrollTop + under;
+  const height = Math.ceil(item.offsetHeight - view.clientHeight + content);
+  if (Math.abs(item.offsetHeight - height) <= 1) return;
+  item.style.height = `${height}px`;
+  grid.style.height = `${height}px`;
+}
+
 // --- The menu ----------------------------------------------------------------
 
 // It stays open when the data are refreshed.
@@ -488,7 +518,7 @@ function show(key) {
   const target = [...root.querySelectorAll('[data-menu]')].find((element) => element.dataset.menu === key);
   root.dataset.open = target ? key : '';
   menu.hidden = !target;
-  if (!target) return;
+  if (!target) return fit();
   menu.innerHTML = `<div class="title">${esc(key.replace(/^(openstack|proxmox|pool|layout|disk) /, ''))}</div>${menus[key]
     .map((l) => (l.url ? `<a href="${esc(l.url)}" target="_blank" rel="noopener">↗ ${esc(l.title)}</a>`
       : `<p>${esc(l.title)}</p>`))
@@ -497,6 +527,7 @@ function show(key) {
   const place = target.getBoundingClientRect();
   menu.style.left = `${Math.max(0, Math.min(place.left - box.left + 12, box.width - menu.offsetWidth - 4))}px`;
   menu.style.top = `${place.top - box.top + Math.min(place.height, 44)}px`;
+  fit();
 }
 
 root.onclick = (event) => {
@@ -509,3 +540,12 @@ root.onkeydown = (event) => {
   if (event.key === 'Enter' && event.target.dataset.menu) show(event.target.dataset.menu);
 };
 if (root.dataset.open) show(root.dataset.open);
+
+// Again when the plan changes size, or when Grafana puts its own height back.
+// One watcher for the panel, whatever the number of times this script runs.
+if (item) {
+  item.labWatch?.disconnect();
+  item.labWatch = new ResizeObserver(() => requestAnimationFrame(fit));
+  item.labWatch.observe(root);
+  item.labWatch.observe(item);
+}

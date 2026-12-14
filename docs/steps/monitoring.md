@@ -46,6 +46,8 @@ The plan draws the lab as the [layers of its architecture](../architecture.md), 
 
 Click a layer or a box: a menu opens, to manage it in Proxmox VE, Ceph or OpenStack, or to see its metrics and logs. The web interfaces open on the machine's address, and each asks you to sign in: see [Security](../security.md#access).
 
+The plan takes the height it needs: only the page scrolls.
+
 Disks and network cards are not written down anywhere: a collector on the machine, [`lab-inventory`](../../ansible/files/lab-inventory), finds them every 30 seconds. A machine with 20 disks shows 20 disks.
 
 The plan is drawn by [`lab-panel.js`](../../ansible/files/lab-panel.js), in Grafana's [Business Text](https://grafana.com/grafana/plugins/marcusolsson-dynamictext-panel/) plugin, which `./deploy` installs. Grafana's own panels cannot draw it.
