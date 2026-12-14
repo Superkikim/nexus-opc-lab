@@ -57,6 +57,22 @@ client grafana "$LAB_GRAFANA_SECRET" '["[[ grafana_url ]]/login/generic_oauth", 
 client proxmox "$LAB_PROXMOX_SECRET" '["[[ proxmox_url ]]", "[[ proxmox_url ]]/*"]'
 client keystone "$LAB_KEYSTONE_SECRET" '["[[ keystone_url ]]/redirect_uri"]'
 
+# OpenStack also gets the name of the person as "username". Between Apache and
+# Keystone, a name with an underscore is lost, such as the usual
+# "preferred_username".
+id="$(values clients -r "$realm" -q clientId=keystone --fields id)"
+mappers="$(values "clients/$id/protocol-mappers/models" -r "$realm" --fields name)"
+case $'\n'"$mappers"$'\n' in
+    *$'\n'username$'\n'*) ;;
+    *)
+        kc create "clients/$id/protocol-mappers/models" -r "$realm" -f - <<JSON
+{"name": "username", "protocol": "openid-connect", "protocolMapper": "oidc-usermodel-attribute-mapper",
+    "config": {"user.attribute": "username", "claim.name": "username", "jsonType.label": "String",
+    "id.token.claim": "true", "access.token.claim": "true", "userinfo.token.claim": "true"}}
+JSON
+        ;;
+esac
+
 # Ceph speaks SAML: its client is named after its address. It only gets the name
 # of the person: with the default scopes, Keycloak sends what Ceph refuses.
 ceph="[[ ceph_url ]]/auth/saml2"
