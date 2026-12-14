@@ -50,6 +50,9 @@ QUERIES = {
     "osd_up": "ceph_osd_up",
     "osd_used": "ceph_osd_stat_bytes_used",
     "osd_total": "ceph_osd_stat_bytes",
+    # A daemon's database, and the room it has on a slower disk besides it.
+    "osd_db_used": "ceph_bluefs_db_used_bytes",
+    "osd_db_slow": "ceph_bluefs_slow_total_bytes",
     "pool_stored": "ceph_pool_stored * on (pool_id) group_left (name) ceph_pool_metadata",
     "pool_free": "ceph_pool_max_avail * on (pool_id) group_left (name) ceph_pool_metadata",
     "pve_cpus": "proxmox_vm_cpus",

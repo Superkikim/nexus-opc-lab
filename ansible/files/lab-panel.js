@@ -114,11 +114,10 @@ function clickable(key, links) {
   return ` data-menu="${esc(key)}" tabindex="0"`;
 }
 
-// The liquid in a tank: orange when it is almost full, then red, unless being
-// full is its normal state.
-function liquid(value, warns = true) {
+// The liquid in a tank: orange when it is almost full, then red.
+function liquid(value) {
   if (value === undefined) return '';
-  const level = !warns ? '' : value >= 90 ? ' full' : value >= 80 ? ' high' : '';
+  const level = value >= 90 ? ' full' : value >= 80 ? ' high' : '';
   return `<span class="liquid${level}" style="height:${Math.min(100, value).toFixed(1)}%"></span>`;
 }
 
@@ -296,24 +295,37 @@ function vmDisks(vm) {
   ].sort((a, b) => natural(a.slot, b.slot));
 }
 
+// What Ceph has written on a journal: the databases of the daemons that keep
+// their data on a slower disk.
+function journalUsed(vm) {
+  const found = all('osd_meta', { hostname: vm }).map((s) => s.l.ceph_daemon)
+    .filter((daemon) => one('osd_db_slow', { ceph_daemon: daemon }) > 0);
+  if (!found.length) return undefined;
+  return sum(found.map((daemon) => ({ v: one('osd_db_used', { ceph_daemon: daemon }) || 0 })));
+}
+
 // One line for each disk: its use, its size, and how full it is. A thin volume
 // is filled by what was written on it, a disk of Ceph by what its daemon holds,
-// and Ceph takes all of a journal.
+// a journal by the databases on it.
 function vmDisk(disk) {
   const role = disk.exported_role;
   const journal = role === 'journal';
   const thin = disk.volume && lab('vm_disk_used_bytes', { group: disk.group, volume: disk.volume })[0]?.v;
   const ceph = osds(disk.vm, role);
-  const fill = thin !== undefined ? percent(thin, disk.bytes) : journal ? 100 : percent(ceph?.used, ceph?.total);
+  const written = journal ? journalUsed(disk.vm) : undefined;
+  const fill = thin !== undefined ? percent(thin, disk.bytes)
+    : journal ? percent(written, disk.bytes) : percent(ceph?.used, ceph?.total);
   // A kind of disk is written as a name: SSD, HDD.
   const name = lab('disk_bytes', { kind: role }).length ? role.toUpperCase() : role;
   const links = [
     { title: disk.path },
-    ...(fill === undefined ? [] : [{ title: journal ? 'All taken by Ceph' : `${round(fill)} % used` }]),
+    ...(fill === undefined ? [] : [{
+      title: journal ? `${size(written)} of ${size(disk.bytes)} · ${round(fill)} % used` : `${round(fill)} % used`,
+    }]),
     inProxmox(disk.vm),
-    ...(ceph ? [dashboard('Its disks in Ceph', CONFIG.dashboards.ceph_disks)] : []),
+    ...(ceph || journal ? [dashboard('Its disks in Ceph', CONFIG.dashboards.ceph_disks)] : []),
   ];
-  return `<div class="vm-disk"${clickable(`disk ${disk.vm} ${disk.slot}`, links)}>${liquid(fill, !journal)}
+  return `<div class="vm-disk"${clickable(`disk ${disk.vm} ${disk.slot}`, links)}>${liquid(fill)}
     <span>${esc(`${name} ${size(disk.bytes, disk.base)}`)}</span></div>`;
 }
 
