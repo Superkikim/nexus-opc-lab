@@ -64,11 +64,14 @@
 .lab .gauge span:last-child { position: absolute; left: 0; right: 0; bottom: 2px; text-align: center; font-size: 10px; }
 
 .lab .storage { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
-.lab .row { display: flex; gap: 4px; align-items: stretch; border: 2px solid var(--c); border-radius: 6px; padding: 4px; }
-.lab .row > b { width: 90px; flex: none; display: flex; align-items: center; gap: 6px; font-size: 11px; }
+.lab .disk-row {
+  display: flex; gap: 4px; align-items: stretch; border-radius: 6px; padding: 4px;
+  border: 1px solid color-mix(in srgb, var(--c) 80%, transparent);
+}
+.lab .disk-row > b { width: 90px; flex: none; display: flex; align-items: center; gap: 6px; font-size: 11px; }
 .lab .segment {
   position: relative; overflow: hidden; flex-basis: 0; min-width: max-content; height: 28px; padding: 6px 8px;
-  border: 1px solid color-mix(in srgb, var(--c) 70%, transparent); border-radius: 4px; background: var(--box);
+  border: 1px solid var(--line); border-radius: 4px; background: var(--box);
 }
 .lab .segment span:last-child { position: relative; white-space: nowrap; font-size: 11px; }
 
@@ -86,6 +89,7 @@
 }
 .lab .menu[hidden] { display: none; }
 .lab .menu .title { padding: 0 14px 4px; }
+.lab .menu p { max-width: 300px; margin: 0; padding: 4px 14px; color: var(--faint); }
 .lab .menu a { display: block; padding: 4px 14px; color: #6e9fff; }
 .lab .menu a:hover { background: rgba(110, 159, 255, 0.15); }
 

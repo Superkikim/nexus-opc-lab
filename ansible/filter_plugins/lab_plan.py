@@ -6,12 +6,14 @@ style (files/lab-panel.css).
 """
 
 import json
+import re
 from pathlib import Path
 
 PROMETHEUS = {"type": "prometheus", "uid": "prometheus"}
 LOKI = {"type": "loki", "uid": "loki"}
 
 FILES = Path(__file__).resolve().parent.parent / "files"
+RULES = FILES.parent / "templates" / "monitoring" / "rules.yml"
 
 OPENSTACK_PROBLEMS = (
     'count({__name__=~"openstack_(nova|neutron|cinder)_agent_state"} == 0'
@@ -97,6 +99,8 @@ def lab_plan(vms, ceph_vms, controller_vm, compute_vm, monitoring_vm, web_pages,
         "floating_ips": floating_ips,
         "sources": sources,
         "errors": {"window": errors_window, "warning": errors_warning},
+        # What Prometheus watches: the names of its rules.
+        "watched": re.findall(r"- alert: (.+)", RULES.read_text()),
         "styles": (FILES / "lab-panel.css").read_text(),
     }
     script = f"const CONFIG = {json.dumps(config)};\n" + (FILES / "lab-panel.js").read_text()

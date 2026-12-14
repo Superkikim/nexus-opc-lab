@@ -84,8 +84,22 @@ const menus = {
   logs: [logs('All the logs', '{host=~".+"}')],
   errors: [logs('The errors', '{host=~".+"} | detected_level=~"error|critical|fatal"')],
   servers: [dashboard('All the servers', CONFIG.dashboards.server)],
-  problems: [link('The rules that find them', '/alerting/list')],
 };
+
+// Where to look at a problem, from the labels of its alert.
+function problemUrl({ where, hostname, instance }) {
+  if (where === 'Ceph') return dashboard('', CONFIG.dashboards.ceph_cluster).url;
+  if (where === 'Proxmox VE') return CONFIG.pages.proxmox;
+  if (hostname) return logs('', `{host="${hostname}"}`).url;
+  if (instance === machine || instance in CONFIG.vms) return metrics(instance).url;
+  return '/alerting/list';
+}
+
+const active = all('alerts').map((s) => link(`${s.l.alertname} · ${s.l.where}`, problemUrl(s.l)));
+menus.problems = [
+  ...(active.length ? active : [{ title: `Nothing wrong. Watched: ${CONFIG.watched.join(', ').toLowerCase()}.` }]),
+  link('All the rules', '/alerting/list'),
+];
 
 // --- The pieces --------------------------------------------------------------
 
@@ -161,7 +175,7 @@ function partUsed(disk, part) {
   // Volumes given to virtual machines: Ceph's journals take all of theirs, and
   // its SSD disks what Ceph has written.
   return lab('vm_disk_bytes', { group: part.l.group }).reduce(
-    (total, v) => total + (v.l.role === 'journal' ? v.v : osds(v.l.vm, disk.kind)?.used || 0), 0);
+    (total, v) => total + (v.l.exported_role === 'journal' ? v.v : osds(v.l.vm, disk.kind)?.used || 0), 0);
 }
 
 // A disk's state: down when a Ceph daemon on it is, a problem when its mirror
@@ -170,7 +184,7 @@ function diskState(disk) {
   if (disk.vm) return osds(disk.vm, disk.kind)?.state ?? UNUSED;
   if (!disk.parts.length) return UNUSED;
   const down = disk.parts.filter((p) => p.l.use === 'group').some((part) => lab('vm_disk_bytes', { group: part.l.group })
-    .some((v) => v.l.role !== 'journal' && osds(v.l.vm, disk.kind)?.state === DOWN));
+    .some((v) => v.l.exported_role !== 'journal' && osds(v.l.vm, disk.kind)?.state === DOWN));
   if (down) return DOWN;
   return disk.parts.some((p) => p.l.use === 'mirror') && mirrorsMissing > 0 ? WARNING : OK;
 }
@@ -201,15 +215,15 @@ function diskTile(disk) {
 
 // --- The layers --------------------------------------------------------------
 
-function segment(title, bytes, used, color) {
+function segment(title, bytes, used) {
   // Small partitions stay readable: the widths grow with the square root.
-  return `<div class="segment" style="flex-grow:${Math.round(Math.sqrt(bytes / 1e9) * 10) || 1};--c:${color || 'var(--c)'}">
+  return `<div class="segment" style="flex-grow:${Math.round(Math.sqrt(bytes / 1e9) * 10) || 1}">
     ${liquid(percent(used, bytes))}<span>${esc(title)}</span></div>`;
 }
 
 // One framed line for each disk and each mirror: its state, its name, its parts.
 function storageRow(name, state, segments, key) {
-  return `<div class="row"${clickable(key, menus.machine)}><b>${dot(state)}${esc(name)}</b>${segments.join('')}</div>`;
+  return `<div class="disk-row"${clickable(key, menus.machine)}><b>${dot(state)}${esc(name)}</b>${segments.join('')}</div>`;
 }
 
 // The share that is used, written after the name of a part.
@@ -227,7 +241,7 @@ function storage() {
         group: `${ceph ? 'Ceph' : 'LVM'} ${size(bytes)} · ${part.l.group}${ceph ? share(used, bytes) : ''}`,
         other: `${part.l.fstype || 'empty'} ${size(bytes)}`,
       }[part.l.use];
-      return segment(name, bytes, used, part.l.use === 'group' ? '#d0606a' : undefined);
+      return segment(name, bytes, used);
     });
     return storageRow(disk.label, diskState(disk),
       segments.length ? segments : [segment('not partitioned', disk.bytes)], `layout ${disk.label}`);
@@ -246,7 +260,7 @@ function storage() {
     const ceph = osds(disk.vm, disk.kind);
     const name = `${ceph ? 'Ceph ' : ''}${size(disk.bytes, 1000)} · ${disk.vm}${share(ceph?.used, ceph?.total)}`;
     return storageRow(disk.label, diskState(disk),
-      [segment(name, ceph?.total || disk.bytes, ceph?.used, '#d0606a')], `layout ${disk.label}`);
+      [segment(name, ceph?.total || disk.bytes, ceph?.used)], `layout ${disk.label}`);
   });
   return `<div class="storage">${[...local, ...mirrors, ...given].join('')}</div>`;
 }
@@ -411,7 +425,8 @@ function show(key) {
   menu.hidden = !target;
   if (!target) return;
   menu.innerHTML = `<div class="title">${esc(key.replace(/^(openstack|proxmox|pool|layout) /, ''))}</div>${menus[key]
-    .map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener">↗ ${esc(l.title)}</a>`)
+    .map((l) => (l.url ? `<a href="${esc(l.url)}" target="_blank" rel="noopener">↗ ${esc(l.title)}</a>`
+      : `<p>${esc(l.title)}</p>`))
     .join('')}`;
   const box = root.getBoundingClientRect();
   const place = target.getBoundingClientRect();
