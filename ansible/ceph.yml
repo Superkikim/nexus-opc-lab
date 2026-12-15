@@ -220,9 +220,11 @@
         mode: "0644"
       run_once: true
 
+    # Asked inside the lab. Ceph sends browsers to what it contains: those
+    # addresses must be the public ones.
     - name: Read how single sign-on describes itself
       ansible.builtin.uri:
-        url: "{{ sso_issuer }}/protocol/saml/descriptor"
+        url: "{{ sso_internal_issuer }}/protocol/saml/descriptor"
         ca_path: /etc/ceph/sso.crt
         return_content: true
       register: sso_description
@@ -245,7 +247,7 @@
           - "{{ ceph_url }}"
           # Keycloak says it wants signed requests, which this client does not
           # require: left as is, Ceph asks for a certificate of its own.
-          - "{{ sso_description.content | regex_replace('WantAuthnRequestsSigned=\"true\"', 'WantAuthnRequestsSigned=\"false\"') }}"
+          - "{{ sso_description.content | replace(sso_internal_url, sso_url) | regex_replace('WantAuthnRequestsSigned=\"true\"', 'WantAuthnRequestsSigned=\"false\"') }}"
           # The attribute that holds the name of the person.
           - username
           - "{{ sso_issuer }}"
