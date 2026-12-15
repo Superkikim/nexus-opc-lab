@@ -44,7 +44,8 @@
       ansible.builtin.include_tasks: tasks/make-certificate.yml
       vars:
         certificate_name: single sign-on
-        certificate_addresses: ["{{ machine_address }}"]
+        # The machine's, for browsers, and its own inside the lab.
+        certificate_addresses: ["{{ machine_address }}", "{{ vms[identity_vm].address }}"]
 
     - name: Let Keycloak read its certificate
       ansible.builtin.file:

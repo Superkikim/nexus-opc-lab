@@ -27,7 +27,10 @@ services:
       KC_DB_USERNAME: keycloak
       # One instance: nothing to share with others.
       KC_CACHE: local
+      # What browsers see. The lab's own servers reach it on its address inside
+      # the lab, and get the endpoints they call (token, keys, user) on it too.
       KC_HOSTNAME: [[ sso_url ]]
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
       KC_HTTPS_CERTIFICATE_FILE: /etc/keycloak/certificate/cert.pem
       KC_HTTPS_CERTIFICATE_KEY_FILE: /etc/keycloak/certificate/key.pem
       # Only inside the container, for the setup: this port is not published.

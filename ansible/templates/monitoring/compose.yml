@@ -75,8 +75,10 @@ services:
       GF_AUTH_GENERIC_OAUTH_CLIENT_ID: grafana
       GF_AUTH_GENERIC_OAUTH_SCOPES: openid profile email
       GF_AUTH_GENERIC_OAUTH_AUTH_URL: [[ sso_issuer ]]/protocol/openid-connect/auth
-      GF_AUTH_GENERIC_OAUTH_TOKEN_URL: [[ sso_issuer ]]/protocol/openid-connect/token
-      GF_AUTH_GENERIC_OAUTH_API_URL: [[ sso_issuer ]]/protocol/openid-connect/userinfo
+      # Grafana's own calls stay inside the lab; only the browser goes through the
+      # machine's address.
+      GF_AUTH_GENERIC_OAUTH_TOKEN_URL: [[ sso_internal_issuer ]]/protocol/openid-connect/token
+      GF_AUTH_GENERIC_OAUTH_API_URL: [[ sso_internal_issuer ]]/protocol/openid-connect/userinfo
       GF_AUTH_GENERIC_OAUTH_TLS_CLIENT_CA: /etc/grafana/certificate/sso.pem
       GF_AUTH_GENERIC_OAUTH_USE_PKCE: "true"
       GF_AUTH_GENERIC_OAUTH_LOGIN_ATTRIBUTE_PATH: preferred_username

@@ -166,6 +166,12 @@ sso_lan_port: 7143
 # machine's own. Keycloak accepts no other.
 sso_url: "https://{{ machine_address }}:{{ sso_lan_port }}"
 sso_issuer: "{{ sso_url }}/realms/{{ sso_realm }}"
+# Where the lab's own servers reach it, without leaving the lab: Keycloak answers
+# them with its endpoints on this address (hostname-backchannel-dynamic), and its
+# certificate covers it. Only browsers use the machine's address.
+# Written as a client sends it: the default port of HTTPS is not part of the address.
+sso_internal_url: "https://{{ vms[identity_vm].address }}{{ '' if sso_port == 443 else ':' ~ sso_port }}"
+sso_internal_issuer: "{{ sso_internal_url }}/realms/{{ sso_realm }}"
 # Where browsers find the pages that use it, on the machine (machine_address, given
 # by deploy). Ceph keeps its own port: otherwise it refuses what Keycloak sends.
 grafana_lan_port: 7140
