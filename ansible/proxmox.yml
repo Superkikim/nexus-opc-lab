@@ -82,8 +82,16 @@
       check_mode: false
       changed_when: false
 
-    # Until then, the machine still runs Debian's kernel, and the service that
-    # starts and stops the virtual machines in order has never run.
-    - name: Restart the machine on Proxmox VE's kernel
+    # Proxmox VE starts the virtual machines in order, and stops them, through the
+    # service pve-guests. Systemd starts it at boot only, and refuses to start it
+    # by hand. A machine that has not restarted since the install has never run
+    # it, even if it already has Proxmox VE's kernel: a shutdown would cut every
+    # virtual machine off.
+    - name: Look for the service that starts and stops the virtual machines
+      ansible.builtin.command: systemctl show pve-guests --property=InactiveExitTimestamp --value
+      register: guests_started
+      changed_when: false
+
+    - name: Restart the machine on Proxmox VE's kernel, and its services
       ansible.builtin.include_tasks: tasks/restart.yml
-      when: not kernel.stdout.endswith('-pve')
+      when: not kernel.stdout.endswith('-pve') or guests_started.stdout == ''

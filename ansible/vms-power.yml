@@ -39,9 +39,9 @@
       changed_when: "'changed' in placed.stdout_lines"
 
     # The machine stops the virtual machines through this service, and only if it
-    # is running: after the install, Proxmox VE has not started it since the
-    # machine's last start, and a shutdown would cut every virtual machine off.
-    - name: Make sure the service that stops the virtual machines is running
-      ansible.builtin.systemd_service:
-        name: pve-guests
-        state: started
+    # is running. It starts at boot: see ansible/proxmox.yml.
+    - name: Check that the service that stops the virtual machines is running
+      ansible.builtin.command: systemctl is-active pve-guests
+      changed_when: false
+      failed_when: guests.stdout != 'active'
+      register: guests
