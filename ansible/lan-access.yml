@@ -37,14 +37,6 @@
     - name: Pass the web pages to the local network, and let it reach OpenStack, its instances, Grafana and Ceph's web interface
       ansible.builtin.include_tasks: tasks/firewall.yml
       vars:
-        # What the lab itself reaches on the machine: Keycloak, then Keystone.
-        from_inside:
-          - >-
-            ip daddr {{ machine_address }} tcp dport {{ sso_lan_port }}
-            dnat ip to {{ vms[identity_vm].address }}:{{ sso_port }}
-          - >-
-            ip daddr {{ machine_address }} tcp dport {{ keystone_lan_port }}
-            dnat ip to {{ openstack_ips.api }}:{{ openstack_ports.identity }}
         firewall_rules: |
           chain pages {
               type nat hook prerouting priority dstnat; policy accept;
@@ -54,26 +46,18 @@
               iifname "{{ lan_bridge }}" tcp dport {{ keystone_lan_port }} dnat ip to {{ openstack_ips.api }}:{{ openstack_ports.identity }}
           }
 
-          # The lab itself reaches single sign-on as browsers do, on the machine's
-          # address: the virtual machines, then the machine.
-          chain pages_from_inside {
-              type nat hook prerouting priority dstnat; policy accept;
-          {% for rule in from_inside %}
-              iifname "{{ internal_bridge }}" {{ rule }}
-          {% endfor %}
-          }
-
+          # Only the machine itself reaches single sign-on on its own address: Proxmox VE
+          # accepts only one, the one of the browsers. The virtual machines call
+          # Keycloak directly, inside the lab.
           chain pages_from_here {
               type nat hook output priority -100; policy accept;
-          {% for rule in from_inside %}
-              {{ rule }}
-          {% endfor %}
+              ip daddr {{ machine_address }} tcp dport {{ sso_lan_port }} dnat ip to {{ vms[identity_vm].address }}:{{ sso_port }}
           }
 
-          # Their answers come back through the machine.
-          chain back_from_inside {
+          # The answer comes back through the machine.
+          chain back_from_here {
               type nat hook postrouting priority srcnat; policy accept;
-              oifname "{{ internal_bridge }}" ip saddr { {{ internal_network }}, {{ machine_address }} } ct status dnat masquerade
+              oifname "{{ internal_bridge }}" ip saddr {{ machine_address }} ct status dnat masquerade
           }
 
           chain forward {

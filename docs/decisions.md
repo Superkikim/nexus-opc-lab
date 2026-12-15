@@ -9,6 +9,7 @@ Why the lab is built this way.
 | Virtual machines stand in for servers | Ceph and OpenStack usually run on physical servers. In virtual machines, they can be broken and rebuilt without reinstalling the machine. The price: OpenStack instances are nested virtual machines, which are slower. |
 | Ceph is a separate cluster | It can be rebuilt or studied without OpenStack. Kubernetes gets its persistent volumes from OpenStack, which stores them in Ceph. |
 | Keycloak holds the accounts of people | One account and its group, instead of one account per service. It speaks OpenID Connect, which Proxmox VE, Grafana, OpenStack and Kubernetes understand; Ceph uses SAML. One instance, without high availability: a lab. |
+| Browsers and servers use different addresses for single sign-on | Your browser is outside the lab and reaches Keycloak through the machine. The servers are inside it: they call Keycloak directly, so nothing goes out and comes back. Keycloak answers each with the addresses that suit it. |
 | The services keep their own administrators | Single sign-on is one more thing that can fail, and you must still get in to repair it. |
 | Keycloak has its own virtual machine | A full disk or memory in the monitoring must not block every login, and the accounts should not sit next to what receives data from every server. |
 | A single machine | A lab should fit on one computer. Ceph survives the loss of one of its nodes, but nothing survives the loss of the machine. |

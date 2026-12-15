@@ -73,6 +73,15 @@ Keycloak and its database, PostgreSQL, run in containers in the `identity` virtu
 
 A service sends your browser to Keycloak, which checks your password, and sends you back with your name and your groups. The service never sees your password. Ceph speaks SAML; the others, OpenID Connect.
 
+Two sets of addresses:
+
+| Who | Where it reaches Keycloak |
+|---|---|
+| Your browser | The machine's address, port 7143 |
+| The lab's servers (Grafana, Keystone) | Keycloak's own address inside the lab: nothing leaves the lab |
+
+Keycloak gives each its own endpoints (`hostname-backchannel-dynamic`). Ceph needs no direct call: its sign-in goes through your browser only. Proxmox VE, which runs on the machine, is the exception: it accepts one address only, so the machine passes its own address on to Keycloak.
+
 The password of `labadmin` is set once: change it in Keycloak if you wish, then change it in the vault too.
 
 Keycloak is reached at the machine's address. If you change it with `--ip`, run `./deploy`: certificates are made again, and the services follow.

@@ -50,7 +50,7 @@ Ping also gets through, to any address. Nothing else of the internal network can
 
 `./deploy` adds no route on your computer.
 
-Keycloak accepts one address only, the machine's, port 7143, and so does OpenStack's Keystone for browsers, port 7144. So what uses them inside the lab, a virtual machine or the machine itself, is passed on the same way as the local network.
+Browsers reach Keycloak on the machine's address, port 7143, and OpenStack's Keystone on port 7144. The lab's own servers do not go out to the machine and back: they call Keycloak on its own address inside the lab, and Keystone's internal address. Keycloak's certificate covers both addresses. Only the machine itself uses its own address, for Proxmox VE, which accepts only one: a rule passes it on to Keycloak.
 
 **A limit of the lab:** this filter only applies to the local network. OpenStack's instances are on the internal network, next to the lab's servers. An instance can reach OpenStack's own services Ceph and Keycloak's sign-in pages, and not all of them have a password. Run only instances you trust.
 
