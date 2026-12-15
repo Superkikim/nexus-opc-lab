@@ -204,7 +204,7 @@
         path: /etc/kolla/{{ item }}
         state: directory
         mode: "0755"
-      loop: [config/glance, config/cinder/cinder-volume, config/nova, certificates]
+      loop: [config/glance, config/cinder/cinder-volume, config/nova, config/horizon, certificates]
 
     - name: Look for OpenStack's passwords
       ansible.builtin.stat:
@@ -273,15 +273,25 @@
         mode: "0644"
       register: sso_trust
 
+    # Asked inside the lab: the endpoints that Keystone itself calls come back on
+    # Keycloak's address there. Those that browsers follow must stay public.
     - name: Read how single sign-on describes itself
       ansible.builtin.uri:
-        url: "{{ sso_issuer }}/.well-known/openid-configuration"
+        url: "{{ sso_internal_issuer }}/.well-known/openid-configuration"
         ca_path: /etc/kolla/certificates/ca/sso.crt
         return_content: true
       register: sso_description
       until: sso_description.status == 200
       retries: 5
       delay: 2
+
+    - name: Check that Keystone is told to call single sign-on inside the lab
+      ansible.builtin.assert:
+        that:
+          - sso_description.json.token_endpoint.startswith(sso_internal_url)
+          - sso_description.json.jwks_uri.startswith(sso_internal_url)
+        fail_msg: "Keycloak gave its token endpoint on another address than {{ sso_internal_url }}: see KC_HOSTNAME_BACKCHANNEL_DYNAMIC in ansible/templates/identity/compose.yml."
+        quiet: true
 
     # --- Access to Ceph ----------------------------------------------------
 
@@ -332,7 +342,7 @@
         mode: "0600"
       loop:
         # The names of these files are Apache's: the address of single sign-on.
-        - { dest: "{{ federation_dir }}/metadata/{{ provider }}.provider", content: "{{ sso_description.content }}" }
+        - { dest: "{{ federation_dir }}/metadata/{{ provider }}.provider", content: "{{ sso_provider | to_json }}" }
         - { dest: "{{ federation_dir }}/metadata/{{ provider }}.client", content: "{{ {'client_id': 'keystone', 'client_secret': keystone_client_secret} | to_json }}" }
         - { dest: "{{ federation_dir }}/mapping.json", content: "{{ lookup('template', 'keystone-mapping.json.j2') }}" }
         - { dest: "{{ inventory_file }}", content: "{{ lookup('template', 'kolla-inventory.j2') }}{{ kolla_roles.stdout }}\n" }
@@ -344,6 +354,9 @@
         - { dest: "/etc/kolla/config/glance/{{ keyring }}", content: "{{ ceph_keyring }}" }
         - { dest: "/etc/kolla/config/cinder/cinder-volume/{{ keyring }}", content: "{{ ceph_keyring }}" }
         - { dest: "/etc/kolla/config/nova/{{ keyring }}", content: "{{ ceph_keyring }}" }
+        # Horizon checks the token of single sign-on with Keystone's internal address,
+        # not with the address the browser comes from.
+        - { dest: /etc/kolla/config/horizon/_9999-custom-settings.py, content: "WEBSSO_USE_HTTP_REFERER = False\n" }
         # After a power off, the instances that were running start again.
         - { dest: /etc/kolla/config/nova/nova-compute.conf, content: "[DEFAULT]\nresume_guests_state_on_host_boot = true\n" }
       vars:
@@ -352,6 +365,11 @@
         ceph_keyring: "{{ ceph_key.stdout | regex_replace('(?m)^[ \t]+', '') }}\n"
         keyring: ceph.client.{{ ceph_openstack_user }}.keyring
         provider: "{{ sso_issuer | regex_replace('^https://', '') | urlencode | replace('/', '%2F') }}"
+        sso_provider: >-
+          {{ sso_description.json | combine({
+            'issuer': sso_issuer,
+            'authorization_endpoint': sso_description.json.authorization_endpoint | replace(sso_internal_url, sso_url),
+            'end_session_endpoint': sso_description.json.end_session_endpoint | replace(sso_internal_url, sso_url)}) }}
       register: configuration
       no_log: true
 
