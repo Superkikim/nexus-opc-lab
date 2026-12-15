@@ -59,6 +59,10 @@ power_order:
   - { vms: ["{{ controller_vm }}"], settle: 120, stop: 180 }
   - { vms: ["{{ compute_vm }}"], settle: 0, stop: 420 }
 
+# Seconds the virtual machines have to start, besides the waits of power_order.
+# Past that, the install stops: something is stuck.
+power_on_margin: 900
+
 # Seconds OpenStack's instances have to shut down, within the compute node's.
 instances_stop: 300
 

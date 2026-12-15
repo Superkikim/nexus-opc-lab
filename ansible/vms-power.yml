@@ -41,13 +41,19 @@
     # The machine stops the virtual machines through this service, and only if it
     # is running. It starts at boot: see ansible/proxmox.yml. It is "activating"
     # while it starts every virtual machine, each after the wait of its group, and
-    # becomes "active" at the end, or "failed". Wait for that, however long it takes.
+    # becomes "active" at the end, or "failed". Wait for that, up to the waits of the
+    # groups, and a margin.
     - name: Wait for the service that stops the virtual machines
       ansible.builtin.shell: |
-        while [ "$(systemctl is-active pve-guests)" = activating ]; do sleep 5; done
+        while [ "$(systemctl is-active pve-guests)" = activating ]; do
+            [ $SECONDS -gt {{ limit }} ] && { echo "pve-guests is still starting the virtual machines after {{ limit }} seconds."; exit 1; }
+            sleep 5
+        done
         state=$(systemctl is-active pve-guests)
         [ "$state" = active ] && exit 0
         echo "pve-guests is $state, not active. Its log:"
         journalctl -b -u pve-guests --no-pager | tail -20
         exit 1
+      vars:
+        limit: "{{ (power_order | map(attribute='settle') | sum) + power_on_margin }}"
       changed_when: false
