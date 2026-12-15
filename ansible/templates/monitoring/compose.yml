@@ -41,7 +41,10 @@ services:
     # use the one in its configuration.
     environment:
       SSL_CERT_FILE: "[[ exporter_ca ]]"
+    # It asks OpenStack on its address inside the lab: Keystone's public address is
+    # the machine's, which the virtual machines cannot reach.
     command:
+      - --endpoint-type=internal
       - --disable-deprecated-metrics
       - --disable-metric=nova-security_groups
       - --disable-metric=neutron-vpn_endpoint_groups
