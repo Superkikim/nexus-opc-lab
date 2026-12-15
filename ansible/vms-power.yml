@@ -39,9 +39,12 @@
       changed_when: "'changed' in placed.stdout_lines"
 
     # The machine stops the virtual machines through this service, and only if it
-    # is running. It starts at boot: see ansible/proxmox.yml.
-    - name: Check that the service that stops the virtual machines is running
+    # is running. It starts at boot: see ansible/proxmox.yml. It is not running
+    # until it has started every virtual machine, each after the wait of its group.
+    - name: Wait for the service that stops the virtual machines
       ansible.builtin.command: systemctl is-active pve-guests
-      changed_when: false
-      failed_when: guests.stdout != 'active'
       register: guests
+      until: guests.stdout == 'active'
+      retries: 60
+      delay: 10
+      changed_when: false
