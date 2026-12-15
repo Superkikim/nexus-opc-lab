@@ -101,6 +101,11 @@
     inventory_file: /etc/kolla/inventory
     # This file exists once OpenStack is installed with its current configuration.
     openstack_installed: /etc/kolla/nexus-opc-lab
+    # This one says which images were downloaded, and for which versions. The images
+    # have one tag that Kolla's team moves with every rebuild: downloading again
+    # brings different ones. They are downloaded once, then kept as they are.
+    images_downloaded: /etc/kolla/nexus-opc-lab-images
+    images_version: "{{ kolla_version }} {{ openstack_release }}"
     # The network that makes instances reachable.
     instances_network: external
     flavors:
@@ -396,6 +401,12 @@
         start_order: absent
       when: *install_again
 
+    - name: Look for the images of OpenStack
+      ansible.builtin.command: cat {{ images_downloaded }}
+      register: images
+      changed_when: false
+      failed_when: false
+
     - name: Install OpenStack (up to an hour)
       ansible.builtin.shell:
         executable: /bin/bash
@@ -409,12 +420,12 @@
           kolla-ansible {{ item }} -i {{ inventory_file }} 2>&1 | tee -a {{ full_log }} | grep --line-buffered -E '^(TASK|fatal|failed|ERROR|\[ERROR\])'
       vars:
         full_log: /var/log/kolla-ansible.log
-      loop:
-        - bootstrap-servers
-        - prechecks --use-test-images
-        - pull
-        - deploy
-        - post-deploy
+        # Download everything once. A new compute node downloads its own images only.
+        pull: >-
+          {{ [] if images.stdout == images_version and compute_node.rc == 0
+          else ['pull --limit ' ~ compute_vm] if images.stdout == images_version
+          else ['pull'] }}
+      loop: "{{ ['bootstrap-servers', 'prechecks --use-test-images'] + pull + ['deploy', 'post-deploy'] }}"
       register: step
       loop_control:
         break_when: step is failed
@@ -424,6 +435,12 @@
       ansible.builtin.copy:
         dest: "{{ openstack_installed }}"
         content: ""
+        mode: "0644"
+
+    - name: Remember which images were downloaded
+      ansible.builtin.copy:
+        dest: "{{ images_downloaded }}"
+        content: "{{ images_version }}"
         mode: "0644"
 
     # Not before: see tasks/start-order.yml.
