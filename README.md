@@ -4,7 +4,7 @@
 
 The goal is an automated deployment, from bare metal to a Kubernetes cluster ready to run applications, documented so that anyone can rebuild it.
 
-> **Status:** steps 0 to 2, 4, 5 and 6 are available. Single sign-on is being tested. Kubernetes is planned.
+> **Status:** steps 0 to 6 are available. Kubernetes is planned.
 
 ![Architecture](docs/architecture.svg)
 
@@ -24,7 +24,7 @@ The goal is an automated deployment, from bare metal to a Kubernetes cluster rea
 | 0 | Machine booted on a live system, reachable over SSH | [nexus-seed 0.1.1](https://github.com/Superkikim/nexus-seed/releases/tag/0.1.1) | Available |
 | 1 | Debian and Proxmox VE installed, remotely over SSH | Ansible | Available |
 | 2 | Virtual machines created | OpenTofu, Ansible | Available |
-| 3 | Single sign-on with Keycloak, for every web interface | Ansible | Being tested |
+| 3 | Single sign-on with Keycloak, for every web interface | Ansible | Available |
 | 4 | Ceph storage cluster | Ansible | Available |
 | 5 | OpenStack cloud, using Ceph for storage | Kolla-Ansible | Available |
 | 6 | Monitoring with Prometheus, Loki and Grafana | Ansible | Available |

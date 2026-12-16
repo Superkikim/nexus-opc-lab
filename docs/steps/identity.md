@@ -2,7 +2,7 @@
 
 **Result:** one account, `labadmin`, administers every web interface, and you can add others.
 
-> **Status:** being tested.
+> **Status:** available.
 
 ## Before you start
 
