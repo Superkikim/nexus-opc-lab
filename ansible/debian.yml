@@ -146,7 +146,7 @@
     - name: Install the Debian base system (a few minutes)
       ansible.builtin.shell: |
         {{ log_task }}
-        debootstrap --arch=amd64 --keyring=/usr/share/keyrings/debian-archive-keyring.gpg \
+        retry debootstrap --arch=amd64 --keyring=/usr/share/keyrings/debian-archive-keyring.gpg \
             {{ debian_release }} {{ target }} {{ debian_mirror }}
       changed_when: true
 
@@ -156,6 +156,10 @@
         dest: "{{ target }}{{ proxmox_key }}"
         checksum: "sha256:{{ proxmox_key_sha256 }}"
         mode: "0644"
+      register: download
+      until: download is succeeded
+      retries: "{{ download_tries - 1 }}"
+      delay: "{{ download_pause }}"
 
     - name: Read the identifiers of the boot partitions
       ansible.builtin.command: blkid -s UUID -o value {{ item }}1
@@ -248,9 +252,9 @@
       ansible.builtin.shell: |
         {{ log_task }}
         export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8 PATH=/usr/sbin:/usr/bin:/sbin:/bin
-        chroot {{ target }} apt-get -q update
-        chroot {{ target }} apt-get -q -y full-upgrade
-        chroot {{ target }} apt-get -q -y -o Dpkg::Options::=--force-confold \
+        retry chroot {{ target }} apt-get -q update
+        retry chroot {{ target }} apt-get -q -y full-upgrade
+        retry chroot {{ target }} apt-get -q -y -o Dpkg::Options::=--force-confold \
             --no-install-recommends install {{ debian_packages | join(' ') }}
       changed_when: true
 

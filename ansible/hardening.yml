@@ -106,6 +106,10 @@
       ansible.builtin.apt:
         name: [fail2ban, python3-systemd, unattended-upgrades]
         install_recommends: false
+      register: download
+      until: download is succeeded
+      retries: "{{ download_tries - 1 }}"
+      delay: "{{ download_pause }}"
 
     # Not Proxmox VE: its updates are for you to choose when.
     - name: Install Debian's security updates every day

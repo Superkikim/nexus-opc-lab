@@ -31,6 +31,10 @@
       ansible.builtin.apt:
         name: nftables
         lock_timeout: "{{ apt_lock_timeout }}"
+      register: download
+      until: download is succeeded
+      retries: "{{ download_tries - 1 }}"
+      delay: "{{ download_pause }}"
 
     # Proxmox VE's firewall does not filter what the machine routes. This table
     # is apart from its rules, and from the NAT of the internal network.

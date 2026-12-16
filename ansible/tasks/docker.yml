@@ -23,6 +23,10 @@
     update_cache: true
     cache_valid_time: "{{ apt_cache_time }}"
     lock_timeout: "{{ apt_lock_timeout }}"
+  register: download
+  until: download is succeeded
+  retries: "{{ download_tries - 1 }}"
+  delay: "{{ download_pause }}"
 
 # Before the containers start. Those already running start again by themselves.
 - name: Apply Docker's new settings

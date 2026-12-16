@@ -135,6 +135,9 @@
         dest: "{{ plugin_archive }}"
         mode: "0644"
       register: plugin_download
+      until: plugin_download is succeeded
+      retries: "{{ download_tries - 1 }}"
+      delay: "{{ download_pause }}"
 
     - name: Look for the plugin
       ansible.builtin.stat:
@@ -183,6 +186,10 @@
         checksum: sha256:{{ servers_dashboard.sha256 }}
         dest: "{{ dashboards_dir }}/servers.json"
         mode: "0644"
+      register: download
+      until: download is succeeded
+      retries: "{{ download_tries - 1 }}"
+      delay: "{{ download_pause }}"
 
     - name: Read Ceph's own dashboards
       ansible.builtin.command: cephadm shell -- cat /etc/grafana/dashboards/ceph-dashboard/{{ item }}.json
@@ -212,7 +219,7 @@
       ansible.builtin.shell: |
         {{ log_task }}
         cd {{ monitoring_dir }}
-        docker compose --progress plain pull
+        retry timeout {{ download_limit }} docker compose --progress plain pull
         docker compose --progress plain up -d --remove-orphans {{ '--force-recreate' if configuration is changed or access is changed or plugin_unpacked is changed or sso_trust is changed else '' }}
       changed_when: false
 
@@ -283,6 +290,10 @@
             checksum: sha256:{{ alloy_sha256 }}
             dest: "{{ agent_file }}"
             mode: "0644"
+          register: download
+          until: download is succeeded
+          retries: "{{ download_tries - 1 }}"
+          delay: "{{ download_pause }}"
 
         - name: Install the agent
           ansible.builtin.apt:

@@ -33,9 +33,9 @@
         # the public one.
         cd /etc/apt/sources.list.d
         rm -f pve-enterprise.* ceph.*
-        apt-get -q update
-        apt-get -q -y full-upgrade
-        apt-get -q -y -o Dpkg::Options::=--force-confold install proxmox-ve postfix open-iscsi thin-provisioning-tools
+        retry apt-get -q update
+        retry apt-get -q -y full-upgrade
+        retry apt-get -q -y -o Dpkg::Options::=--force-confold install proxmox-ve postfix open-iscsi thin-provisioning-tools
         rm -f pve-enterprise.* ceph.*
       changed_when: true
       when: proxmox.stdout != 'install ok installed'

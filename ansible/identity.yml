@@ -87,7 +87,7 @@
       ansible.builtin.shell: |
         {{ log_task }}
         cd {{ identity_dir }}
-        docker compose --progress plain pull
+        retry timeout {{ download_limit }} docker compose --progress plain pull
         docker compose --progress plain up -d --remove-orphans {{ '--force-recreate' if configuration is changed or secrets_files is changed else '' }}
       changed_when: false
 

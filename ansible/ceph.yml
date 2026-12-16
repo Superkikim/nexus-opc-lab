@@ -35,6 +35,10 @@
         update_cache: true
         cache_valid_time: "{{ apt_cache_time }}"
         lock_timeout: "{{ apt_lock_timeout }}"
+      register: download
+      until: download is succeeded
+      retries: "{{ download_tries - 1 }}"
+      delay: "{{ download_pause }}"
 
     - name: Install Ceph's installer
       ansible.builtin.get_url:
@@ -42,6 +46,10 @@
         checksum: sha256:{{ cephadm_sha256 }}
         dest: /usr/local/sbin/cephadm
         mode: "0755"
+      register: download
+      until: download is succeeded
+      retries: "{{ download_tries - 1 }}"
+      delay: "{{ download_pause }}"
 
     - name: Install the ceph command
       ansible.builtin.copy:
@@ -56,7 +64,7 @@
     - name: Download Ceph (a few minutes)
       ansible.builtin.shell: |
         {{ log_task }}
-        podman image exists {{ ceph_image }} || podman pull {{ ceph_image }}
+        podman image exists {{ ceph_image }} || retry timeout {{ download_limit }} podman pull {{ ceph_image }}
       changed_when: false
 
     # --- The cluster -------------------------------------------------------

@@ -17,6 +17,10 @@
       ansible.builtin.apt:
         name: sudo
         update_cache: true
+      register: download
+      until: download is succeeded
+      retries: "{{ download_tries - 1 }}"
+      delay: "{{ download_pause }}"
 
     - name: Create the account
       ansible.builtin.user:
