@@ -44,16 +44,30 @@
     # becomes "active" at the end, or "failed". Wait for that, up to the waits of the
     # groups, and a margin.
     - name: Wait for the service that stops the virtual machines
-      ansible.builtin.shell: |
-        while [ "$(systemctl is-active pve-guests)" = activating ]; do
-            [ $SECONDS -gt {{ limit }} ] && { echo "pve-guests is still starting the virtual machines after {{ limit }} seconds."; exit 1; }
-            sleep 5
-        done
-        state=$(systemctl is-active pve-guests)
-        [ "$state" = active ] && exit 0
-        echo "pve-guests is $state, not active. Its log:"
-        journalctl -b -u pve-guests --no-pager | tail -20
-        exit 1
+      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      args:
+        executable: /bin/bash
+      changed_when: false
       vars:
         limit: "{{ (power_order | map(attribute='settle') | sum) + power_on_margin }}"
-      changed_when: false
+        watch_what: "pve-guests"
+        watch_stages:
+          - name: every virtual machine runs
+            check: |
+              running=$(qm list | awk '$3 == "running"' | wc -l)
+              echo "$running of {{ vms | length }} run. $(journalctl -b -u pve-guests --no-pager -n 1 -o cat | cut -c1-100)"
+              [ "$running" -ge {{ vms | length }} ]
+            diagnose: |
+              qm list
+              journalctl -b -u pve-guests --no-pager | tail -n 20
+          - name: the service has started
+            check: |
+              state=$(systemctl is-active pve-guests)
+              echo "$state. $(journalctl -b -u pve-guests --no-pager -n 1 -o cat | cut -c1-100)"
+              [ "$state" = active ]
+            diagnose: |
+              journalctl -b -u pve-guests --no-pager | tail -n 20
+            broken: |
+              systemctl is-failed pve-guests
+        watch_stall: "{{ limit }}"
+        watch_limit: "{{ limit }}"

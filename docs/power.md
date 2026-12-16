@@ -31,7 +31,7 @@ The number of Ceph virtual machines depends on the number of HDDs.
 
 ## Inside a virtual machine
 
-Proxmox VE starts a virtual machine, not what runs in it: a service that starts too early reports an error, then recovers. So inside a virtual machine, a service starts only once what it needs answers, and stops before it. [`lab-wait-for`](../ansible/files/wait-for) does the waiting: it gives up after ten minutes.
+A service that waits writes why in its log, each time it changes: `journalctl -u <service>`. Proxmox VE starts a virtual machine, not what runs in it: a service that starts too early reports an error, then recovers. So inside a virtual machine, a service starts only once what it needs answers, and stops before it. [`lab-wait-for`](../ansible/files/wait-for) does the waiting: it gives up after ten minutes.
 
 | Where | Starts after | Waits for |
 |---|---|---|

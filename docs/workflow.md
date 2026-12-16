@@ -165,11 +165,9 @@ See [Power off and on](power.md).
 
 ## Waits and downloads
 
-A wait is not a bare time limit. It shows what is still missing, and asks for a stale state to be read again. It stops early when waiting is useless, such as a container that restarts again and again, or when nothing changes for a few minutes. It then writes what it saw, and the logs of the service, in the log of the run.
+A wait follows the stages of what it waits for, and shows the one it is at, such as `Keycloak 2/3`. If it fails, the message names the stage, says what was reached before, and shows the logs of what is stuck. It gives up when nothing changes for a few minutes, or as soon as waiting is useless. See [making it easy to follow](decisions.md#making-it-easy-to-follow).
 
 A download that fails is tried again a few times.
-
-The limits are next to each wait, in the playbooks of `ansible/`, and the mechanism is [`ansible/templates/watch.sh.j2`](../ansible/templates/watch.sh.j2).
 
 ## If it stops
 

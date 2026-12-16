@@ -9,11 +9,13 @@
   vars_files: [vars.yml]
 
   tasks:
-    - name: Wait for the virtual machines
+    # vms-boot.yml saw them start: this is the last stage, the login.
+    - name: Log in to the virtual machines
       ansible.builtin.wait_for_connection:
-        timeout: 300
+        timeout: 120
 
     # cloud-init also installs the latest updates. 2: done, with warnings.
+    # Its stages, as cloud-init records them. The last one installs the updates.
     - name: Wait until they are ready (a few minutes)
       ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
       args:
@@ -21,18 +23,45 @@
       changed_when: false
       become: true
       vars:
-        watch_what: cloud-init
-        watch_check: |
-          status=$(cloud-init status 2>/dev/null)
-          echo "$status" | tr '\n' ' '
-          tail -n 1 /var/log/cloud-init-output.log | cut -c1-150
-          # "done" also covers "done, with warnings".
-          echo "$status" | grep -q 'status: done'
-        watch_broken: |
-          cloud-init status 2>/dev/null | grep 'status: error'
-        watch_diagnose: |
-          cloud-init status --long
-          tail -n 30 /var/log/cloud-init-output.log
+        watch_what: "cloud-init"
+        watch_stages:
+          - name: it has set up the network
+            check: |
+              tail -n 1 /var/log/cloud-init-output.log | cut -c1-150
+              python3 -c 'import json, sys; sys.exit(not json.load(open("/run/cloud-init/status.json"))["v1"]["init"].get("finished"))' 2>/dev/null
+            diagnose: |
+              cloud-init status --long
+              tail -n 30 /var/log/cloud-init-output.log
+            broken: |
+              cloud-init status 2>/dev/null | grep 'status: error'
+          - name: it has set up the system
+            check: |
+              tail -n 1 /var/log/cloud-init-output.log | cut -c1-150
+              python3 -c 'import json, sys; sys.exit(not json.load(open("/run/cloud-init/status.json"))["v1"]["modules-config"].get("finished"))' 2>/dev/null
+            diagnose: |
+              cloud-init status --long
+              tail -n 30 /var/log/cloud-init-output.log
+            broken: |
+              cloud-init status 2>/dev/null | grep 'status: error'
+          - name: it has installed the updates
+            check: |
+              tail -n 1 /var/log/cloud-init-output.log | cut -c1-150
+              python3 -c 'import json, sys; sys.exit(not json.load(open("/run/cloud-init/status.json"))["v1"]["modules-final"].get("finished"))' 2>/dev/null
+            diagnose: |
+              cloud-init status --long
+              tail -n 30 /var/log/cloud-init-output.log
+            broken: |
+              cloud-init status 2>/dev/null | grep 'status: error'
+          - name: it reports that it is done
+            check: |
+              status=$(cloud-init status 2>/dev/null)
+              echo "$status"
+              # "done" also covers "done, with warnings".
+              echo "$status" | grep -q 'status: done' 
+            diagnose: |
+              cloud-init status --long
+            broken: |
+              cloud-init status 2>/dev/null | grep 'status: error'
         watch_stall: 600
         watch_limit: 1800
 

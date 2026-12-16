@@ -1,66 +1,134 @@
-{# Wait for something while watching it, as a shell task with
-   "executable: /bin/bash". See docs/workflow.md.
+{# Follow something until it is there, stage by stage, as a shell task with
+   "executable: /bin/bash". See docs/decisions.md, "Making it easy to follow".
 
    Variables of the task:
-     watch_what      what is waited for, in a few words
-     watch_check     commands that succeed once it is there, and print where it
-                     stands: a change of this line is progress
-     watch_stall     how long this line may stay the same, in seconds
-     watch_limit     how long to wait at all, in seconds
-     watch_refresh   (optional) commands that make a stale state be read again,
-                     or unblock what is stuck
-     watch_broken    (optional) commands that succeed, and say why, once waiting
-                     is useless
-     watch_diagnose  commands that show why, on failure
+     watch_what    what is waited for, in a few words
+     watch_stages  the stages it goes through, in order. Each one:
+                     name      what is true once the stage is passed
+                     check     commands that succeed once it is, and print
+                               where it stands
+                     diagnose  (optional) commands that show why it is not
+                     refresh   (optional) commands that make a stale state be
+                               read again, or unblock what is stuck
+                     broken    (optional) commands that succeed, and say why,
+                               once waiting is useless
+                     stall     (optional) instead of watch_stall
+     watch_stall   how long a stage may show the same thing, in seconds
+     watch_limit   how long to wait at all, in seconds: a safety net
+     watch_start   (optional) a long command to run meanwhile. Once it ends, the
+                   wait ends with its status, and it is stopped on failure.
+
+   The current stage is the first one whose check fails.
 #}
 {{ log_task }}
-check() {
-    {{ watch_check }}
+stages={{ watch_stages | length }}
+names=(
+{% for stage in watch_stages %}
+    "{{ stage.name }}"
+{% endfor %}
+)
+{% for stage in watch_stages %}
+check_{{ loop.index }}() {
+    {{ stage.check }}
 }
-refresh() {
-    {{ watch_refresh | default(':') }}
+diagnose_{{ loop.index }}() {
+    {{ stage.diagnose | default(':') }}
 }
-broken() {
-    {{ watch_broken | default('return 1') }}
+refresh_{{ loop.index }}() {
+    {{ stage.refresh | default(':') }}
 }
-diagnose() {
-    {{ watch_diagnose }}
+broken_{{ loop.index }}() {
+    {{ stage.broken | default('return 1') }}
+}
+stall_{{ loop.index }}={{ stage.stall | default(watch_stall) }}
+{% endfor %}
+job=
+stop_job() {
+    if [ -n "$job" ] && kill -0 "$job" 2>/dev/null; then
+        # The whole group of processes of the command.
+        kill -- "-$job" 2>/dev/null || true
+    fi
 }
 # Why it fails, in the log and in the error of the task.
 give_up() {
     trap - EXIT
+    stop_job
     report=$(
         set +e
-        echo "{{ watch_what }}: $1"
+        echo "{{ watch_what }}: blocked at stage $current/$stages, \"${names[current - 1]}\": $1"
         echo "Last state: $state"
-        diagnose 2>&1 | tail -n {{ watch_report_lines }}
+        echo "Stages reached:$reached"
+        "diagnose_$current" 2>&1 | tail -n {{ watch_report_lines }}
     )
     echo "$report"
     echo "$report" >&3
     exit 1
 }
+{% if watch_start is defined %}
+# In its own group of processes, to stop all of it at once.
+set -m
+(
+    {{ watch_start }}
+) &
+job=$!
+set +m
+trap 'stop_job; tail -n 20 {{ log }} >&3' EXIT
+{% endif %}
 started=$SECONDS
 changed=$SECONDS
 previous=
+current=1
+highest=0
+reached=
+state=
 while true; do
-    if state=$(check 2>&1); then
-        echo "{{ watch_what }}: ready. $state"
+    # The first stage that is not passed.
+    current=1
+    while [ "$current" -le "$stages" ]; do
+        state=$("check_$current" 2>&1) || break
+        if [ "$current" -gt "$highest" ]; then
+            highest=$current
+            reached="$reached
+    $((SECONDS - started))s  ${names[current - 1]}"
+            echo "{{ watch_what }}: stage $current/$stages reached after $((SECONDS - started))s: ${names[current - 1]}"
+        fi
+        current=$((current + 1))
+    done
+{% if watch_start is defined %}
+    # The command decides: the stages only tell where it stands.
+    if ! kill -0 "$job" 2>/dev/null; then
+        status=0
+        wait "$job" || status=$?
+        job=
+        echo "{{ watch_what }}: ended with status $status after $((SECONDS - started))s."
+        trap - EXIT
+        [ "$status" = 0 ] || tail -n 20 {{ log }} >&3
+        exit "$status"
+    fi
+    [ "$current" -le "$stages" ] || current=$stages
+{% else %}
+    if [ "$current" -gt "$stages" ]; then
+        echo "{{ watch_what }}: ready after $((SECONDS - started))s. $state"
+        # For the log of the run: see callback_plugins/lab.py.
+        echo "Stages of {{ watch_what }}: $(echo "$reached" | awk 'NF { $1 = $1; printf "%s%s", (n++ ? ", " : ""), $0 }')" >&3
         exit 0
     fi
-    echo "{{ watch_what }}: $state"
-    if [ "$state" != "$previous" ]; then
-        previous=$state
+{% endif %}
+    echo "{{ watch_what }} $current/$stages: $state"
+    if [ "$current $state" != "$previous" ]; then
+        previous="$current $state"
         changed=$SECONDS
     fi
-    if reason=$(broken 2>&1); then
+    if reason=$("broken_$current" 2>&1); then
         give_up "$reason"
     fi
-    if [ $((SECONDS - changed)) -ge {{ watch_stall }} ]; then
-        give_up "no progress for {{ watch_stall }} seconds."
+    stall="stall_$current"
+    if [ $((SECONDS - changed)) -ge "${!stall}" ]; then
+        give_up "no progress for ${!stall} seconds."
     fi
     if [ $((SECONDS - started)) -ge {{ watch_limit }} ]; then
-        give_up "not there after {{ watch_limit }} seconds."
+        give_up "not finished after {{ watch_limit }} seconds."
     fi
-    refresh >/dev/null 2>&1 || true
+    "refresh_$current" >/dev/null 2>&1 || true
     sleep {{ watch_pause }}
 done

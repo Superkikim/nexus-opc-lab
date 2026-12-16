@@ -161,15 +161,35 @@
       changed_when: false
       run_once: true
       vars:
-        watch_what: Disks
-        watch_check: |
-          up=$(timeout 60 ceph osd stat -f json 2>/dev/null | python3 -c 'import json, sys; print(json.load(sys.stdin)["num_up_osds"])') || up=0
-          echo "$up of {{ osd_count }} ready"
-          [ "$up" -ge {{ osd_count }} ]
-        watch_refresh: timeout 60 ceph orch device ls --refresh
-        watch_diagnose: |
-          ceph orch device ls
-          ceph health detail
+        watch_what: "Disks"
+        watch_stages:
+          - name: its virtual machines have joined
+            check: |
+              timeout 60 ceph orch host ls -f json | python3 -c 'import json, sys; d = json.load(sys.stdin); print(len(d), "of {{ ceph_vms | length }} joined"); sys.exit(len(d) < {{ ceph_vms | length }})'
+            diagnose: |
+              ceph orch host ls
+              ceph orch device ls
+              ceph health detail
+              ceph log last 30 info cephadm
+          - name: its disks are prepared
+            check: |
+              timeout 60 ceph osd stat -f json | python3 -c 'import json, sys; d = json.load(sys.stdin); n = d["num_osds"]; print(n, "of {{ osd_count }} prepared"); sys.exit(n < {{ osd_count | int }})'
+            diagnose: |
+              ceph orch host ls
+              ceph orch device ls
+              ceph health detail
+              ceph log last 30 info cephadm
+            refresh: |
+              timeout 60 ceph orch device ls --refresh
+          - name: its disks are up
+            check: |
+              timeout 60 ceph osd stat -f json | python3 -c 'import json, sys; d = json.load(sys.stdin); n = d["num_up_osds"]; print(n, "of {{ osd_count }} up"); sys.exit(n < {{ osd_count | int }})'
+            diagnose: |
+              ceph osd tree
+              ceph orch ps --daemon-type osd
+              ceph health detail
+            refresh: |
+              timeout 60 ceph orch ps --refresh
         watch_stall: 600
         watch_limit: 1200
 
@@ -201,14 +221,16 @@
       changed_when: false
       run_once: true
       vars:
-        watch_what: Ceph's own pool
-        watch_check: |
-          pools=$(timeout 60 ceph osd pool ls 2>/dev/null)
-          echo "pools: $(echo $pools)"
-          echo "$pools" | grep -qx '[.]mgr'
-        watch_diagnose: |
-          ceph health detail
-          ceph mgr stat
+        watch_what: "Ceph's own pool"
+        watch_stages:
+          - name: it exists
+            check: |
+              pools=$(timeout 60 ceph osd pool ls)
+              echo "pools: $(echo $pools)"
+              echo "$pools" | grep -qx '[.]mgr' 
+            diagnose: |
+              ceph health detail
+              ceph mgr stat
         watch_stall: 180
         watch_limit: 300
 
@@ -230,17 +252,40 @@
       changed_when: false
       run_once: true
       vars:
-        watch_what: Ceph
-        watch_check: |
-          health=$(timeout 60 ceph health 2>/dev/null)
-          echo "${health:-no answer}"
-          [ "$health" = HEALTH_OK ]
-        # A daemon that failed once and restarted stays reported until Ceph looks again.
-        watch_refresh: timeout 60 ceph orch ps --refresh
-        watch_diagnose: |
-          ceph health detail
-          ceph orch ps
-          ceph osd tree
+        watch_what: "Ceph"
+        watch_stages:
+          - name: its monitors agree
+            check: |
+              timeout 60 ceph quorum_status -f json | python3 -c 'import json, sys; d = json.load(sys.stdin); print("monitors:", " ".join(d["quorum_names"]))'
+            diagnose: |
+              ceph mon stat
+          - name: a manager is active
+            check: |
+              timeout 60 ceph mgr stat -f json | python3 -c 'import json, sys; d = json.load(sys.stdin); print("manager:", d.get("active_name")); sys.exit(not d["available"])'
+            diagnose: |
+              ceph mgr stat
+              ceph health detail
+          - name: its data is placed on the disks
+            check: |
+              pgs=$(timeout 60 ceph pg stat) || exit 1
+              echo "$pgs" | cut -d';' -f1
+              # Every group of data is active and clean, whatever else it also does.
+              echo "$pgs" | cut -d';' -f1 | cut -d: -f2 | tr ',' '\n' | awk '$2 !~ /active/ || $2 !~ /clean/ { bad = 1 } END { exit bad }' 
+            diagnose: |
+              ceph health detail
+              ceph osd tree
+              ceph pg dump_stuck
+          - name: it reports no problem
+            check: |
+              health=$(timeout 60 ceph health)
+              echo "$health"
+              [ "$health" = HEALTH_OK ]
+            diagnose: |
+              ceph health detail
+              ceph orch ps
+              ceph crash ls
+            refresh: |
+              timeout 60 ceph orch ps --refresh
         watch_stall: 600
         watch_limit: 1200
 
@@ -261,6 +306,20 @@
         content: "{{ sso_certificate.content | b64decode }}"
         mode: "0644"
       run_once: true
+
+    - name: Wait until single sign-on answers
+      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      args:
+        executable: /bin/bash
+      changed_when: false
+      run_once: true
+      vars:
+        sso_document: "{{ sso_internal_issuer }}/protocol/saml/descriptor"
+        sso_ca: --cacert /etc/ceph/sso.crt
+        watch_what: "Single sign-on"
+        watch_stages: "{{ sso_stages }}"
+        watch_stall: 60
+        watch_limit: 180
 
     # Asked inside the lab. Ceph sends browsers to what it contains: those
     # addresses must be the public ones.
@@ -295,6 +354,33 @@
           - "{{ sso_issuer }}"
       changed_when: false
       run_once: true
+
+    - name: Wait until Ceph's web interface answers
+      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      args:
+        executable: /bin/bash
+      changed_when: false
+      run_once: true
+      vars:
+        watch_what: "Ceph's web interface"
+        watch_stages:
+          - name: its port is open
+            check: |
+              echo "no connection yet"
+              timeout 3 bash -c '</dev/tcp/{{ vms[ceph_vms | first].address }}/{{ ceph_port }}' 2>/dev/null
+            diagnose: |
+              ceph mgr services
+              ceph mgr stat
+          - name: it sends people to single sign-on
+            check: |
+              code=$(curl -ks --max-time 10 -o /dev/null -w '%{http_code}' https://{{ vms[ceph_vms | first].address }}:{{ ceph_port }}/auth/saml2/login)
+              echo "HTTP $code"
+              [ "$code" = 302 ] || [ "$code" = 303 ]
+            diagnose: |
+              ceph dashboard sso show saml2
+              ceph log last 30 info cephadm
+        watch_stall: 60
+        watch_limit: 180
 
     # Ceph accepts settings that it then refuses to use: ask it. The standby
     # manager answers with a redirection too.

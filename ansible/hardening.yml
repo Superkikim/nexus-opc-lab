@@ -160,14 +160,28 @@
         executable: /bin/bash
       changed_when: false
       vars:
-        watch_what: Firewall
-        watch_check: |
-          status=$(pve-firewall status 2>&1)
-          echo "$status"
-          echo "$status" | grep -q 'enabled/running' && ! echo "$status" | grep -q pending
-        watch_diagnose: |
-          pve-firewall compile
-          journalctl -b -u pve-firewall --no-pager | tail -n 30
+        watch_what: "Firewall"
+        watch_stages:
+          - name: its service runs
+            check: |
+              systemctl is-active pve-firewall | tr '\n' ' '
+              systemctl is-active --quiet pve-firewall
+            diagnose: |
+              systemctl status pve-firewall --no-pager
+              journalctl -b -u pve-firewall --no-pager | tail -n 30
+            broken: |
+              for unit in pve-firewall; do
+                  if systemctl is-failed --quiet $unit; then echo "$unit failed"; exit 0; fi
+              done
+              false
+          - name: its rules are applied
+            check: |
+              status=$(pve-firewall status 2>&1)
+              echo "$status"
+              echo "$status" | grep -q 'enabled/running' && ! echo "$status" | grep -q pending
+            diagnose: |
+              pve-firewall compile
+              journalctl -b -u pve-firewall --no-pager | tail -n 30
         watch_stall: 60
         watch_limit: 180
 
@@ -184,12 +198,27 @@
         executable: /bin/bash
       changed_when: false
       vars:
-        watch_what: fail2ban
-        watch_check: |
-          fail2ban-client status proxmox 2>&1 | head -n 1
-          fail2ban-client status proxmox >/dev/null 2>&1
-        watch_broken: systemctl is-failed fail2ban
-        watch_diagnose: journalctl -b -u fail2ban --no-pager | tail -n 30
+        watch_what: "fail2ban"
+        watch_stages:
+          - name: its service runs
+            check: |
+              systemctl is-active fail2ban | tr '\n' ' '
+              systemctl is-active --quiet fail2ban
+            diagnose: |
+              systemctl status fail2ban --no-pager
+              journalctl -b -u fail2ban --no-pager | tail -n 30
+            broken: |
+              for unit in fail2ban; do
+                  if systemctl is-failed --quiet $unit; then echo "$unit failed"; exit 0; fi
+              done
+              false
+          - name: it watches the logins of Proxmox VE
+            check: |
+              fail2ban-client status proxmox 2>&1 | head -n 1
+              fail2ban-client status proxmox >/dev/null 2>&1
+            diagnose: |
+              fail2ban-client status
+              journalctl -b -u fail2ban --no-pager | tail -n 30
         watch_stall: 60
         watch_limit: 120
 

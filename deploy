@@ -405,28 +405,65 @@ on_machine() {
     ssh -n -F "$config" -l "$user" -o BatchMode=yes -o ConnectTimeout=5 "$address" "$@"
 }
 
-# Wait until a command succeeds on the machine, showing why it does not yet: when
-# the reason changes, and every minute.
+# Where the start of the machine stands: the first of these stages that is not
+# passed, then why, one per line.
+# Arguments: SSH configuration, user, command.
+machine_stage() {
+    local config="$1" user="$2" error
+    shift 2
+    if ! error="$(python3 -c 'import socket, sys
+try:
+    socket.create_connection((sys.argv[1], 22), 3).close()
+except OSError as problem:
+    sys.exit(str(problem))' "$address" 2>&1)"; then
+        # It may answer to ping before its SSH server listens.
+        if python3 -c 'import subprocess, sys
+try:
+    sys.exit(subprocess.call(["ping", "-c", "1", sys.argv[1]], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3))
+except subprocess.TimeoutExpired:
+    sys.exit(1)' "$address"; then
+            printf '2\non the network, no SSH server yet: %s\n' "$error"
+        else
+            printf '1\nnot seen on the network: %s\n' "$error"
+        fi
+    elif ! error="$(on_machine "$config" "$user" true 2>&1)"; then
+        printf '3\nSSH server there, login refused: %s\n' "${error##*$'\n'}"
+    elif ! error="$(on_machine "$config" "$user" "$@" 2>&1)"; then
+        error="${error##*$'\n'}"
+        printf '4\nlogged in, not ready: %s\n' "${error:-the command does not succeed yet}"
+    else
+        printf '5\nready\n'
+    fi
+}
+
+# Wait until a command succeeds on the machine, following its start: its network,
+# its SSH server, the login, then the command.
 # Arguments: SSH configuration, user, timeout in seconds, command.
 wait_for_machine() {
-    local config="$1" user="$2" timeout="$3" started=$SECONDS error reason previous="" shown=0
+    local config="$1" user="$2" timeout="$3" started=$SECONDS now stage previous="" shown=0
     shift 3
     printf 'Waiting for the machine at %s\n' "$address"
-    until error="$(on_machine "$config" "$user" "$@" 2>&1)"; do
-        reason="${error##*$'\n'}"
-        reason="${reason:-connected, not ready yet}"
-        if [ "$reason" != "$previous" ] || [ $((SECONDS - shown)) -ge 60 ]; then
-            printf '    %s s: %s\n' $((SECONDS - started)) "$reason"
-            previous="$reason"
+    while true; do
+        now="$(machine_stage "$config" "$user" "$@")"
+        stage="${now%%$'\n'*}"
+        if [ "$now" != "$previous" ] || [ $((SECONDS - shown)) -ge 60 ]; then
+            printf '    %s s, stage %s/4: %s\n' $((SECONDS - started)) "$((stage < 4 ? stage : 4))" "${now#*$'\n'}"
+            previous="$now"
             shown=$SECONDS
         fi
+        if [ "$stage" = 5 ]; then
+            return 0
+        fi
         if [ $((SECONDS - started)) -ge "$timeout" ]; then
-            die "cannot connect to $address over SSH after $timeout seconds: $error
-Look at the screen of the machine: is it on, and did it start?"
+            case $stage in
+                1) die "$address is not on the network after $timeout seconds. Look at the screen of the machine: is it on, and did it start? Is its network cable plugged in?" ;;
+                2) die "$address answers, but its SSH server does not after $timeout seconds. Look at the screen of the machine: did it finish to start?" ;;
+                3) die "$address refuses the SSH login after $timeout seconds: ${now#*$'\n'}" ;;
+                *) die "$address is not ready after $timeout seconds: ${now#*$'\n'}" ;;
+            esac
         fi
         sleep 2
     done
-    printf 'The machine is ready.\n'
 }
 
 # Run a playbook, showing the progress of its long tasks on the first host.
@@ -633,6 +670,8 @@ ceph_vms="$(python3 -c 'import ipaddress, json, sys; vms = json.load(open(sys.ar
 playbook "$lab_ssh" "$ADMIN_USER" lan-access.yml
 playbook "$lab_ssh" "$ADMIN_USER" vms-disks.yml
 playbook "$lab_ssh" "$ADMIN_USER" vms-power.yml
+# Their start is seen from the machine, then they are checked from the inside.
+playbook "$lab_ssh" "$ADMIN_USER" vms-boot.yml
 playbook "$lab_ssh" "$ADMIN_USER" vms.yml "$vms"
 
 # --- Step 3: install single sign-on ----------------------------------------------

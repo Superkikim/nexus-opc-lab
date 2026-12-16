@@ -153,14 +153,25 @@
         executable: /bin/bash
       changed_when: false
       vars:
-        watch_what: Network card of the instances
-        watch_check: |
-          ip -br link show dev {{ instances_interface }} 2>&1
-          ip link show up dev {{ instances_interface }} 2>/dev/null | grep -q .
-        watch_refresh: netplan apply
-        watch_diagnose: |
-          ip -br link
-          cat /etc/netplan/60-lab.yaml
+        watch_what: "Network card of the instances"
+        watch_stages:
+          - name: it has its name
+            check: |
+              ip -br link show dev {{ instances_interface }} 2>&1
+            diagnose: |
+              ip -br link
+              cat /etc/netplan/60-lab.yaml
+            refresh: |
+              netplan apply
+          - name: it is up
+            check: |
+              ip -br link show dev {{ instances_interface }}
+              ip link show up dev {{ instances_interface }} | grep -q .
+            diagnose: |
+              ip -br link
+              cat /etc/netplan/60-lab.yaml
+            refresh: |
+              netplan apply
         watch_stall: 60
         watch_limit: 120
 
@@ -291,6 +302,19 @@
         mode: "0644"
       register: sso_trust
 
+    - name: Wait until single sign-on answers
+      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      args:
+        executable: /bin/bash
+      changed_when: false
+      vars:
+        sso_document: "{{ sso_internal_issuer }}/.well-known/openid-configuration"
+        sso_ca: --cacert /etc/kolla/certificates/ca/sso.crt
+        watch_what: "Single sign-on"
+        watch_stages: "{{ sso_stages }}"
+        watch_stall: 60
+        watch_limit: 180
+
     # Asked inside the lab: the endpoints that Keystone itself calls come back on
     # Keycloak's address there. Those that browsers follow must stay public.
     - name: Read how single sign-on describes itself
@@ -420,19 +444,39 @@
       changed_when: false
       failed_when: false
 
+    # A step of Kolla-Ansible says little while it downloads or starts: what it
+    # does on both virtual machines is followed too.
     - name: Install OpenStack (up to an hour)
-      ansible.builtin.shell:
+      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      args:
         executable: /bin/bash
-        cmd: |
+      vars:
+        watch_what: "kolla-ansible {{ item }}"
+        watch_start: |
           [ -e {{ openstack_installed }} ] && exit 0
           touch {{ full_log }} && chmod 600 {{ full_log }}
-          {{ log_task }}
           set -o pipefail
           # Keep OpenStack's passwords out of the servers' logs, as in ansible.cfg.
           export PATH={{ kolla_dir }}/bin:$PATH HOME=/root ANSIBLE_NO_TARGET_SYSLOG=True
           # Those that only download are tried again. None runs for ever.
           {{ 'retry ' if item is search('^(pull|bootstrap)') else '' }}timeout {{ kolla_step_limit }} kolla-ansible {{ item }} -i {{ inventory_file }} 2>&1 | tee -a {{ full_log }} | grep --line-buffered -E '^(TASK|fatal|failed|ERROR|\[ERROR\])'
-      vars:
+        watch_stages:
+          - name: the step ends
+            # A change of anything here is progress: the task, its log, the
+            # containers, and the disk used by both virtual machines.
+            check: |
+              look='docker ps -a --format {{ "{{.State}}" }} 2>/dev/null | sort | uniq -c | tr -d "\n"; df --output=used -BM / | tail -n 1'
+              task=$(grep -E '^TASK' {{ full_log }} 2>/dev/null | tail -n 1 | cut -c6-70)
+              here=$(bash -c "$look" | tr '\n' ' ')
+              there=$(ssh -n -o BatchMode=yes -o ConnectTimeout=5 {{ compute_vm }} "$look" 2>/dev/null | tr '\n' ' ')
+              echo "$task| log $(stat -c %s {{ full_log }} 2>/dev/null) | controller $here| compute $there"
+              false
+            diagnose: |
+              tail -n 30 {{ full_log }}
+              docker ps -a --filter status=restarting --filter status=exited
+              ssh -n -o BatchMode=yes -o ConnectTimeout=5 {{ compute_vm }} docker ps -a --filter status=restarting --filter status=exited
+        watch_stall: "{{ kolla_stall }}"
+        watch_limit: "{{ kolla_step_limit }}"
         full_log: /var/log/kolla-ansible.log
         # Download everything once. A new compute node downloads its own images only.
         pull: >-

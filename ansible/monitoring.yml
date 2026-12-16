@@ -230,18 +230,30 @@
       changed_when: false
       vars:
         compose_dir: "{{ monitoring_dir }}"
-        watch_what: Monitoring
-        watch_check: |
-          missing=
-          for url in http://localhost:{{ prometheus_port }}/-/ready http://localhost:{{ loki_port }}/ready https://localhost:{{ grafana_port }}/api/health; do
-              curl -ksf --max-time 10 -o /dev/null "$url" || missing="$missing $url"
-          done
-          [ -z "$missing" ] && exit 0
-          echo "no answer from$missing"
-          (cd {{ compose_dir }} && docker compose logs --no-color --tail 1 | cut -c1-150)
-          false
-        watch_broken: "{{ compose_broken }}"
-        watch_diagnose: "{{ compose_diagnose }}"
+        watch_what: "Monitoring"
+        watch_stages:
+          - "{{ containers_stage }}"
+          - name: Prometheus is ready
+            check: |
+              (cd {{ compose_dir }} && docker compose logs --no-color --tail 1 prometheus | cut -c1-150)
+              curl -ksf --max-time 10 -o /dev/null http://localhost:{{ prometheus_port }}/-/ready
+            diagnose: |
+              cd {{ compose_dir }} && docker compose logs --no-color --tail 40 prometheus
+              curl -ksi --max-time 10 http://localhost:{{ prometheus_port }}/-/ready | head -n 20
+          - name: Loki is ready
+            check: |
+              (cd {{ compose_dir }} && docker compose logs --no-color --tail 1 loki | cut -c1-150)
+              curl -ksf --max-time 10 -o /dev/null http://localhost:{{ loki_port }}/ready
+            diagnose: |
+              cd {{ compose_dir }} && docker compose logs --no-color --tail 40 loki
+              curl -ksi --max-time 10 http://localhost:{{ loki_port }}/ready | head -n 20
+          - name: Grafana is healthy
+            check: |
+              (cd {{ compose_dir }} && docker compose logs --no-color --tail 1 grafana | cut -c1-150)
+              curl -ksf --max-time 10 -o /dev/null https://localhost:{{ grafana_port }}/api/health
+            diagnose: |
+              cd {{ compose_dir }} && docker compose logs --no-color --tail 40 grafana
+              curl -ksi --max-time 10 https://localhost:{{ grafana_port }}/api/health | head -n 20
         watch_stall: 180
         watch_limit: 900
 
@@ -413,24 +425,59 @@
         executable: /bin/bash
       changed_when: false
       vars:
-        watch_what: Metrics
-        watch_check: |
-          python3 - <<'EOF'
-          import json, sys, urllib.request
-          # "up" also holds the sources that the agents push, unlike the targets
-          # of Prometheus.
-          url = "http://localhost:{{ prometheus_port }}/api/v1/query?query=up"
-          result = json.load(urllib.request.urlopen(url, timeout=10))["data"]["result"]
-          up = sum(r["value"][1] == "1" for r in result)
-          down = sorted(r["metric"].get("job", "") + " " + r["metric"].get("instance", "") for r in result if r["value"][1] != "1")
-          print("%d of {{ metric_sources }} sources up%s" % (up, "; down: " + ", ".join(down) if down else ""))
-          sys.exit(up < {{ metric_sources }})
-          EOF
-        watch_diagnose: |
-          echo "Sources that answer, or are sent:"
-          curl -s --max-time 10 'http://localhost:{{ prometheus_port }}/api/v1/query?query=up' |
-              python3 -c 'import json, sys; [print(r["metric"].get("job"), r["metric"].get("instance"), r["value"][1]) for r in json.load(sys.stdin)["data"]["result"]]'
-          curl -s --max-time 10 'http://localhost:{{ prometheus_port }}/api/v1/targets?state=active' |
-              python3 -c 'import json, sys; [print(t["scrapeUrl"], t["lastError"]) for t in json.load(sys.stdin)["data"]["activeTargets"] if t["lastError"]]'
+        watch_what: "Metrics"
+        watch_stages:
+          - name: Prometheus answers
+            check: |
+              python3 - <<'EOF'
+              import collections, json, sys, urllib.request
+              # "up" also holds the sources that the agents push, unlike the targets of Prometheus.
+              url = "http://localhost:{{ prometheus_port }}/api/v1/query?query=up"
+              result = json.load(urllib.request.urlopen(url, timeout=10))["data"]["result"]
+              def name(r):
+                  return r["metric"].get("job", "") + " " + r["metric"].get("instance", "")
+              print(len(result), "sources known")
+              EOF
+            diagnose: |
+              curl -si --max-time 10 http://localhost:{{ prometheus_port }}/-/ready
+          - name: every source is known
+            check: |
+              python3 - <<'EOF'
+              import collections, json, sys, urllib.request
+              # "up" also holds the sources that the agents push, unlike the targets of Prometheus.
+              url = "http://localhost:{{ prometheus_port }}/api/v1/query?query=up"
+              result = json.load(urllib.request.urlopen(url, timeout=10))["data"]["result"]
+              def name(r):
+                  return r["metric"].get("job", "") + " " + r["metric"].get("instance", "")
+              jobs = collections.Counter(r["metric"].get("job", "") for r in result)
+              print("%d of {{ metric_sources }} known: %s" % (len(result), ", ".join("%s %d" % j for j in sorted(jobs.items()))))
+              sys.exit(len(result) < {{ metric_sources | int }})
+              EOF
+            diagnose: |
+              echo "Sources known, and whether they are up (1):"
+              curl -s --max-time 10 'http://localhost:{{ prometheus_port }}/api/v1/query?query=up' |
+                  python3 -c 'import json, sys; [print(r["metric"].get("job"), r["metric"].get("instance"), r["value"][1]) for r in json.load(sys.stdin)["data"]["result"]]'
+              curl -s --max-time 10 'http://localhost:{{ prometheus_port }}/api/v1/targets?state=active' |
+                  python3 -c 'import json, sys; [print(t["scrapeUrl"], t["lastError"]) for t in json.load(sys.stdin)["data"]["activeTargets"] if t["lastError"]]'
+          - name: every source is up
+            check: |
+              python3 - <<'EOF'
+              import collections, json, sys, urllib.request
+              # "up" also holds the sources that the agents push, unlike the targets of Prometheus.
+              url = "http://localhost:{{ prometheus_port }}/api/v1/query?query=up"
+              result = json.load(urllib.request.urlopen(url, timeout=10))["data"]["result"]
+              def name(r):
+                  return r["metric"].get("job", "") + " " + r["metric"].get("instance", "")
+              good = sum(r["value"][1] == "1" for r in result)
+              down = sorted(name(r) for r in result if r["value"][1] != "1")
+              print("%d of {{ metric_sources }} up%s" % (good, "; down: " + ", ".join(down) if down else ""))
+              sys.exit(good < {{ metric_sources | int }})
+              EOF
+            diagnose: |
+              echo "Sources known, and whether they are up (1):"
+              curl -s --max-time 10 'http://localhost:{{ prometheus_port }}/api/v1/query?query=up' |
+                  python3 -c 'import json, sys; [print(r["metric"].get("job"), r["metric"].get("instance"), r["value"][1]) for r in json.load(sys.stdin)["data"]["result"]]'
+              curl -s --max-time 10 'http://localhost:{{ prometheus_port }}/api/v1/targets?state=active' |
+                  python3 -c 'import json, sys; [print(t["scrapeUrl"], t["lastError"]) for t in json.load(sys.stdin)["data"]["activeTargets"] if t["lastError"]]'
         watch_stall: 300
         watch_limit: 900

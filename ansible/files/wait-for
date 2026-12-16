@@ -21,24 +21,54 @@ shift
 readonly PAUSE=2
 readonly TRY=5
 
-answers() {
-    local target=$1 code
+# Where a target stands: empty once it answers, else the stage it is at.
+problem() {
+    local target=$1 address host port code
     case $target in
         http://* | https://*)
-            code=$(curl --silent --insecure --output /dev/null --max-time "$TRY" --write-out '%{http_code}' "$target") || return 1
-            [ "$code" -ge 200 ] && [ "$code" -lt 500 ]
+            address=${target#*://}
+            address=${address%%/*}
+            host=${address%:*}
+            port=${address##*:}
+            if [ "$port" = "$address" ]; then
+                port=443
+                [ "${target%%:*}" = http ] && port=80
+            fi
             ;;
         *)
-            timeout "$TRY" bash -c 'exec 3<>"/dev/tcp/$1/$2"' _ "${target%:*}" "${target##*:}" 2>/dev/null
+            host=${target%:*}
+            port=${target##*:}
+            ;;
+    esac
+    if ! timeout "$TRY" bash -c 'exec 3<>"/dev/tcp/$1/$2"' _ "$host" "$port" 2>/dev/null; then
+        if ping -c 1 -W 2 "$host" >/dev/null 2>&1; then
+            echo "$host is there, nothing listens on port $port"
+        else
+            echo "$host does not answer"
+        fi
+        return
+    fi
+    case $target in
+        http://* | https://*)
+            code=$(curl --silent --insecure --output /dev/null --max-time "$TRY" --write-out '%{http_code}' "$target") || code=000
+            if [ "$code" -lt 200 ] || [ "$code" -ge 500 ]; then
+                echo "port $port is open, the answer is HTTP $code"
+            fi
             ;;
     esac
 }
 
 deadline=$((SECONDS + TIMEOUT))
 for target in "$@"; do
-    until answers "$target"; do
+    previous=
+    while now=$(problem "$target") && [ -n "$now" ]; do
+        # In the service's log: each change.
+        if [ "$now" != "$previous" ]; then
+            echo "lab-wait-for: $target: $now"
+            previous=$now
+        fi
         if [ "$SECONDS" -ge "$deadline" ]; then
-            echo "lab-wait-for: $target does not answer after $TIMEOUT seconds" >&2
+            echo "lab-wait-for: $target does not answer after $TIMEOUT seconds: $now" >&2
             exit 1
         fi
         sleep "$PAUSE"

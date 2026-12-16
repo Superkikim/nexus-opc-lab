@@ -303,28 +303,62 @@ apt_cache_time: 86400
 # failure. Each wait sets its own limits. See templates/watch.sh.j2.
 watch_pause: 5
 watch_report_lines: 60
-# Tries, 2 seconds apart, of the requests whose answer is then used.
-answer_retries: 30
+# Tries, 2 seconds apart, of a request whose answer is used, once a wait saw it
+# answer.
+answer_retries: 5
 
 # The longest one download may take, in seconds. How often one is tried again:
 # see deploy.
 download_limit: 1800
 # The longest one step of Kolla-Ansible may run, in seconds.
 kolla_step_limit: 5400
+# How long a step may change nothing: neither its log, nor the containers and the
+# disks of OpenStack's virtual machines.
+kolla_stall: 1200
 
-# The containers of a compose project, for the waits: {{ compose_dir }}.
-compose_state: >-
-  cd {{ compose_dir }} && docker inspect -f
-  {{ "'{{.Name}} {{.State.Status}} restarts={{.RestartCount}}'" }}
-  $(docker compose ps -aq) | tr '\n' ' '
-compose_broken: |
-  cd {{ compose_dir }}
-  loop=$(docker inspect -f {{ "'{{.Name}} {{.RestartCount}}'" }} $(docker compose ps -aq) | awk '$2 >= 3 { print $1 }')
-  [ -n "$loop" ] && echo "restarts again and again: $loop"
-compose_diagnose: |
-  cd {{ compose_dir }}
-  docker compose ps -a
-  docker compose logs --no-color --tail 20
+# The first stage of a wait for the containers of a compose project, in
+# compose_dir: they all run.
+containers_stage:
+  name: its containers run
+  check: |
+    cd {{ compose_dir }}
+    state=$(docker inspect -f {{ "'{{.Name}}={{.State.Status}},restarts={{.RestartCount}}'" }} $(docker compose ps -aq $(docker compose config --services)) | tr '\n' ' ')
+    echo "$state"
+    [ -n "$state" ] && ! echo "$state" | tr ' ' '\n' | grep = | grep -qv '=running,'
+  broken: |
+    cd {{ compose_dir }}
+    loop=$(docker inspect -f {{ "'{{.Name}} {{.RestartCount}}'" }} $(docker compose ps -aq) | awk '$2 >= 3 { print $1 }')
+    [ -n "$loop" ] && echo "restarts again and again: $loop"
+  diagnose: |
+    cd {{ compose_dir }}
+    docker compose ps -a
+    docker compose logs --no-color --tail 20
+# The stages of a wait for a single sign-on address, sso_document, before it is
+# read. sso_ca: the option of curl for its certificate.
+sso_stages:
+  - name: its port is open
+    check: |
+      address={{ sso_document }}
+      address=${address#https://}
+      address=${address%%/*}
+      case $address in *:*) ;; *) address=$address:443 ;; esac
+      echo "no connection to $address yet"
+      timeout 3 bash -c 'exec 3<>"/dev/tcp/$1/$2"' _ "${address%:*}" "${address##*:}" 2>/dev/null
+    diagnose: |
+      ip route
+      getent hosts $(echo {{ sso_document }} | cut -d/ -f3 | cut -d: -f1)
+  - name: its certificate is trusted
+    check: |
+      curl -sS --max-time 10 {{ sso_ca }} -o /dev/null {{ sso_document }} 2>&1
+    diagnose: |
+      curl -sv --max-time 10 {{ sso_ca }} -o /dev/null {{ sso_document }}
+  - name: it answers
+    check: |
+      code=$(curl -s --max-time 10 {{ sso_ca }} -o /dev/null -w '%{http_code}' {{ sso_document }})
+      echo "HTTP $code"
+      [ "$code" = 200 ]
+    diagnose: |
+      curl -s --max-time 10 {{ sso_ca }} -i {{ sso_document }} | head -n 30
 
 # Start a long task: log it, and show the end of the log if it fails. Only root
 # reads the log: scripts/progress uses sudo.

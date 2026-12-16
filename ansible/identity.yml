@@ -98,13 +98,20 @@
       changed_when: false
       vars:
         compose_dir: "{{ identity_dir }}"
-        watch_what: Keycloak
-        watch_check: |
-          {{ compose_state }}
-          (cd {{ compose_dir }} && docker compose logs --no-color --tail 1 keycloak | cut -c1-150)
-          curl -ksf --max-time 10 -o /dev/null https://localhost:{{ sso_port }}/realms/master
-        watch_broken: "{{ compose_broken }}"
-        watch_diagnose: "{{ compose_diagnose }}"
+        watch_what: "Keycloak"
+        watch_stages:
+          - "{{ containers_stage }}"
+          - name: its database accepts connections
+            check: |
+              cd {{ compose_dir }} && docker compose exec -T postgres pg_isready -U keycloak
+            diagnose: |
+              cd {{ compose_dir }} && docker compose logs --no-color --tail 40 postgres
+          - name: it answers
+            check: |
+              (cd {{ compose_dir }} && docker compose logs --no-color --tail 1 keycloak | cut -c1-150)
+              curl -ksf --max-time 10 -o /dev/null https://localhost:{{ sso_port }}/realms/master
+            diagnose: |
+              cd {{ compose_dir }} && docker compose logs --no-color --tail 40 keycloak
         watch_stall: 180
         watch_limit: 900
 
@@ -195,6 +202,19 @@
       no_log: true
 
     # Also checks that the machine reaches it, and trusts it.
+    - name: Wait until the machine reaches single sign-on
+      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      args:
+        executable: /bin/bash
+      changed_when: false
+      vars:
+        sso_document: "{{ sso_issuer }}/.well-known/openid-configuration"
+        sso_ca: ""
+        watch_what: "Single sign-on, from the machine"
+        watch_stages: "{{ sso_stages }}"
+        watch_stall: 60
+        watch_limit: 180
+
     - name: Check that Proxmox VE can reach single sign-on
       ansible.builtin.uri:
         url: "{{ sso_issuer }}/.well-known/openid-configuration"

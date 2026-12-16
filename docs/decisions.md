@@ -24,6 +24,44 @@ Why the lab is built this way.
 | One power button for the whole lab | Each level passes the shutdown to the next with its own tools: Proxmox VE, then systemd, then the containers. No script to run, nothing to remember. |
 | Waits between the starts are fixed times | Proxmox VE cannot see whether Ceph or OpenStack is ready. Their services keep trying until what they need answers. |
 
+## Making it easy to follow
+
+A step that fails must say where and why, without anyone having to search.
+
+| Decision | Why |
+|---|---|
+| A wait follows the stages of what it waits for | "It did not answer in 5 minutes" says nothing. "The virtual machine runs and sends on its card, but does not have its address" says where to look. |
+| Each stage has its own proof and its own diagnosis | The stage is checked, not guessed from the final result. On failure, only what concerns it is shown: state, logs, settings. |
+| The limit is on the lack of progress | A slow step that moves on is not stopped, and a stuck one is not waited for until the end. A total limit remains, as a safety net. |
+| Waiting stops once it is useless | A service that failed, or a container that restarts again and again, will not recover by waiting. |
+| A stale state is read again | Ceph keeps what it saw of its daemons and disks for minutes: an old failure would look like a current one. |
+| The time each stage took is in the log of the run | Limits can be set on what was measured, and a stage that slows down shows before it fails. |
+| A virtual machine is watched from the machine | Before its SSH server answers, only its host sees it: its state, what it sends, its address, its port. |
+| One mechanism for the waits of Ansible | [`ansible/templates/watch.sh.j2`](../ansible/templates/watch.sh.j2): a task only lists its stages. |
+
+Where the waits are:
+
+| Wait | Stages | In |
+|---|---|---|
+| The machine starts, or restarts | on the network, SSH server, login, ready | `deploy` |
+| The disks are partitioned | the partition appears | `ansible/debian.yml` |
+| Proxmox VE's web interface | services, port, answer | `ansible/proxmox.yml` |
+| The firewall, fail2ban | service, rules applied | `ansible/hardening.yml` |
+| The virtual machines stop with the machine | they run, the service has started | `ansible/vms-power.yml` |
+| The virtual machines start | running, sending, address, SSH server | `ansible/vms-boot.yml` |
+| Their first configuration | network, system, updates, done | `ansible/vms.yml` |
+| Keycloak | containers, database, answer | `ansible/identity.yml` |
+| Single sign-on, seen by a service | port, certificate, answer | `ansible/vars.yml`, `sso_stages` |
+| Ceph's disks and health | machines joined, disks prepared and up; monitors, manager, data, health | `ansible/ceph.yml` |
+| OpenStack's network card | its name, up | `ansible/openstack.yml` |
+| Kolla-Ansible | its task, its log, containers and disks of both virtual machines | `ansible/openstack.yml` |
+| Monitoring | containers, each service; sources known, then up | `ansible/monitoring.yml` |
+| A service starts with the machine | host, port, answer | `ansible/files/wait-for` |
+
+Kolla-Ansible is followed by what it changes, not by stages: each of its steps is one long command.
+
+Some waits belong to the tool that runs them, and only have its limit: OpenTofu creating the virtual machines, the upload of the image of the instances, the downloads (tried again), and the stop of the instances.
+
 ## Deployment
 
 | Decision | Why |

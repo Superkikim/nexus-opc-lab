@@ -89,14 +89,33 @@
         executable: /bin/bash
       changed_when: false
       vars:
-        watch_what: Proxmox VE's web interface
-        watch_check: |
-          systemctl is-active pveproxy | tr '\n' ' '
-          curl -ksf --max-time 10 -o /dev/null https://127.0.0.1:{{ proxmox_port }}/
-        watch_broken: systemctl is-failed pveproxy
-        watch_diagnose: |
-          systemctl status pveproxy pvedaemon pve-cluster --no-pager
-          journalctl -b -u pveproxy --no-pager | tail -n 30
+        watch_what: "Proxmox VE's web interface"
+        watch_stages:
+          - name: its services run
+            check: |
+              systemctl is-active pve-cluster pvedaemon pveproxy | tr '\n' ' '
+              systemctl is-active --quiet pve-cluster pvedaemon pveproxy
+            diagnose: |
+              systemctl status pve-cluster pvedaemon pveproxy --no-pager
+              journalctl -b -u pve-cluster -u pvedaemon -u pveproxy --no-pager | tail -n 30
+            broken: |
+              for unit in pve-cluster pvedaemon pveproxy; do
+                  if systemctl is-failed --quiet $unit; then echo "$unit failed"; exit 0; fi
+              done
+              false
+          - name: its port is open
+            check: |
+              echo "no connection yet"
+              timeout 3 bash -c '</dev/tcp/127.0.0.1/{{ proxmox_port }}' 2>/dev/null
+            diagnose: |
+              ss -lntp
+          - name: it answers
+            check: |
+              code=$(curl -ks --max-time 10 -o /dev/null -w '%{http_code}' https://127.0.0.1:{{ proxmox_port }}/)
+              echo "HTTP $code"
+              [ "$code" = 200 ]
+            diagnose: |
+              journalctl -b -u pveproxy --no-pager | tail -n 30
         watch_stall: 120
         watch_limit: 300
 

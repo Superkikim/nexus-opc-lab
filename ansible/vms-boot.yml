@@ -1,0 +1,77 @@
+# Follow the start of the virtual machines from the machine, which sees it before
+# any of them can be logged in to. Run on the machine.
+#
+# Variables:
+#   vms_file  the virtual machines, as OpenTofu created them
+#   log       log of the long tasks
+
+- name: Follow the start of the virtual machines
+  hosts: all
+  gather_facts: false
+  become: true
+  vars_files: [vars.yml]
+
+  tasks:
+    - name: Wait until the virtual machines are on the network
+      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      args:
+        executable: /bin/bash
+      changed_when: false
+      vars:
+        # One line for each virtual machine: its name, identifier and address.
+        each_vm: |
+          {% for name, vm in vms.items() %}
+          {{ name }} {{ vm.id }} {{ vm.address }}
+          {% endfor %}
+        # Its MAC address, as Proxmox VE gave it.
+        mac: qm config $id | sed -n 's/^net0:[^=]*=\([^,]*\).*/\1/p'
+        # Succeeds if all pass "test_vm", and lists those that do not.
+        all_vms: |
+          missing=
+          while read -r name id address; do
+              [ -z "$name" ] || test_vm </dev/null || missing="$missing $name"
+          done <<'VMS'
+          {{ each_vm }}
+          VMS
+          echo "waiting for:${missing:- none}"
+          [ -z "$missing" ]
+        watch_what: Virtual machines
+        watch_stages:
+          - name: they are running
+            check: |
+              test_vm() { qm status $id | grep -q running; }
+              {{ all_vms }}
+            broken: |
+              stopped=$(qm list | awk '$3 == "stopped" { print $2 }' | tr '\n' ' ')
+              [ -n "$stopped" ] && echo "stopped: $stopped"
+            diagnose: |
+              qm list
+              journalctl -b -u pve-guests --no-pager | tail -n 20
+          - name: they send on their network card
+            check: |
+              test_vm() { [ "$(cat /sys/class/net/tap${id}i0/statistics/rx_bytes 2>/dev/null || echo 0)" -gt 0 ]; }
+              {{ all_vms }}
+            diagnose: |
+              echo "Nothing from them: they may not start. Open their console in Proxmox VE."
+              ip -br link | grep -E 'tap|{{ internal_bridge }}'
+              qm list
+          - name: they have their address
+            check: |
+              test_vm() {
+                  ping -c 1 -W 2 $address >/dev/null 2>&1
+                  ip neigh show $address | grep -qi "$({{ mac }})"
+              }
+              {{ all_vms }}
+            diagnose: |
+              echo "They send, but not from the expected address: look at their console, and at cloud-init's network settings."
+              ip neigh show dev {{ internal_bridge }}
+              qm list
+          - name: their SSH server listens
+            check: |
+              test_vm() { timeout 3 bash -c "</dev/tcp/$address/22" 2>/dev/null; }
+              {{ all_vms }}
+            diagnose: |
+              echo "On the network, without SSH: cloud-init or sshd failed. Look at their console."
+              ip neigh show dev {{ internal_bridge }}
+        watch_stall: 180
+        watch_limit: 600

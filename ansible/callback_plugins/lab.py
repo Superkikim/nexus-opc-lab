@@ -86,6 +86,11 @@ class CallbackModule(Default):
         if status in ("failed", "ignored", "unreachable"):
             message = str(result.result.get("msg") or result.result.get("stderr") or "")[:MESSAGE]
         self.record("result", status=status, host=result.host.get_name(), task=result.task.get_name().strip(), message=message)
+        # How long each stage of a wait took: see templates/watch.sh.j2.
+        for line in str(result.result.get("stderr") or "").splitlines():
+            if status in ("ok", "changed") and line.startswith("Stages of "):
+                self.record("note", message="%s: %s" % (result.host.get_name(), line))
+                self._display.display("%s: %s" % (result.host.get_name(), line))
 
     def v2_playbook_on_play_start(self, play):
         self.record("play", name=play.get_name().strip())
@@ -127,7 +132,18 @@ class CallbackModule(Default):
 
     def v2_runner_on_failed(self, result, ignore_errors=False):
         self.outcome("ignored" if ignore_errors else "failed", result)
+        self.without_script(result)
         super().v2_runner_on_failed(result, ignore_errors)
+
+    def v2_runner_item_on_failed(self, result):
+        self.without_script(result)
+        super().v2_runner_item_on_failed(result)
+
+    def without_script(self, result):
+        """A failed wait says why in its error: its script would hide it."""
+        if "give_up()" in str(result.result.get("cmd")):
+            for key in ("cmd", "stderr", "stdout", "stdout_lines", "delta", "start", "end"):
+                result.result.pop(key, None)
 
     def v2_runner_on_unreachable(self, result):
         self.outcome("unreachable", result)

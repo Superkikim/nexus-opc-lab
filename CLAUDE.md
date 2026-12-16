@@ -17,6 +17,10 @@ A service added to `./deploy` (Kubernetes, GitLab, a database console...) is not
 
 A new password or secret is one more line of `PASSWORDS` in [`scripts/vault`](scripts/vault); a new key or access file, one of `KEPT_FILES`. Nothing else keeps a password in the data directory. The vault does not depend on single sign-on: it serves when Keycloak is down.
 
+## Every wait can be followed
+
+A wait lists the stages of what it waits for, each with its proof and its diagnosis: see "Making it easy to follow" in [docs/decisions.md](docs/decisions.md). Not a bare time limit.
+
 ## Rules of the repository
 
 - Public: English, and nothing specific to one lab (addresses, names, secrets). Those stay in the data directory.
