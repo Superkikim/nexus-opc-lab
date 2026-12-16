@@ -144,6 +144,8 @@
       changed_when: false
       run_once: true
 
+    # Ceph keeps what it saw of its disks and daemons for minutes: while
+    # waiting, ask it to look again.
     - name: Wait for the disks (a few minutes)
       ansible.builtin.shell: |
         {{ log_task }}
@@ -151,6 +153,7 @@
             up=$(ceph osd stat -f json 2>/dev/null | python3 -c 'import json, sys; print(json.load(sys.stdin)["num_up_osds"])') || up=0
             echo "Disks ready: $up of {{ osd_count }}"
             if [ "$up" -ge {{ osd_count }} ]; then exit 0; fi
+            ceph orch device ls --refresh >/dev/null 2>&1 || true
             sleep 10
         done
         ceph orch device ls
@@ -195,6 +198,10 @@
             health=$(ceph health 2>/dev/null) || true
             echo "$health"
             if [ "$health" = HEALTH_OK ]; then exit 0; fi
+            # A daemon that failed once and restarted stays reported until then.
+            case $health in
+                *"failed cephadm daemon"*) ceph orch ps --refresh >/dev/null 2>&1 || true ;;
+            esac
             sleep 10
         done
         ceph health detail
