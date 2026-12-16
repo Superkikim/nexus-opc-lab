@@ -40,6 +40,22 @@
       changed_when: true
       when: proxmox.stdout != 'install ok installed'
 
+    # Debian starts its kernel with "quiet", which also hides the shutdown:
+    # in front of the machine, one would only see a blinking cursor. It applies
+    # from the next start.
+    - name: Show the start and the shutdown on the console
+      ansible.builtin.copy:
+        dest: /etc/default/grub.d/lab-console.cfg
+        content: |
+          GRUB_CMDLINE_LINUX_DEFAULT=""
+        mode: "0644"
+      register: console
+
+    - name: Write the boot menu again
+      ansible.builtin.command: update-grub
+      when: console is changed
+      changed_when: true
+
     - name: Set the language
       ansible.builtin.copy:
         dest: /etc/locale.conf

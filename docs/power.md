@@ -6,7 +6,7 @@ One button turns the whole lab off, or on. Each part waits for what it needs.
 
 Press the machine's power button, **once**. Or, in the Proxmox VE web interface, choose *Shutdown* on the node.
 
-It takes a few minutes. The machine turns off by itself.
+It takes a few minutes. The machine turns off by itself. A screen plugged into it shows what is being stopped.
 
 **Do not hold the button:** that cuts the power, and nothing shuts down properly.
 
