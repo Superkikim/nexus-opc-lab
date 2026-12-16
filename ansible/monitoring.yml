@@ -423,6 +423,7 @@
       ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
       args:
         executable: /bin/bash
+      become: true
       changed_when: false
       vars:
         watch_what: "Metrics"
