@@ -155,12 +155,21 @@
 
     # The firewall takes up to 10 seconds to apply its configuration.
     - name: Wait for the firewall
-      ansible.builtin.command: pve-firewall status
-      register: status
-      until: "'enabled/running' in status.stdout and 'pending' not in status.stdout"
-      retries: 15
-      delay: 2
+      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      args:
+        executable: /bin/bash
       changed_when: false
+      vars:
+        watch_what: Firewall
+        watch_check: |
+          status=$(pve-firewall status 2>&1)
+          echo "$status"
+          echo "$status" | grep -q 'enabled/running' && ! echo "$status" | grep -q pending
+        watch_diagnose: |
+          pve-firewall compile
+          journalctl -b -u pve-firewall --no-pager | tail -n 30
+        watch_stall: 60
+        watch_limit: 180
 
     - name: Close the connection
       ansible.builtin.meta: reset_connection
@@ -170,12 +179,19 @@
         timeout: 30
 
     - name: Check the protection against failed logins
-      ansible.builtin.command: fail2ban-client status proxmox
-      register: jail
-      until: jail.rc == 0
-      retries: 5
-      delay: 2
+      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      args:
+        executable: /bin/bash
       changed_when: false
+      vars:
+        watch_what: fail2ban
+        watch_check: |
+          fail2ban-client status proxmox 2>&1 | head -n 1
+          fail2ban-client status proxmox >/dev/null 2>&1
+        watch_broken: systemctl is-failed fail2ban
+        watch_diagnose: journalctl -b -u fail2ban --no-pager | tail -n 30
+        watch_stall: 60
+        watch_limit: 120
 
   handlers:
     - name: Restart fail2ban

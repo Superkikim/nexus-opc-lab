@@ -105,11 +105,21 @@
         # nvme0n1 -> nvme0n1p1, sda -> sda1
         parts: "{{ ssds | map('regex_replace', '([0-9])$', '\\1p') | map('regex_replace', '^', '/dev/') | list }}"
 
+    # The live system has no bash: no watch.sh.j2 here.
     - name: Wait for the partitions
-      ansible.builtin.wait_for:
-        path: "{{ item }}3"
-        timeout: 15
+      ansible.builtin.shell: |
+        for try in $(seq 30); do
+            [ -b {{ item }}3 ] && exit 0
+            # Ask the kernel to read the table again.
+            blockdev --rereadpt {{ item | regex_replace('([0-9])p$', '\\1') }} || true
+            sleep 1
+        done
+        echo "{{ item }}3 does not appear. The disks and their partitions:"
+        cat /proc/partitions
+        dmesg | tail -n 20
+        exit 1
       loop: "{{ parts }}"
+      changed_when: false
 
     # The partitions may start where those of a previous installation did.
     - name: Create the system mirror

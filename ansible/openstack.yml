@@ -148,12 +148,21 @@
       changed_when: true
 
     - name: Check this configuration
-      ansible.builtin.shell: ip link show up dev {{ instances_interface }} | grep .
-      register: checked
-      until: checked.rc == 0
-      retries: 15
-      delay: 2
+      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      args:
+        executable: /bin/bash
       changed_when: false
+      vars:
+        watch_what: Network card of the instances
+        watch_check: |
+          ip -br link show dev {{ instances_interface }} 2>&1
+          ip link show up dev {{ instances_interface }} 2>/dev/null | grep -q .
+        watch_refresh: netplan apply
+        watch_diagnose: |
+          ip -br link
+          cat /etc/netplan/60-lab.yaml
+        watch_stall: 60
+        watch_limit: 120
 
     - name: Create the controller's SSH key
       ansible.builtin.command: ssh-keygen -q -t ed25519 -N '' -f /root/.ssh/id_ed25519
@@ -291,7 +300,7 @@
         return_content: true
       register: sso_description
       until: sso_description.status == 200
-      retries: 5
+      retries: "{{ answer_retries }}"
       delay: 2
 
     - name: Check that Keystone is told to call single sign-on inside the lab

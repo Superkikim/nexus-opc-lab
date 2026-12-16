@@ -1,0 +1,66 @@
+{# Wait for something while watching it, as a shell task with
+   "executable: /bin/bash". See docs/workflow.md.
+
+   Variables of the task:
+     watch_what      what is waited for, in a few words
+     watch_check     commands that succeed once it is there, and print where it
+                     stands: a change of this line is progress
+     watch_stall     how long this line may stay the same, in seconds
+     watch_limit     how long to wait at all, in seconds
+     watch_refresh   (optional) commands that make a stale state be read again,
+                     or unblock what is stuck
+     watch_broken    (optional) commands that succeed, and say why, once waiting
+                     is useless
+     watch_diagnose  commands that show why, on failure
+#}
+{{ log_task }}
+check() {
+    {{ watch_check }}
+}
+refresh() {
+    {{ watch_refresh | default(':') }}
+}
+broken() {
+    {{ watch_broken | default('return 1') }}
+}
+diagnose() {
+    {{ watch_diagnose }}
+}
+# Why it fails, in the log and in the error of the task.
+give_up() {
+    trap - EXIT
+    report=$(
+        set +e
+        echo "{{ watch_what }}: $1"
+        echo "Last state: $state"
+        diagnose 2>&1 | tail -n {{ watch_report_lines }}
+    )
+    echo "$report"
+    echo "$report" >&3
+    exit 1
+}
+started=$SECONDS
+changed=$SECONDS
+previous=
+while true; do
+    if state=$(check 2>&1); then
+        echo "{{ watch_what }}: ready. $state"
+        exit 0
+    fi
+    echo "{{ watch_what }}: $state"
+    if [ "$state" != "$previous" ]; then
+        previous=$state
+        changed=$SECONDS
+    fi
+    if reason=$(broken 2>&1); then
+        give_up "$reason"
+    fi
+    if [ $((SECONDS - changed)) -ge {{ watch_stall }} ]; then
+        give_up "no progress for {{ watch_stall }} seconds."
+    fi
+    if [ $((SECONDS - started)) -ge {{ watch_limit }} ]; then
+        give_up "not there after {{ watch_limit }} seconds."
+    fi
+    refresh >/dev/null 2>&1 || true
+    sleep {{ watch_pause }}
+done

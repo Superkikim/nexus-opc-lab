@@ -153,22 +153,25 @@
       run_once: true
 
     # Ceph keeps what it saw of its disks and daemons for minutes: while
-    # waiting, ask it to look again.
+    # waiting, it is asked to look again.
     - name: Wait for the disks (a few minutes)
-      ansible.builtin.shell: |
-        {{ log_task }}
-        for _ in $(seq 90); do
-            up=$(ceph osd stat -f json 2>/dev/null | python3 -c 'import json, sys; print(json.load(sys.stdin)["num_up_osds"])') || up=0
-            echo "Disks ready: $up of {{ osd_count }}"
-            if [ "$up" -ge {{ osd_count }} ]; then exit 0; fi
-            ceph orch device ls --refresh >/dev/null 2>&1 || true
-            sleep 10
-        done
-        ceph orch device ls
-        ceph health detail
-        exit 1
+      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      args:
+        executable: /bin/bash
       changed_when: false
       run_once: true
+      vars:
+        watch_what: Disks
+        watch_check: |
+          up=$(timeout 60 ceph osd stat -f json 2>/dev/null | python3 -c 'import json, sys; print(json.load(sys.stdin)["num_up_osds"])') || up=0
+          echo "$up of {{ osd_count }} ready"
+          [ "$up" -ge {{ osd_count }} ]
+        watch_refresh: timeout 60 ceph orch device ls --refresh
+        watch_diagnose: |
+          ceph orch device ls
+          ceph health detail
+        watch_stall: 600
+        watch_limit: 1200
 
     # --- The storage classes -----------------------------------------------
 
@@ -188,8 +191,29 @@
           ceph osd pool set {{ name }} bulk true
           rbd pool init {{ name }}
           {% endfor %}
-          timeout 120 sh -c 'until ceph osd pool ls | grep -qx [.]mgr; do sleep 2; done'
-          ceph osd pool set .mgr crush_rule {{ default_class }}
+      changed_when: false
+      run_once: true
+
+    - name: Wait for Ceph's own pool
+      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      args:
+        executable: /bin/bash
+      changed_when: false
+      run_once: true
+      vars:
+        watch_what: Ceph's own pool
+        watch_check: |
+          pools=$(timeout 60 ceph osd pool ls 2>/dev/null)
+          echo "pools: $(echo $pools)"
+          echo "$pools" | grep -qx '[.]mgr'
+        watch_diagnose: |
+          ceph health detail
+          ceph mgr stat
+        watch_stall: 180
+        watch_limit: 300
+
+    - name: Give Ceph's own pool a class
+      ansible.builtin.command: cephadm shell -- ceph osd pool set .mgr crush_rule {{ default_class }}
       changed_when: false
       run_once: true
 
@@ -200,22 +224,25 @@
       run_once: true
 
     - name: Wait until Ceph is healthy (a few minutes)
-      ansible.builtin.shell: |
-        {{ log_task }}
-        for _ in $(seq 60); do
-            health=$(ceph health 2>/dev/null) || true
-            echo "$health"
-            if [ "$health" = HEALTH_OK ]; then exit 0; fi
-            # A daemon that failed once and restarted stays reported until then.
-            case $health in
-                *"failed cephadm daemon"*) ceph orch ps --refresh >/dev/null 2>&1 || true ;;
-            esac
-            sleep 10
-        done
-        ceph health detail
-        exit 1
+      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      args:
+        executable: /bin/bash
       changed_when: false
       run_once: true
+      vars:
+        watch_what: Ceph
+        watch_check: |
+          health=$(timeout 60 ceph health 2>/dev/null)
+          echo "${health:-no answer}"
+          [ "$health" = HEALTH_OK ]
+        # A daemon that failed once and restarted stays reported until Ceph looks again.
+        watch_refresh: timeout 60 ceph orch ps --refresh
+        watch_diagnose: |
+          ceph health detail
+          ceph orch ps
+          ceph osd tree
+        watch_stall: 600
+        watch_limit: 1200
 
     # --- Single sign-on ----------------------------------------------------
 
@@ -244,7 +271,7 @@
         return_content: true
       register: sso_description
       until: sso_description.status == 200
-      retries: 5
+      retries: "{{ answer_retries }}"
       delay: 2
       run_once: true
 
@@ -279,7 +306,7 @@
         status_code: [302, 303]
       register: answer
       until: answer.status in [302, 303]
-      retries: 5
+      retries: "{{ answer_retries }}"
       delay: 2
       run_once: true
 

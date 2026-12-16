@@ -84,13 +84,21 @@
       changed_when: true
 
     - name: Wait for the web interface
-      ansible.builtin.uri:
-        url: https://127.0.0.1:{{ proxmox_port }}/
-        validate_certs: false
-      register: web
-      until: web.status == 200
-      retries: 30
-      delay: 2
+      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      args:
+        executable: /bin/bash
+      changed_when: false
+      vars:
+        watch_what: Proxmox VE's web interface
+        watch_check: |
+          systemctl is-active pveproxy | tr '\n' ' '
+          curl -ksf --max-time 10 -o /dev/null https://127.0.0.1:{{ proxmox_port }}/
+        watch_broken: systemctl is-failed pveproxy
+        watch_diagnose: |
+          systemctl status pveproxy pvedaemon pve-cluster --no-pager
+          journalctl -b -u pveproxy --no-pager | tail -n 30
+        watch_stall: 120
+        watch_limit: 300
 
     - name: Read the running kernel
       ansible.builtin.command: uname -r

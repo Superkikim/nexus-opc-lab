@@ -15,10 +15,26 @@
 
     # cloud-init also installs the latest updates. 2: done, with warnings.
     - name: Wait until they are ready (a few minutes)
-      ansible.builtin.command: cloud-init status --wait
-      register: cloud_init
+      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      args:
+        executable: /bin/bash
       changed_when: false
-      failed_when: cloud_init.rc not in [0, 2]
+      become: true
+      vars:
+        watch_what: cloud-init
+        watch_check: |
+          status=$(cloud-init status 2>/dev/null)
+          echo "$status" | tr '\n' ' '
+          tail -n 1 /var/log/cloud-init-output.log | cut -c1-150
+          # "done" also covers "done, with warnings".
+          echo "$status" | grep -q 'status: done'
+        watch_broken: |
+          cloud-init status 2>/dev/null | grep 'status: error'
+        watch_diagnose: |
+          cloud-init status --long
+          tail -n 30 /var/log/cloud-init-output.log
+        watch_stall: 600
+        watch_limit: 1800
 
     # Otherwise, a change of their settings in Proxmox VE would change these keys.
     - name: Make the virtual machines keep their SSH keys

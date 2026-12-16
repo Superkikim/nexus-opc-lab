@@ -92,13 +92,21 @@
       changed_when: false
 
     - name: Wait until Keycloak answers (a few minutes)
-      ansible.builtin.uri:
-        url: https://localhost:{{ sso_port }}/realms/master
-        validate_certs: false
-      register: answer
-      until: answer.status == 200
-      retries: 60
-      delay: 5
+      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      args:
+        executable: /bin/bash
+      changed_when: false
+      vars:
+        compose_dir: "{{ identity_dir }}"
+        watch_what: Keycloak
+        watch_check: |
+          {{ compose_state }}
+          (cd {{ compose_dir }} && docker compose logs --no-color --tail 1 keycloak | cut -c1-150)
+          curl -ksf --max-time 10 -o /dev/null https://localhost:{{ sso_port }}/realms/master
+        watch_broken: "{{ compose_broken }}"
+        watch_diagnose: "{{ compose_diagnose }}"
+        watch_stall: 180
+        watch_limit: 900
 
     - name: Set up the groups, the services and the administrator
       ansible.builtin.shell: cd {{ identity_dir }} && docker compose exec -T keycloak bash -c "$(cat setup.sh)"
@@ -192,5 +200,5 @@
         url: "{{ sso_issuer }}/.well-known/openid-configuration"
       register: answer
       until: answer.status == 200
-      retries: 5
+      retries: "{{ answer_retries }}"
       delay: 2

@@ -303,6 +303,8 @@ apt_cache_time: 86400
 # failure. Each wait sets its own limits. See templates/watch.sh.j2.
 watch_pause: 5
 watch_report_lines: 60
+# Tries, 2 seconds apart, of the requests whose answer is then used.
+answer_retries: 30
 
 # Downloads: how many tries, the pause between two, and the longest one, in
 # seconds. A mirror or a registry can fail for a moment.
