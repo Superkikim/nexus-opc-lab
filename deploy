@@ -16,6 +16,13 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 readonly SSH_TIMEOUT=60
 readonly RESTART_TIMEOUT=600
 
+# Downloads, here and on the lab: how many tries, and the pause between two, in
+# seconds. A mirror or a registry can fail for a moment. The virtual machines are
+# created again only once: a failure there is seldom a moment's.
+readonly DOWNLOAD_TRIES=5
+readonly DOWNLOAD_PAUSE=15
+readonly APPLY_TRIES=2
+
 # Log of the long tasks on the machine, followed by scripts/progress.
 readonly LOG=/var/log/lab-install.log
 
@@ -65,6 +72,22 @@ die() {
         python3 -c 'import json, sys, time; print(json.dumps({"time": time.time(), "kind": "error", "message": sys.argv[1]}))' "$*" >>"$events"
     fi
     exit 1
+}
+
+# Run a command, again if it fails: see DOWNLOAD_TRIES. A first argument
+# "--tries N" gives another number.
+retry() {
+    local try=1 tries=$DOWNLOAD_TRIES
+    if [ "$1" = --tries ]; then
+        tries=$2
+        shift 2
+    fi
+    until "$@"; do
+        [ "$try" -lt "$tries" ] || return 1
+        try=$((try + 1))
+        printf 'It failed: try %s of %s in %s seconds.\n' "$try" "$tries" "$DOWNLOAD_PAUSE"
+        sleep "$DOWNLOAD_PAUSE"
+    done
 }
 
 usage() {
@@ -145,21 +168,21 @@ fi
 
 # nexus-seed is a Git submodule: a clone does not always include it.
 if [ ! -x nexus-seed/nexus-seed ]; then
-    git submodule update --init nexus-seed || die "cannot download nexus-seed."
+    retry git submodule update --init nexus-seed || die "cannot download nexus-seed."
 fi
 
 # Ansible, and the library of the vault, in the project: nothing is installed on the computer itself.
 venv=local_resources/venv
 if ! cmp -s ansible/requirements.txt "$venv/requirements.txt"; then
     printf 'Installing Ansible...\n'
-    python3 -m venv "$venv" && "$venv/bin/pip" install -q --disable-pip-version-check -r ansible/requirements.txt ||
+    python3 -m venv "$venv" && retry "$venv/bin/pip" install -q --disable-pip-version-check -r ansible/requirements.txt ||
         die "cannot install Ansible."
     cp ansible/requirements.txt "$venv/requirements.txt"
 fi
 
 # OpenTofu, in the project too.
 tofu_home=local_resources/opentofu
-scripts/get-opentofu "$tofu_home"
+retry scripts/get-opentofu "$tofu_home" || die "cannot install OpenTofu."
 
 # The data directory holds secrets: what is created there is private.
 umask 077
@@ -247,8 +270,12 @@ stop_progress() {
 # a QR code, which must not be kept. A named pipe, so that deploy can wait for
 # the end of the log. The events join the log, which has a folder for each run.
 start_recording() {
-    local commit
-    run_base="$DATA_DIR/logs/$(date +%Y-%m-%d_%H-%M-%S)"
+    local commit started
+    # Named after the first event of the run, which its report gives as its start.
+    started="$(python3 -c 'import json, sys, time
+line = open(sys.argv[1]).readline()
+print(time.strftime("%Y-%m-%d_%H-%M-%S", time.localtime(json.loads(line)["time"] if line else None)))' "$events")"
+    run_base="$DATA_DIR/logs/$started"
     mkdir -p "$run_base"
     cat "$events" >"$run_base/events.jsonl"
     rm "$events"
@@ -378,21 +405,28 @@ on_machine() {
     ssh -n -F "$config" -l "$user" -o BatchMode=yes -o ConnectTimeout=5 "$address" "$@"
 }
 
-# Wait until a command succeeds on the machine.
+# Wait until a command succeeds on the machine, showing why it does not yet: when
+# the reason changes, and every minute.
 # Arguments: SSH configuration, user, timeout in seconds, command.
 wait_for_machine() {
-    local config="$1" user="$2" deadline=$((SECONDS + $3)) error
+    local config="$1" user="$2" timeout="$3" started=$SECONDS error reason previous="" shown=0
     shift 3
-    printf 'Waiting for the machine at %s ' "$address"
+    printf 'Waiting for the machine at %s\n' "$address"
     until error="$(on_machine "$config" "$user" "$@" 2>&1)"; do
-        if [ "$SECONDS" -ge "$deadline" ]; then
-            printf '\n'
-            die "cannot connect to $address over SSH: $error"
+        reason="${error##*$'\n'}"
+        reason="${reason:-connected, not ready yet}"
+        if [ "$reason" != "$previous" ] || [ $((SECONDS - shown)) -ge 60 ]; then
+            printf '    %s s: %s\n' $((SECONDS - started)) "$reason"
+            previous="$reason"
+            shown=$SECONDS
         fi
-        printf '.'
+        if [ $((SECONDS - started)) -ge "$timeout" ]; then
+            die "cannot connect to $address over SSH after $timeout seconds: $error
+Look at the screen of the machine: is it on, and did it start?"
+        fi
         sleep 2
     done
-    printf ' ready.\n'
+    printf 'The machine is ready.\n'
 }
 
 # Run a playbook, showing the progress of its long tasks on the first host.
@@ -408,7 +442,8 @@ playbook() {
         ssd_gb "$SSD_GB" min_ssd_gb "$MIN_SSD_GB" restart_mark "$RESTART_MARK" \
         admin_user "$ADMIN_USER" proxmox_port "$PROXMOX_PORT" ceph_port "$CEPH_PORT" \
         controller_vm "$CONTROLLER_VM" compute_vm "$COMPUTE_VM" monitoring_vm "$MONITORING_VM" \
-        identity_vm "$IDENTITY_VM" sso_user "$SSO_USER" machine_address "${address:-}")"
+        identity_vm "$IDENTITY_VM" sso_user "$SSO_USER" machine_address "${address:-}" \
+        download_tries "$DOWNLOAD_TRIES" download_pause "$DOWNLOAD_PAUSE")"
     scripts/progress "$1" "$2" "${hosts%%,*}" "$LOG" &
     progress=$!
     "$venv/bin/ansible-playbook" -i "$hosts," -u "$2" --ssh-common-args="-F '$1'" \
@@ -550,16 +585,19 @@ tofu() {
 }
 
 printf '\nCreating the virtual machines (a few minutes)...\n'
-tofu init -input=false -reconfigure -backend-config="path=$tofu_dir/terraform.tfstate" >/dev/null ||
+retry tofu init -input=false -reconfigure -backend-config="path=$tofu_dir/terraform.tfstate" >/dev/null ||
     die "cannot prepare OpenTofu."
 # Show only what is done: the full plan is hundreds of lines long.
-tofu apply -input=false -auto-approve -no-color -parallelism=4 -var-file="$description" \
+create_vms() {
+    tofu apply -input=false -auto-approve -no-color -parallelism=4 -var-file="$description" \
     -var "ssh_public_key=$(cat "$ssh_key.pub")" -var "admin_user=$ADMIN_USER" -var "min_hdds=$MIN_HDDS" \
     -var "controller_vm=$CONTROLLER_VM" -var "compute_vm=$COMPUTE_VM" -var "monitoring_vm=$MONITORING_VM" \
     -var "identity_vm=$IDENTITY_VM" |
-    tee "$applied" |
-    sed -n -E '/(Creating|Still creating|Creation complete|Modifying|Modifications complete|Destroying|Destruction complete)/p; /^(Plan|Apply complete|No changes)/p' ||
-    die "cannot create the virtual machines."
+        tee -a "$applied" |
+        sed -n -E '/(Creating|Still creating|Creation complete|Modifying|Modifications complete|Destroying|Destruction complete)/p; /^(Plan|Apply complete|No changes)/p'
+}
+: >"$applied"
+retry --tries "$APPLY_TRIES" create_vms || die "cannot create the virtual machines."
 tofu output -json vms >"$vms_file"
 close_tunnel
 # Only OpenTofu needs the token.

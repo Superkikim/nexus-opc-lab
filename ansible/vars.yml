@@ -306,10 +306,8 @@ watch_report_lines: 60
 # Tries, 2 seconds apart, of the requests whose answer is then used.
 answer_retries: 30
 
-# Downloads: how many tries, the pause between two, and the longest one, in
-# seconds. A mirror or a registry can fail for a moment.
-download_tries: 5
-download_pause: 15
+# The longest one download may take, in seconds. How often one is tried again:
+# see deploy.
 download_limit: 1800
 # The longest one step of Kolla-Ansible may run, in seconds.
 kolla_step_limit: 5400
