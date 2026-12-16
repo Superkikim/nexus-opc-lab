@@ -136,7 +136,7 @@
         mode: "0644"
       register: plugin_download
       until: plugin_download is succeeded
-      retries: "{{ download_tries - 1 }}"
+      retries: "{{ download_retries }}"
       delay: "{{ download_pause }}"
 
     - name: Look for the plugin
@@ -188,7 +188,7 @@
         mode: "0644"
       register: download
       until: download is succeeded
-      retries: "{{ download_tries - 1 }}"
+      retries: "{{ download_retries }}"
       delay: "{{ download_pause }}"
 
     - name: Read Ceph's own dashboards
@@ -313,7 +313,7 @@
             mode: "0644"
           register: download
           until: download is succeeded
-          retries: "{{ download_tries - 1 }}"
+          retries: "{{ download_retries }}"
           delay: "{{ download_pause }}"
 
         - name: Install the agent

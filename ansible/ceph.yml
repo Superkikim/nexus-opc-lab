@@ -37,7 +37,7 @@
         lock_timeout: "{{ apt_lock_timeout }}"
       register: download
       until: download is succeeded
-      retries: "{{ download_tries - 1 }}"
+      retries: "{{ download_retries }}"
       delay: "{{ download_pause }}"
 
     - name: Install Ceph's installer
@@ -48,7 +48,7 @@
         mode: "0755"
       register: download
       until: download is succeeded
-      retries: "{{ download_tries - 1 }}"
+      retries: "{{ download_retries }}"
       delay: "{{ download_pause }}"
 
     - name: Install the ceph command

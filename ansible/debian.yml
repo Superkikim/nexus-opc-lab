@@ -168,7 +168,7 @@
         mode: "0644"
       register: download
       until: download is succeeded
-      retries: "{{ download_tries - 1 }}"
+      retries: "{{ download_retries }}"
       delay: "{{ download_pause }}"
 
     - name: Read the identifiers of the boot partitions

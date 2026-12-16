@@ -33,7 +33,7 @@
         lock_timeout: "{{ apt_lock_timeout }}"
       register: download
       until: download is succeeded
-      retries: "{{ download_tries - 1 }}"
+      retries: "{{ download_retries }}"
       delay: "{{ download_pause }}"
 
     # Proxmox VE's firewall does not filter what the machine routes. This table

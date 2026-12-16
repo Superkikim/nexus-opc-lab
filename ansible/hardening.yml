@@ -108,7 +108,7 @@
         install_recommends: false
       register: download
       until: download is succeeded
-      retries: "{{ download_tries - 1 }}"
+      retries: "{{ download_retries }}"
       delay: "{{ download_pause }}"
 
     # Not Proxmox VE: its updates are for you to choose when.

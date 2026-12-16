@@ -360,6 +360,10 @@ sso_stages:
     diagnose: |
       curl -s --max-time 10 {{ sso_ca }} -i {{ sso_document }} | head -n 30
 
+# A task that downloads is tried this many more times: deploy passes
+# download_tries, as text.
+download_retries: "{{ (download_tries | int) - 1 }}"
+
 # Start a long task: log it, and show the end of the log if it fails. Only root
 # reads the log: scripts/progress uses sudo.
 log_task: |

@@ -11,6 +11,7 @@
 - name: Create the administration account
   hosts: all
   gather_facts: false
+  vars_files: [vars.yml]
 
   tasks:
     - name: Install sudo
@@ -19,7 +20,7 @@
         update_cache: true
       register: download
       until: download is succeeded
-      retries: "{{ download_tries - 1 }}"
+      retries: "{{ download_retries }}"
       delay: "{{ download_pause }}"
 
     - name: Create the account
