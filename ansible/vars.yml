@@ -106,14 +106,13 @@ openstack_start:
       - neutron_periodic_worker
       - neutron_ovn_maintenance_worker
       - nova_api
-      - nova_conductor
       - nova_metadata
       - nova_novncproxy
       - horizon
     waits: ["{{ openstack_api }}:{{ openstack_ports.identity }}"]
-  # It looks for Placement as soon as it starts.
+  # They look for Placement as soon as they start.
   - vm: "{{ controller_vm }}"
-    containers: [nova_scheduler]
+    containers: [nova_scheduler, nova_conductor]
     waits: ["{{ openstack_api }}:{{ openstack_ports.placement }}"]
   - vm: "{{ compute_vm }}"
     containers: [nova_compute]

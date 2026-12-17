@@ -39,7 +39,7 @@ A service that waits writes why in its log, each time it changes: `journalctl -u
 | `controller`: ProxySQL | the ones above | MariaDB |
 | `controller`: Keystone | ProxySQL | The database, RabbitMQ |
 | `controller`: the other services | Keystone | Keystone's answer |
-| `controller`: the scheduler of Nova | the other services | Placement's answer |
+| `controller`: the scheduler and the conductor of Nova | the other services | Placement's answer |
 | `compute`: the Nova service | | Keystone's and Nova's answers |
 | `monitoring`: OpenStack's exporter | | Keystone's answer: OpenStack starts after the monitoring |
 
