@@ -379,6 +379,8 @@
               # Written by nexus-opc-lab.
               [Unit]
               Description=Describe the disks and network cards, for the plan of the lab
+              # It reads /etc/pve, which this service provides.
+              After=pve-cluster.service
 
               [Service]
               ExecStart=/usr/local/sbin/lab-inventory {{ inventory_dir }}/lab.prom {{ inventory_seconds }}
