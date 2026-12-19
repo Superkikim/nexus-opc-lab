@@ -4,7 +4,7 @@
 
 ## Before you start
 
-- [ ] Your computer is ready, with the lab's code: see [Before you start](../workflow.md#before-you-start)
+- [ ] Your computer is ready, with the lab's code: see [What you need](../../README.md#what-you-need)
 - [ ] **A machine dedicated to the lab: the next steps erase all its disks**
 - [ ] A USB key that can be erased
 - [ ] An authenticator app on your phone

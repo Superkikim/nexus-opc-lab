@@ -2,8 +2,6 @@
 
 **Result:** a Kubernetes cluster that runs applications in containers, on OpenStack instances.
 
-> **Status:** planned. The code is written, but it has not run successfully yet.
-
 ## Before you start
 
 - [ ] [Step 6](monitoring.md) is done
@@ -13,8 +11,6 @@
 Nothing to run: `./deploy` continues from step 6.
 
 If it stops, run it again: it continues where it stopped.
-
-On a lab installed before this step existed, `./deploy` first installs OpenStack's services again, to add its load balancers (Octavia): a full Kolla-Ansible run.
 
 ## Check
 
@@ -29,7 +25,7 @@ ssh -F local_resources/data/ssh/config k8s-control sudo kubectl --kubeconfig /et
 Or from your computer, with [`kubectl`](https://kubernetes.io/docs/tasks/tools/). The cluster's API is inside the lab: open the [tunnel](../workflow.md#reach-the-lab), then:
 
 ```sh
-kubectl --kubeconfig local_resources/data/kubernetes/kubeconfig get nodes
+HTTPS_PROXY=socks5://localhost:1080 kubectl --kubeconfig local_resources/data/kubernetes/kubeconfig get nodes
 ```
 
 ## The administrator without single sign-on
@@ -72,7 +68,17 @@ Their names, sizes and number are `kubernetes_nodes`, in [`ansible/vars.yml`](..
 
 **Monitoring:** the nodes send their metrics and logs, and the logs of the applications, to an entry that only receives: see [Security](../security.md). In Grafana, filter on the job `kubernetes` or the source `kubernetes`. The Lab dashboard shows each node.
 
-**Power off:** the instances shut down with `compute`, and each node first stops its applications: see [Power off and on](../power.md).
+## Stops and restarts
+
+The nodes shut down and start with the lab. Each one stops its pods before it shuts down: see [Power off and on](../power.md#kubernetes).
+
+- **Ended pods stay listed** after a shutdown. To delete them:
+
+  ```sh
+  ssh -F local_resources/data/ssh/config k8s-control sudo kubectl --kubeconfig /etc/kubernetes/admin.conf delete pods -A --field-selector=status.phase=Failed
+  ```
+
+- **A stopped node's volume** takes 2 to 3 minutes to attach to another node: an application with a disk waits that long before it starts there.
 
 ---
 

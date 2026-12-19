@@ -8,7 +8,7 @@
 
 ## Run
 
-Nothing to run: `./deploy` continues from step 4. This is the longest step: up to an hour.
+Nothing to run: `./deploy` continues from step 4. This is the longest step.
 
 If it stops, run it again: it continues where it stopped.
 
@@ -73,13 +73,11 @@ In the web interface, or with the `openstack` command:
 
 When the machine shuts down, the instances shut down first. They start again with it: see [Power off and on](../power.md).
 
-If you [rebuild](virtual-machines.md#how-it-works) `compute`, the next `./deploy` installs OpenStack's services again: a full Kolla-Ansible run, up to an hour. Only the images of `compute` are downloaded again.
+If you [rebuild](virtual-machines.md#how-it-works) `compute`, the next `./deploy` installs OpenStack's services again: a full Kolla-Ansible run. Only the images of `compute` are downloaded again.
 
 ### The images are downloaded once
 
-Kolla's team rebuilds the images of a release every day, under the same tag (`2026.1-rocky-10`): downloading again brings different ones. So `./deploy` downloads them at the first installation only, and records it in `/etc/kolla/nexus-opc-lab-images` on `controller`, with the versions of Kolla-Ansible and of OpenStack. A change of configuration then restarts the services with the images already there, and downloads nothing.
-
-A new `compute` downloads the current images, which can differ from those of `controller`.
+`./deploy` downloads OpenStack's images at the first installation only: later runs restart the services with the images already there. Kolla rebuilds them under the same tag (`2026.1-rocky-10`), so a new `compute` can get newer ones than `controller`. The download is recorded in `/etc/kolla/nexus-opc-lab-images` on `controller`.
 
 ---
 

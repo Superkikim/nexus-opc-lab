@@ -18,7 +18,7 @@ If it stops, run it again: it continues where it stopped.
 
 Click **Sign in with single sign-on**, as [`labadmin`](identity.md). If Keycloak is down, Grafana's own account still works: the user is `opc`, and its password is the entry **Grafana** of [the vault](../workflow.md#passwords-and-keys).
 
-The first page is the **Lab** dashboard. If no dot of **The lab** is orange or red, everything is fine.
+The first page is the **Lab** dashboard. If no dot on it is orange or red, everything is fine.
 
 ## What is created
 
@@ -33,10 +33,11 @@ The **Lab** dashboard is the plan of the lab, and nothing else: its boxes lead t
 
 ### The plan
 
-The plan draws the lab as the [layers of its architecture](../architecture.md), from the hardware up to OpenStack, with monitoring on the side. The errors in the logs are counted over the last 5 minutes: their dot turns orange above 100. A dot gives the state: green, fine; orange, a problem; red, down; grey, not used. Tanks fill with what is used: orange above 80 %, red above 90 %.
+The plan draws the lab as the [layers of its architecture](../architecture.md), from the hardware up to Kubernetes, with monitoring on the side. The errors in the logs are counted over the last 5 minutes: their dot turns orange above 100. A dot gives the state: green, fine; orange, a problem; red, down; grey, not used. Tanks fill with what is used: orange above 80 %, red above 90 %.
 
 | Layer | What it shows |
 |---|---|
+| Kubernetes | Each node: its state, processor and memory |
 | OpenStack | Instances, processors and memory used, volumes, floating IPs, images |
 | Ceph storage | Its health, its daemons, and how full each storage class is |
 | Virtual machines | Each one, with its processor, its memory and one line for each of its disks: how full it is (for a journal, what Ceph has written on it), and its path on a click |

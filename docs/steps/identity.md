@@ -2,8 +2,6 @@
 
 **Result:** one account, `labadmin`, administers every web interface, and you can add others.
 
-> **Status:** available.
-
 ## Before you start
 
 - [ ] [Step 2](virtual-machines.md) is done
@@ -14,11 +12,9 @@ Nothing to run: `./deploy` continues from step 2.
 
 If it stops, run it again: it continues where it stopped.
 
-On a lab installed before this step existed, `./deploy` creates the `identity` virtual machine, and takes its memory from `compute`. `compute` gives it back at its next [power off](../power.md). It also installs OpenStack's services again: a full Kolla-Ansible run.
-
 ## Check
 
-The password of `labadmin` is the first entry of [the vault](../workflow.md#passwords-and-keys). The pages work once their own step is done.
+The password of `labadmin` is the first entry of [the vault](../workflow.md#passwords-and-keys).
 
 | Page | How to sign in |
 |---|---|
@@ -27,7 +23,7 @@ The password of `labadmin` is the first entry of [the vault](../workflow.md#pass
 | Ceph, `https://<machine address>:8443` | It sends you to Keycloak by itself |
 | OpenStack, `https://<machine address>:7141` | Choose **Single sign-on** |
 | Grafana, `https://<machine address>:7140` | **Sign in with single sign-on** |
-| Headlamp (Kubernetes), `https://<machine address>:7145` | **Sign in**. Once [step 7](kubernetes.md) is done |
+| Headlamp (Kubernetes), `https://<machine address>:7145` | **Sign in** |
 
 The browser warns about each certificate: accept it. OpenStack also sends you through port 7144, with a certificate to accept.
 
@@ -53,9 +49,7 @@ openssl rand -base64 24 | sudo cephadm shell -- ceph dashboard ac-user-create <n
 
 ## Get in without single sign-on
 
-If Keycloak is down, every service keeps its own account:
-
-Their passwords are in the **Rescue accounts** of [the vault](../workflow.md#passwords-and-keys).
+If Keycloak is down, every service keeps its own account. Their passwords are in the **Rescue accounts** of [the vault](../workflow.md#passwords-and-keys).
 
 | Page | How |
 |---|---|

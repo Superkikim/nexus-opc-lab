@@ -1,8 +1,6 @@
 # Workflow
 
-One command builds the lab on one machine, from bare metal to Kubernetes (planned).
-
-> **Status:** steps 0 to 6 are available. Step 7, Kubernetes, is planned.
+One command, `./deploy`, builds the lab on one machine, from bare metal to Kubernetes. To start, follow the [quickstart](../README.md#quickstart); this page has the details.
 
 ```mermaid
 flowchart TD
@@ -17,35 +15,10 @@ flowchart TD
         S --> F["Ceph"]
         F --> G["OpenStack"]
         G --> H["Monitoring"]
-        H --> I["Kubernetes (planned)"]
+        H --> I["Kubernetes"]
     end
     C2 --> D
 ```
-
-## Before you start
-
-Your computer runs `./deploy`. It needs:
-
-- [ ] macOS or Linux. Not Windows.
-- [ ] `git`, `ssh` and `curl`
-- [ ] `python3`, with its `venv` module (package `python3-venv` on Debian and Ubuntu)
-- [ ] The right to use `sudo`: nexus-seed may ask for your password, to write the USB key
-- [ ] Internet access
-- [ ] A firewall that lets nexus-seed's receiver accept incoming TCP connections, on ports 49152 to 65535. On macOS, allow `python3` when asked.
-- [ ] To stay on and awake during the whole run: turn off sleep
-
-nexus-seed also needs a few tools. It offers to install them; on macOS, it needs [Homebrew](https://brew.sh). See [nexus-seed's installation](https://github.com/Superkikim/nexus-seed/blob/0.1.1/docs/installation.md).
-
-The machine has its own checklist: see [step 0](steps/boot.md#before-you-start).
-
-Get the lab:
-
-```sh
-git clone https://github.com/Superkikim/nexus-opc-lab
-cd nexus-opc-lab
-```
-
-The first time, `./deploy` downloads nexus-seed, Ansible and OpenTofu into the project.
 
 ## Steps
 
@@ -58,24 +31,20 @@ The first time, `./deploy` downloads nexus-seed, Ansible and OpenTofu into the p
 | 4 | [Install Ceph](steps/ceph.md) | Storage |
 | 5 | [Install OpenStack](steps/openstack.md) | A private cloud |
 | 6 | [Install monitoring](steps/monitoring.md) | One page shows how the lab is doing |
-| 7 | [Install Kubernetes](steps/kubernetes.md) (planned) | Applications can be deployed |
+| 7 | [Install Kubernetes](steps/kubernetes.md) | Applications can be deployed |
 
 ## What it asks you
 
-In this order:
+1. The first time only: which USB key to erase, then to scan a QR code with your authenticator app. See [step 0](steps/boot.md).
+2. On the machine: the code from your app.
+3. After the machine report: Enter to install Debian.
+4. Only if the disks hold data: it lists them, then you type `ERASE`. Your answers are written in the log.
 
-1. The first time only: nexus-seed may offer to install its tools, then asks which USB key to erase. It may ask for your computer's password.
-2. The first time only: scan the QR code with your authenticator app.
-3. Boot the machine on the USB key: choose it in the firmware's boot menu, often with F11 or F12.
-4. Type the code from your app on the machine.
-5. Read the machine report, then press Enter to install Debian.
-6. Only if the disks hold data: it lists them, then you type `ERASE`. This conversation is not recorded; your answers are written in the log.
-
-After the confirmation, nothing is asked until the end. A first run takes about an hour, mostly for OpenStack and Ceph. It depends on the machine and the Internet connection.
+After the confirmation, nothing is asked until the end. A first run takes a bit over an hour, mostly for OpenStack, Ceph and Kubernetes.
 
 ## What it shows
 
-Each step has a title, `STEP 4/6: Ceph` for example. Under it, each task shows the time it started, and its results:
+Each step has a title, `STEP 4/7: Ceph` for example. Under it, each task shows the time it started, and its results:
 
 ```
 18:47:38 TASK [Look for the cluster]
@@ -144,7 +113,7 @@ The lab's web pages are on the machine's own address, each on its own port. **No
 | Keycloak | `https://<machine address>:7143/admin/lab/console/` | `labadmin` |
 | Kubernetes (Headlamp) | `https://<machine address>:7145` | `labadmin` |
 
-Every page also accepts `labadmin`, through [single sign-on](steps/identity.md). The accounts above stay, for the day it is down.
+Every page accepts `labadmin`, through [single sign-on](steps/identity.md). The other accounts above are for the day it is down.
 
 The report gives these addresses, with the machine's own, and the entry of [the vault](#passwords-and-keys) that holds each password. SSH to the virtual machines goes through the machine: see [Security](security.md#access).
 
@@ -158,15 +127,11 @@ Then tell the application to use `localhost:1080` as a SOCKS proxy: a browser, o
 
 ## Turn it off and on
 
-Press the machine's power button, once. The lab shuts down in order. Press it again to start it: everything comes back by itself.
-
-See [Power off and on](power.md).
+Press the machine's power button, once. The lab shuts down in order. Press it again to start it: everything comes back by itself. See [Power off and on](power.md).
 
 ## Waits and downloads
 
-A wait follows the stages of what it waits for, and shows the one it is at, such as `Keycloak 2/3`. If it fails, the message names the stage, says what was reached before, and shows the logs of what is stuck. It gives up when nothing changes for a few minutes, or as soon as waiting is useless. See [making it easy to follow](decisions.md#making-it-easy-to-follow).
-
-A download that fails is tried again a few times.
+A wait shows the stage it is at, such as `Keycloak 2/3`. If it fails, the message names the stage and shows the logs of what is stuck. A download that fails is tried again.
 
 ## If it stops
 
@@ -179,7 +144,7 @@ Run it again. It continues where it stopped:
 To find out why it stopped:
 
 - The [report](#what-it-shows) names the step and the task that failed.
-- Ansible shows the error, above the report. It is also in the [log](#the-log). For a long task, `./deploy` also shows the last lines of its log.
+- Ansible shows the error, above the report. It is also in the [log](#the-log-and-the-page). For a long task, `./deploy` also shows the last lines of its log.
 - The full log of the long tasks is `/var/log/lab-install.log`, on the server that ran the task: the machine or a virtual machine. Only root reads it. For example, on `ceph1`:
 
   ```sh
@@ -201,6 +166,20 @@ To start from scratch, with the USB key:
 **This erases everything on the machine.**
 
 Then boot the machine on the USB key again: choose it in the firmware's boot menu, as the machine now starts on its SSDs first. The same USB key and app code work again.
+
+## Update an installed lab
+
+```sh
+git pull --recurse-submodules
+./deploy
+```
+
+It adds what is new, and keeps the machine and its data. On a lab installed before:
+
+- **[Single sign-on](steps/identity.md) (step 3):** `./deploy` creates the `identity` virtual machine with memory taken from `compute`, and installs OpenStack's services again. `compute` only gives that memory back once it is shut down: when the run ends, [turn the lab off and on](power.md).
+- **[Kubernetes](steps/kubernetes.md) (step 7):** `./deploy` installs OpenStack's services again, to add its load balancers (Octavia).
+
+Installing OpenStack's services again is a full Kolla-Ansible run: it takes a while.
 
 ## Passwords and keys
 

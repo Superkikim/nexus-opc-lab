@@ -31,7 +31,7 @@ The number of Ceph virtual machines depends on the number of HDDs.
 
 ## Inside a virtual machine
 
-A service that waits writes why in its log, each time it changes: `journalctl -u <service>`. Proxmox VE starts a virtual machine, not what runs in it: a service that starts too early reports an error, then recovers. So inside a virtual machine, a service starts only once what it needs answers, and stops before it. [`lab-wait-for`](../ansible/files/wait-for) does the waiting: it gives up after ten minutes.
+A service starts only once what it needs answers, and stops before it. [`lab-wait-for`](../ansible/files/wait-for) does the waiting, for ten minutes at most. A service that waits writes why in its log: `journalctl -u <service>`.
 
 | Where | Starts after | Waits for |
 |---|---|---|
@@ -41,11 +41,9 @@ A service that waits writes why in its log, each time it changes: `journalctl -u
 | `controller`: the other services | Keystone | Keystone's answer |
 | `controller`: the scheduler and the conductor of Nova | the other services | Placement's answer |
 | `compute`: the Nova service | | Keystone's and Nova's answers |
-| `monitoring`: OpenStack's exporter | | Keystone's answer: OpenStack starts after the monitoring |
+| `monitoring`: OpenStack's exporter | | Keystone's answer |
 
-The services of OpenStack are Kolla-Ansible's containers, each with its systemd service: a service waits through a drop-in, `lab.conf`, next to it. The groups, and what each waits for, are `openstack_start`, in [`ansible/vars.yml`](../ansible/vars.yml). The exporter has its own service, `lab-openstack-exporter`.
-
-Kolla-Ansible starts the containers one role after the other: the install removes this waiting before it runs, and writes it back after.
+The waits of OpenStack's containers are `openstack_start`, in [`ansible/vars.yml`](../ansible/vars.yml).
 
 ## How the signal travels
 
@@ -70,7 +68,9 @@ The order and these times are `power_order`, in [`ansible/vars.yml`](../ansible/
 
 ## Kubernetes
 
-[Kubernetes](steps/kubernetes.md)' nodes are instances: they shut down with them, and start again with them. Each node first stops its applications: they have a minute (`kubernetes_shutdown`, in [`ansible/vars.yml`](../ansible/vars.yml)).
+[Kubernetes](steps/kubernetes.md)' nodes are instances: they shut down and start with the other instances. Each node first stops its pods, which have a minute (`kubernetes_shutdown`, in [`ansible/vars.yml`](../ansible/vars.yml)).
+
+After a start, the ended pods stay listed, and a volume can take a few minutes to move to another node: see [stops and restarts](steps/kubernetes.md#stops-and-restarts).
 
 ## Check
 

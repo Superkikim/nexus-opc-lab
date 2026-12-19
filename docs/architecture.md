@@ -1,7 +1,5 @@
 # Architecture
 
-This page describes the target architecture. See the [roadmap](../README.md#roadmap) for what is available.
-
 ![Architecture](./architecture.svg)
 
 Applications run on top of the stack, and rely on the same automation and monitoring.
@@ -38,7 +36,7 @@ Three sets of tools serve all the layers:
 
 The [machine report](steps/boot.md#check) checks them before anything is installed.
 
-Your computer, a separate one, runs nexus-seed, Ansible and OpenTofu: see [what it needs](workflow.md#before-you-start).
+Your computer, a separate one, runs nexus-seed, Ansible and OpenTofu: see [what it needs](../README.md#what-you-need).
 
 ## Storage
 
