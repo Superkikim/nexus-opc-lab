@@ -70,7 +70,7 @@ The order and these times are `power_order`, in [`ansible/vars.yml`](../ansible/
 
 ## Kubernetes
 
-Planned, with step 7: its nodes are instances, so they shut down with them. Each node will then stop its applications first.
+[Kubernetes](steps/kubernetes.md)' nodes are instances: they shut down with them, and start again with them. Each node first stops its applications: they have a minute (`kubernetes_shutdown`, in [`ansible/vars.yml`](../ansible/vars.yml)).
 
 ## Check
 

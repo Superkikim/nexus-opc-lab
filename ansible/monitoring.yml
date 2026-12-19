@@ -22,7 +22,6 @@
   vars_files: [vars.yml]
 
   vars:
-    monitoring_dir: /opt/monitoring
     certificate_dir: "{{ monitoring_dir }}/certificate"
     dashboards_dir: "{{ monitoring_dir }}/grafana/dashboards"
     # The users in the containers.
@@ -106,7 +105,7 @@
 
     - name: Read single sign-on's certificate
       ansible.builtin.slurp:
-        src: /opt/identity/certificate/{{ machine_address }}/cert.pem
+        src: "{{ sso_certificate_file }}"
       delegate_to: "{{ identity_vm }}"
       register: sso_certificate
 

@@ -44,7 +44,7 @@
         firewall_rules: |
           chain pages {
               type nat hook prerouting priority dstnat; policy accept;
-          {% for page in web_pages if page.address is defined %}
+          {% for page in lab_pages if page.address is defined %}
               iifname "{{ lan_bridge }}" tcp dport {{ page.lan_port }} dnat ip to {{ page.address }}:{{ page.port }}
           {% endfor %}
               iifname "{{ lan_bridge }}" tcp dport {{ keystone_lan_port }} dnat ip to {{ openstack_ips.api }}:{{ openstack_ports.identity }}
@@ -83,7 +83,7 @@
     - name: Save the web pages
       ansible.builtin.copy:
         dest: "{{ services_file }}"
-        content: "{{ {'machine': inventory_hostname, 'pages': web_pages} | to_nice_json }}\n"
+        content: "{{ {'machine': inventory_hostname, 'pages': lab_pages} | to_nice_json }}\n"
         mode: "0600"
       delegate_to: localhost
       connection: local

@@ -1,0 +1,17 @@
+# Written by nexus-opc-lab.
+secret:
+  enabled: true
+  create: false
+  hostMount: false
+  name: cloud-config
+  filename: cloud.conf
+# The storage classes are the lab's own: see storage.yaml.j2.
+storageClass:
+  enabled: false
+csi:
+  plugin:
+    volumes: []
+    volumeMounts:
+      - name: cloud-config
+        mountPath: /etc/config
+        readOnly: true

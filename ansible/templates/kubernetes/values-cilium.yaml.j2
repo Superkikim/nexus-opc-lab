@@ -1,0 +1,10 @@
+# Written by nexus-opc-lab.
+kubeProxyReplacement: true
+k8sServiceHost: {{ node.internal }}
+k8sServicePort: {{ kubernetes_api_port }}
+# The addresses of the pods, as Kubernetes shares them out between the nodes.
+ipam:
+  mode: kubernetes
+# The front door of the web applications.
+gatewayAPI:
+  enabled: true

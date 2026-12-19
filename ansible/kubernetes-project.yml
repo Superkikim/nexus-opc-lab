@@ -1,0 +1,128 @@
+# Give Kubernetes its own project in OpenStack, with its account and the
+# credential the cluster and OpenTofu use: they manage that project only. Then
+# describe the instances to create. See docs/steps/kubernetes.md.
+#
+# Hosts: the controller.
+#
+# Variables:
+#   vms_file                       the virtual machines, as OpenTofu created them
+#   kubernetes_dir                 local folder of the cluster
+#   controller_vm                  name of the controller
+#   kubernetes_openstack_password  password of the project's account
+#   machine_address                the machine's address on the local network
+#   admin_user                     the account that administers the instances
+#   ssh_public_key_file            the lab's SSH key
+#   description_file               the description of the machine (its DNS servers)
+
+- name: Give Kubernetes its project in OpenStack
+  hosts: "{{ controller_vm }}"
+  gather_facts: false
+  become: true
+  vars_files: [vars.yml]
+
+  vars:
+    kubernetes_project: kubernetes
+    access_file: "{{ kubernetes_dir }}/openstack.json"
+
+  tasks:
+    - name: Create the project, its account and its rights
+      ansible.builtin.shell: |
+        set -e
+        openstack project create --or-show --domain Default {{ kubernetes_project }} -f value -c id >/dev/null
+        openstack user create --or-show --domain Default --password "$PASSWORD" {{ kubernetes_project }} -f value -c id >/dev/null
+        openstack user set --password "$PASSWORD" {{ kubernetes_project }}
+        for role in member load-balancer_member; do
+            openstack role add --user {{ kubernetes_project }} --project {{ kubernetes_project }} "$role"
+        done
+        openstack quota set {% for name, value in kubernetes_quota.items() %}--{{ name }} {{ value }} {% endfor %}{{ kubernetes_project }}
+      environment:
+        PASSWORD: "{{ kubernetes_openstack_password }}"
+      changed_when: false
+      no_log: true
+
+    - name: Read where Keystone answers inside the lab
+      ansible.builtin.command: openstack endpoint list --service keystone --interface internal -f value -c URL
+      register: identity_endpoint
+      changed_when: false
+
+    - name: Look for the project's credential here
+      ansible.builtin.set_fact:
+        access: "{{ lookup('file', access_file, errors='ignore') | default('{}', true) | from_json }}"
+      no_log: true
+
+    # OpenStack only shows its secret when it creates it: it is kept here, and
+    # made again if it no longer works.
+    - name: Create the project's credential
+      ansible.builtin.shell: |
+        set -e
+        account() {
+            env -i OS_AUTH_URL={{ identity_endpoint.stdout }} OS_INTERFACE=internal OS_IDENTITY_API_VERSION=3 \
+                OS_USERNAME={{ kubernetes_project }} OS_PASSWORD="$PASSWORD" OS_PROJECT_NAME={{ kubernetes_project }} \
+                OS_USER_DOMAIN_NAME=Default OS_PROJECT_DOMAIN_NAME=Default {{ kolla_dir }}/bin/openstack "$@"
+        }
+        if [ -n "$ID" ] && env -i OS_AUTH_URL={{ identity_endpoint.stdout }} OS_INTERFACE=internal OS_IDENTITY_API_VERSION=3 \
+            OS_AUTH_TYPE=v3applicationcredential OS_APPLICATION_CREDENTIAL_ID="$ID" \
+            OS_APPLICATION_CREDENTIAL_SECRET="$SECRET" {{ kolla_dir }}/bin/openstack token issue >/dev/null 2>&1; then
+            exit 0
+        fi
+        account application credential delete {{ kubernetes_project }} >/dev/null 2>&1 || true
+        account application credential create {{ kubernetes_project }} -f json
+      environment:
+        PASSWORD: "{{ kubernetes_openstack_password }}"
+        ID: "{{ access.id | default('') }}"
+        SECRET: "{{ access.secret | default('') }}"
+      register: credential
+      changed_when: credential.stdout | length > 0
+      no_log: true
+
+    - name: Read the network that reaches the lab
+      ansible.builtin.command: openstack network show {{ instances_network }} -f value -c id
+      register: external_network
+      changed_when: false
+
+    - name: Read OpenStack's certificate
+      ansible.builtin.slurp:
+        src: /etc/kolla/certificates/cert.pem
+      register: openstack_certificate
+
+    # The local network, whose people reach the applications.
+    - name: Read the local network
+      ansible.builtin.shell: ip -4 route show dev {{ lan_bridge }} scope link | awk 'NR == 1 { print $1 }'
+      delegate_to: "{{ machine_address }}"
+      register: local_network
+      changed_when: false
+      failed_when: "'/' not in local_network.stdout"
+
+    - name: Save how to reach OpenStack, and what to create there
+      ansible.builtin.copy:
+        dest: "{{ item.dest }}"
+        content: "{{ item.content | to_nice_json }}\n"
+        mode: "0600"
+      loop:
+        - dest: "{{ access_file }}"
+          content:
+            auth_url: "{{ openstack_api }}:{{ openstack_ports.identity }}/v3"
+            id: "{{ (credential.stdout | from_json).id if credential.stdout else access.id }}"
+            secret: "{{ (credential.stdout | from_json).secret if credential.stdout else access.secret }}"
+            external_network_id: "{{ external_network.stdout }}"
+            ca: "{{ openstack_certificate.content | b64decode }}"
+        - dest: "{{ kubernetes_dir }}/cluster.tfvars.json"
+          content:
+            nodes: "{{ kubernetes_nodes }}"
+            flavors: "{{ openstack_flavors }}"
+            network: "{{ kubernetes_network }}"
+            external_network: "{{ instances_network }}"
+            image: "{{ openstack_image }}"
+            dns_servers: "{{ (lookup('file', description_file) | from_json).dns_servers }}"
+            admin_user: "{{ admin_user }}"
+            ssh_public_key: "{{ lookup('file', ssh_public_key_file) }}"
+            machine_address: "{{ internal_gateway }}"
+            client_networks: ["{{ internal_network }}", "{{ local_network.stdout }}"]
+            api_port: "{{ kubernetes_api_port }}"
+            node_ports: "{{ kubernetes_node_ports }}"
+      loop_control:
+        label: "{{ item.dest }}"
+      delegate_to: localhost
+      connection: local
+      become: false
+      no_log: true

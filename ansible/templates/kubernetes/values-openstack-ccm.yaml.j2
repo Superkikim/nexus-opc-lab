@@ -1,0 +1,9 @@
+# Written by nexus-opc-lab.
+# The pods' network is Cilium's: no routes to add in OpenStack.
+enabledControllers: [cloud-node, cloud-node-lifecycle, service]
+secret:
+  enabled: true
+  create: false
+  name: cloud-config
+cluster:
+  name: kubernetes

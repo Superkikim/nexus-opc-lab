@@ -1,0 +1,13 @@
+# Written by nexus-opc-lab: how the cluster asks OpenStack for disks and load balancers.
+[Global]
+auth-url = {{ access.auth_url }}
+application-credential-id = {{ access.id }}
+application-credential-secret = "{{ access.secret }}"
+ca-file = /etc/config/ca.pem
+
+[LoadBalancer]
+lb-provider = ovn
+lb-method = SOURCE_IP_PORT
+floating-network-id = {{ access.external_network_id }}
+subnet-id = {{ cluster.subnet_id }}
+create-monitor = false

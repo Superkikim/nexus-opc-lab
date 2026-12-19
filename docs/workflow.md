@@ -58,9 +58,7 @@ The first time, `./deploy` downloads nexus-seed, Ansible and OpenTofu into the p
 | 4 | [Install Ceph](steps/ceph.md) | Storage |
 | 5 | [Install OpenStack](steps/openstack.md) | A private cloud |
 | 6 | [Install monitoring](steps/monitoring.md) | One page shows how the lab is doing |
-| 7 | Install Kubernetes (planned) | Applications can be deployed |
-
-Steps without a link are not documented yet.
+| 7 | [Install Kubernetes](steps/kubernetes.md) (planned) | Applications can be deployed |
 
 ## What it asks you
 
@@ -144,12 +142,13 @@ The lab's web pages are on the machine's own address, each on its own port. **No
 | OpenStack | `https://<machine address>:7141` | `admin` |
 | Ceph | `https://<machine address>:8443` | `opc` |
 | Keycloak | `https://<machine address>:7143/admin/lab/console/` | `labadmin` |
+| Kubernetes (Headlamp) | `https://<machine address>:7145` | `labadmin` |
 
 Every page also accepts `labadmin`, through [single sign-on](steps/identity.md). The accounts above stay, for the day it is down.
 
 The report gives these addresses, with the machine's own, and the entry of [the vault](#passwords-and-keys) that holds each password. SSH to the virtual machines goes through the machine: see [Security](security.md#access).
 
-Some things are not reachable this way: OpenStack's command line and API from your computer, the console of an instance, and what runs in the instances. For these, open a tunnel through the machine, which only lasts as long as the command runs:
+Some things are not reachable this way: the command lines and APIs of OpenStack and Kubernetes from your computer, the console of an instance, and what runs in the instances. For these, open a tunnel through the machine, which only lasts as long as the command runs:
 
 ```sh
 ssh -F local_resources/data/ssh/config -D 1080 -N <machine address>

@@ -38,6 +38,9 @@ debian_image:
   url: https://cloud.debian.org/images/cloud/trixie/20261130-2678/debian-13-generic-amd64-20261130-2678.qcow2
   sha512: 34df5beb4e112480ee30c205083cc0890ca2b9f27471b15dcf183799c3c5a547ce0b5fa75fcf1447a353ba077a9da1fee2820ef147027a977c57ffc3f8fe7af0
 
+# Its name in OpenStack.
+openstack_image: debian
+
 # The virtual machines, as OpenTofu created them: vms_file, given by deploy.
 # Debian names their disks after their place in Proxmox VE, which OpenTofu chose.
 vms: "{{ lookup('file', vms_file) | from_json }}"
@@ -139,6 +142,8 @@ default_class: standard
 # OpenStack, the version of Kolla-Ansible that installs it, and its account in Ceph:
 # https://docs.openstack.org/releasenotes/kolla-ansible/
 openstack_release: "2026.1"
+# Where Kolla-Ansible and the openstack command are, on the controller.
+kolla_dir: /opt/kolla
 kolla_version: 22.2.0
 ceph_openstack_user: openstack
 
@@ -167,6 +172,12 @@ openstack_flavors:
 
 # Port of OpenStack's web interface, on its public address.
 horizon_port: 443
+
+# Where Keycloak's certificate is, on its virtual machine: the services trust it.
+identity_dir: /opt/identity
+sso_certificate_file: "{{ identity_dir }}/certificate/{{ machine_address }}/cert.pem"
+# The folder of the monitoring's containers, on its virtual machine.
+monitoring_dir: /opt/monitoring
 
 # Single sign-on: Keycloak, with its database. One instance, for a lab. Its realm
 # holds the accounts of people; the group of a person gives its rights.
@@ -209,6 +220,69 @@ proxmox_url: "https://{{ machine_address }}:{{ proxmox_port }}"
 # The name of single sign-on in the services: Proxmox VE's realm, which ends the
 # names of its groups there, and OpenStack's domain.
 sso_id: sso
+
+# Kubernetes, in OpenStack's instances: one control plane, and workers, in their
+# own project. See docs/steps/kubernetes.md.
+#   address  on the cluster's network    flavor  see openstack_flavors
+#   volume   the class of a volume to start from; without it, the disk is the
+#            instance's own, in the default class. The control plane's database
+#            (etcd) needs an SSD.
+kubernetes_prefix: 10.78.0
+kubernetes_network: "{{ kubernetes_prefix }}.0/24"
+kubernetes_nodes:
+  k8s-control: { role: control, address: "{{ kubernetes_prefix }}.11", flavor: medium, volume: fast }
+  k8s-worker1: { role: worker, address: "{{ kubernetes_prefix }}.21", flavor: large }
+  k8s-worker2: { role: worker, address: "{{ kubernetes_prefix }}.22", flavor: large }
+  k8s-worker3: { role: worker, address: "{{ kubernetes_prefix }}.23", flavor: large }
+# The front door of the web applications.
+kubernetes_front_door: { namespace: gateway, name: lab }
+# The addresses of the pods and of the services, inside the cluster.
+kubernetes_pod_network: 10.244.0.0/16
+kubernetes_service_network: 10.96.0.0/12
+kubernetes_api_port: 6443
+# Ports the services of type NodePort and LoadBalancer use on the nodes.
+kubernetes_node_ports: { first: 30000, last: 32767 }
+# Seconds a node gives its pods to stop, and among them its own, when it shuts down.
+kubernetes_shutdown: { pods: 60, system: 20 }
+# What the project may use in OpenStack: more than its own nodes, for volumes and
+# load balancers.
+kubernetes_quota: { instances: 20, cores: 40, ram: 61440, volumes: 50, gigabytes: 1000 }
+
+# Versions: https://kubernetes.io/releases/ and each project's releases.
+kubernetes_version: 1.37.4
+kubernetes_minor: "{{ kubernetes_version.rsplit('.', 1)[0] }}"
+kubernetes_package: "{{ kubernetes_version }}-1.1"
+kubernetes_key_sha256: 7627818cf7bae52f9008c93e8b1f961f53dea11d40891778de216fb1b43be54d
+# containerd comes from Docker's repository: Debian's is too old for this Kubernetes.
+containerd_package: 2.4.3-1~debian.13~trixie
+containerd_key_sha256: 1500c1f56fa9e26b9b8f42452a553675796ade0807cdce11975eb98170b3a570
+helm_version: 4.3.3
+helm_sha256: 6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656
+# The front door's definitions (Gateway API), as Cilium's version expects them.
+gateway_api_version: 1.6.3
+gateway_api_sha256: 356c2b8e286a964dc20995435659ad1095386329974793af10bbfe3eff977fe5
+# The charts, installed with Helm: from where, and what they must be.
+kubernetes_charts:
+  cilium:
+    namespace: kube-system
+    url: https://helm.cilium.io/cilium-1.20.6.tgz
+    sha256: f7039072dc5b78e038aa6327deb37f6e74f9a0a659b9a2113e9616aab750d46a
+  openstack-ccm:
+    namespace: kube-system
+    url: https://github.com/kubernetes/cloud-provider-openstack/releases/download/openstack-cloud-controller-manager-2.37.1/openstack-cloud-controller-manager-2.37.1.tgz
+    sha256: 4ae1087addedf3d6efbcae2132c3cc27907a58ddb0645480d3438a8f56bf4deb
+  cinder-csi:
+    namespace: kube-system
+    url: https://github.com/kubernetes/cloud-provider-openstack/releases/download/openstack-cinder-csi-2.37.1/openstack-cinder-csi-2.37.1.tgz
+    sha256: 4a176fb5b5024d8cf609225ecf5a25624afb026c01ab9c05846f8e998736dcba
+  headlamp:
+    namespace: headlamp
+    url: https://github.com/kubernetes-sigs/headlamp/releases/download/headlamp-helm-0.46.0/headlamp-0.46.0.tgz
+    sha256: faa471a8c5c55125b3dceed1cf73000e1ced18f07e2088e5e12e75292fb9ae62
+
+# The machine's address of the cluster's front door, once it exists: deploy gives
+# the file that holds it.
+kubernetes_gateway: "{{ lookup('file', kubernetes_gateway_file, errors='ignore') | default('', true) }}"
 
 # The web pages of the lab, for people. The local network reaches each one on the
 # machine's own address, on its own port: the machine passes the connection on.
@@ -265,6 +339,17 @@ web_pages:
     path: "/admin/{{ sso_realm }}/console/"
     user: "{{ sso_user }}"
     password: sso_password
+  - id: kubernetes
+    title: Kubernetes
+    what: The applications, seen with Headlamp
+    icon: "\u2638\uFE0F"
+    address: "{{ kubernetes_gateway }}"
+    port: 443
+    lan_port: "{{ kubernetes_lan_port }}"
+    user: "{{ sso_user }}"
+    password: sso_password
+# Those that exist: Kubernetes' only once it is installed.
+lab_pages: "{{ web_pages if kubernetes_gateway else web_pages | rejectattr('id', 'equalto', 'kubernetes') | list }}"
 
 # Monitoring: its versions, where it receives metrics and logs, and the dashboard
 # of the servers.

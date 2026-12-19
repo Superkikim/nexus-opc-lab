@@ -1,0 +1,37 @@
+# Written by nexus-opc-lab: how the control plane is made.
+apiVersion: kubeadm.k8s.io/v1beta4
+kind: InitConfiguration
+localAPIEndpoint:
+  advertiseAddress: {{ node.internal }}
+  bindPort: {{ kubernetes_api_port }}
+# Cilium does kube-proxy's work.
+skipPhases: [addon/kube-proxy]
+---
+apiVersion: kubeadm.k8s.io/v1beta4
+kind: ClusterConfiguration
+kubernetesVersion: v{{ kubernetes_version }}
+controlPlaneEndpoint: "{{ node.internal }}:{{ kubernetes_api_port }}"
+networking:
+  podSubnet: {{ kubernetes_pod_network }}
+  serviceSubnet: {{ kubernetes_service_network }}
+apiServer:
+  # Also reached on its address in the lab, through the machine.
+  certSANs: ["{{ node.internal }}", "{{ node.address }}"]
+  extraArgs:
+    - name: authentication-config
+      value: {{ auth_dir }}/authentication.yaml
+  extraVolumes:
+    - name: authentication
+      hostPath: {{ auth_dir }}
+      mountPath: {{ auth_dir }}
+      readOnly: true
+controllerManager:
+  extraArgs:
+    - name: cloud-provider
+      value: external
+---
+apiVersion: kubelet.config.k8s.io/v1beta1
+kind: KubeletConfiguration
+# At a shutdown, a node stops its pods before it stops: see docs/power.md.
+shutdownGracePeriod: {{ kubernetes_shutdown.pods }}s
+shutdownGracePeriodCriticalPods: {{ kubernetes_shutdown.system }}s

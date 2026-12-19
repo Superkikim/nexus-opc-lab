@@ -12,6 +12,10 @@ Why the lab is built this way.
 | Browsers and servers use different addresses for single sign-on | Your browser is outside the lab and reaches Keycloak through the machine. The servers are inside it: they call Keycloak directly, so nothing goes out and comes back. Keycloak answers each with the addresses that suit it. |
 | The services keep their own administrators | Single sign-on is one more thing that can fail, and you must still get in to repair it. |
 | Keycloak has its own virtual machine | A full disk or memory in the monitoring must not block every login, and the accounts should not sit next to what receives data from every server. |
+| Kubernetes runs on OpenStack instances, made with kubeadm | It uses the cloud as a real one does: instances, load balancers and volumes on request. kubeadm is the project's own installer. |
+| One control plane, three workers | All run on one machine: more control planes would not make the lab survive it. Three workers are enough to empty one and see applications move. |
+| Octavia uses its OVN driver | No virtual machine per load balancer, which a single machine could not afford. It balances TCP and UDP; Cilium handles HTTP. |
+| Kubernetes has its own OpenStack project | Its credential, which is in the cluster, cannot touch anything else. |
 | A single machine | A lab should fit on one computer. Ceph survives the loss of one of its nodes, but nothing survives the loss of the machine. |
 | The machine is dedicated to the lab | All its disks can be used, with nothing to preserve and no risk of erasing the wrong one. |
 | Only the system is mirrored on the SSDs | Ceph keeps its own copies: mirroring its part would waste space and write everything twice. The price: losing an SSD also loses the HDDs whose journal it holds, and Ceph may have to be rebuilt. |
@@ -56,6 +60,8 @@ Where the waits are:
 | OpenStack's network card | its name, up | `ansible/openstack.yml` |
 | Kolla-Ansible | its task, its log, containers and disks of both virtual machines | `ansible/openstack.yml` |
 | Monitoring | containers, each service; sources known, then up | `ansible/monitoring.yml` |
+| Kubernetes' instances | ping, SSH server; cloud-init | `ansible/kubernetes.yml` |
+| Kubernetes | API, nodes joined and ready, known by OpenStack, pods; front door's address, Headlamp; metrics | `ansible/kubernetes.yml` |
 | A service starts with the machine | host, port, answer | `ansible/files/wait-for` |
 
 Kolla-Ansible is followed by what it changes, not by stages: each of its steps is one long command.

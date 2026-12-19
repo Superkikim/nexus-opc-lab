@@ -97,7 +97,6 @@
     instances_interface: eth1
     # What OpenStack needs to know single sign-on.
     federation_dir: /etc/kolla/federation
-    kolla_dir: /opt/kolla
     inventory_file: /etc/kolla/inventory
     # This file exists once OpenStack is installed with its current configuration.
     openstack_installed: /etc/kolla/nexus-opc-lab
@@ -284,7 +283,7 @@
 
     - name: Read single sign-on's certificate
       ansible.builtin.slurp:
-        src: /opt/identity/certificate/{{ machine_address }}/cert.pem
+        src: "{{ sso_certificate_file }}"
       delegate_to: "{{ identity_vm }}"
       register: sso_certificate
 
@@ -541,9 +540,9 @@
         fi
         openstack role add --group {{ group }} --group-domain {{ sso_id }} --project admin {{ role }}
         {% endfor %}
-        if [ "$(openstack image show -f value -c status debian 2>/dev/null)" != active ]; then
+        if [ "$(openstack image show -f value -c status {{ openstack_image }} 2>/dev/null)" != active ]; then
             # An interrupted run may have left half an image.
-            openstack image delete debian 2>/dev/null || true
+            openstack image delete {{ openstack_image }} 2>/dev/null || true
             cd /var/tmp
             # Stop if the download stalls for a minute.
             retry python3 -c 'import shutil, sys, urllib.request; shutil.copyfileobj(urllib.request.urlopen(sys.argv[1], timeout=60), open(sys.argv[2], "wb"))' \
@@ -551,7 +550,7 @@
             echo "{{ debian_image.sha512 }}  debian.qcow2" | sha512sum -c
             qemu-img convert -O raw debian.qcow2 debian.raw
             timeout 1800 openstack image create --public --disk-format raw --file debian.raw \
-                --property hw_disk_bus=scsi --property hw_scsi_model=virtio-scsi --property os_distro=debian debian
+                --property hw_disk_bus=scsi --property hw_scsi_model=virtio-scsi --property os_distro=debian {{ openstack_image }}
             rm debian.qcow2 debian.raw
         fi
       changed_when: false

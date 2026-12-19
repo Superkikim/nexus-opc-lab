@@ -1,0 +1,25 @@
+# Written by nexus-opc-lab.
+# Each person sees what their own rights allow: Headlamp has none of its own.
+clusterRoleBinding:
+  create: false
+config:
+  oidc:
+    clientID: {{ kubernetes_client }}
+    clientSecret: "{{ kubernetes_client_secret }}"
+    # Where Headlamp reads Keycloak's description, inside the lab, and the name
+    # the tokens carry, which is the browsers'.
+    issuerURL: {{ sso_internal_issuer }}
+    validatorIssuerURL: {{ sso_issuer }}
+    callbackURL: {{ kubernetes_callback_url }}
+    scopes: profile,email
+    usePKCE: true
+  extraArgs:
+    - -oidc-ca-file=/lab/sso.pem
+volumes:
+  - name: sso
+    configMap:
+      name: single-sign-on
+volumeMounts:
+  - name: sso
+    mountPath: /lab
+    readOnly: true

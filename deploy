@@ -3,8 +3,8 @@
 # Deploy the lab on one machine. See docs/workflow.md.
 #
 # For now: boots the machine with nexus-seed, installs Debian and Proxmox VE,
-# creates the virtual machines, then installs single sign-on, Ceph, OpenStack and
-# monitoring.
+# creates the virtual machines, then installs single sign-on, Ceph, OpenStack,
+# monitoring and Kubernetes.
 # ALL the disks of the machine are erased.
 
 set -euo pipefail
@@ -30,7 +30,7 @@ readonly LOG=/var/log/lab-install.log
 readonly RESTART_MARK=/run/lab-restarting
 
 # The steps of the installation, numbered as in docs/workflow.md.
-readonly LAST_STEP=6
+readonly LAST_STEP=7
 
 # The machine's name, unless --name gives another one.
 readonly DEFAULT_NAME=nexus-opc-lab
@@ -205,6 +205,11 @@ token_file="$tofu_dir/token"                # OpenTofu's access to Proxmox VE
 vms_file="$tofu_dir/vms.json"               # the virtual machines, as OpenTofu made them
 openstack_dir="$DATA_DIR/openstack"         # how to reach OpenStack
 services_file="$DATA_DIR/services.json"     # the web pages of the lab
+kubernetes_dir="$DATA_DIR/kubernetes"       # the cluster: its access, and OpenTofu's state
+kubernetes_nodes="$kubernetes_dir/nodes.json"
+kubernetes_gateway="$kubernetes_dir/gateway" # the address of its front door
+kubernetes_ssh="$ssh_dir/kubernetes"        # its nodes, and their host keys
+kubernetes_known_hosts="$ssh_dir/known_hosts_kubernetes"
 
 # The lab's own SSH key: the one of nexus-seed only serves to install.
 # The machine's host key is recorded under one name, as its address can change.
@@ -214,8 +219,9 @@ if [ ! -f "$ssh_key" ]; then
     ssh-keygen -q -t ed25519 -N '' -C nexus-opc-lab -f "$ssh_key"
 fi
 cat >"$lab_ssh" <<EOF
-# The virtual machines, once created.
+# The virtual machines, and Kubernetes' nodes, once created.
 Include "$vms_ssh"
+Include "$kubernetes_ssh"
 
 Host *
     User $ADMIN_USER
@@ -480,6 +486,8 @@ playbook() {
         admin_user "$ADMIN_USER" proxmox_port "$PROXMOX_PORT" ceph_port "$CEPH_PORT" \
         controller_vm "$CONTROLLER_VM" compute_vm "$COMPUTE_VM" monitoring_vm "$MONITORING_VM" \
         identity_vm "$IDENTITY_VM" sso_user "$SSO_USER" machine_address "${address:-}" \
+        kubernetes_dir "$kubernetes_dir" kubernetes_nodes_file "$kubernetes_nodes" \
+        kubernetes_gateway_file "$kubernetes_gateway" kubernetes_control_vm "${kubernetes_control:-}" \
         download_tries "$DOWNLOAD_TRIES" download_pause "$DOWNLOAD_PAUSE")"
     scripts/progress "$1" "$2" "${hosts%%,*}" "$LOG" &
     progress=$!
@@ -572,7 +580,8 @@ if [ "$state" != installed ]; then
     step 1 "Debian and Proxmox VE"
     playbook "$seed_ssh" "$SEED_USER" debian.yml
     # The virtual machines of a previous installation were erased.
-    rm -rf "$tofu_dir" "$openstack_dir" "$vms_ssh" "$vms_known_hosts"
+    rm -rf "$tofu_dir" "$openstack_dir" "$vms_ssh" "$vms_known_hosts" \
+        "$kubernetes_dir" "$kubernetes_ssh" "$kubernetes_known_hosts"
     mkdir "$tofu_dir"
     printf '\nThe machine restarts on Debian. This takes a few minutes.\n'
     address="$(cat "$address_file")"
@@ -696,6 +705,73 @@ playbook "$lab_ssh" "$ADMIN_USER" openstack.yml "$CONTROLLER_VM,$COMPUTE_VM,${ce
 step 6 "Monitoring"
 playbook "$lab_ssh" "$ADMIN_USER" monitoring.yml "$MONITORING_VM,$vms,$address"
 
+# --- Step 7: install Kubernetes --------------------------------------------------
+
+step 7 "Kubernetes"
+mkdir -p "$kubernetes_dir"
+playbook "$lab_ssh" "$ADMIN_USER" kubernetes-project.yml "$CONTROLLER_VM"
+
+# OpenTofu talks to OpenStack through SSH: its API is inside the lab. It is
+# prepared first: its download does not go that way.
+export TF_DATA_DIR="$PWD/$tofu_home/data-kubernetes"
+tofu_kubernetes() {
+    "$tofu_home/tofu" -chdir=opentofu/kubernetes "$@"
+}
+retry tofu_kubernetes init -input=false -reconfigure -backend-config="path=$kubernetes_dir/terraform.tfstate" >/dev/null ||
+    die "cannot prepare OpenTofu."
+port="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
+ssh -f -N -M -S "$tunnel" -F "$lab_ssh" -o BatchMode=yes -o ExitOnForwardFailure=yes \
+    -D "127.0.0.1:$port" "$address" || die "cannot reach OpenStack through SSH."
+
+printf '\nCreating the instances of Kubernetes (a few minutes)...\n'
+# The project's credential: nothing outside the project can be touched with it.
+credential() {
+    python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$kubernetes_dir/openstack.json" "$1"
+}
+credential ca >"$sockets/openstack-ca.pem"
+create_instances() {
+    HTTPS_PROXY="socks5://127.0.0.1:$port" NO_PROXY="" \
+        OS_AUTH_URL="$(credential auth_url)" OS_AUTH_TYPE=v3applicationcredential \
+        OS_APPLICATION_CREDENTIAL_ID="$(credential id)" OS_APPLICATION_CREDENTIAL_SECRET="$(credential secret)" \
+        OS_CACERT="$sockets/openstack-ca.pem" \
+        tofu_kubernetes apply -input=false -auto-approve -no-color -var-file="$kubernetes_dir/cluster.tfvars.json" |
+        tee -a "$applied" |
+        sed -n -E '/(Creating|Still creating|Creation complete|Modifying|Modifications complete|Destroying|Destruction complete)/p; /^(Plan|Apply complete|No changes)/p'
+}
+: >"$applied"
+retry --tries "$APPLY_TRIES" create_instances || die "cannot create the instances of Kubernetes."
+tofu_kubernetes output -json cluster >"$kubernetes_nodes"
+close_tunnel
+
+# A new instance has a new SSH key, even if its name is not new.
+if [ -f "$kubernetes_known_hosts" ]; then
+    sed -n 's/.*openstack_compute_instance_v2\.node\["\(.*\)"\]: Creation complete.*/\1/p' "$applied" | while read -r node; do
+        ssh-keygen -q -R "$node" -f "$kubernetes_known_hosts" >/dev/null 2>&1 || true
+    done
+fi
+
+# Reach the nodes by name, through the machine.
+python3 - "$kubernetes_nodes" "$kubernetes_known_hosts" "$address" >"$kubernetes_ssh" <<'EOF'
+import json, sys
+
+path, known_hosts, machine = sys.argv[1:]
+for name, node in json.load(open(path))["nodes"].items():
+    print(f"""Host {name}
+    HostName {node["address"]}
+    HostKeyAlias {name}
+    ProxyJump {machine}
+    UserKnownHostsFile "{known_hosts}"
+    StrictHostKeyChecking accept-new
+""")
+EOF
+# The control plane first: its long tasks are the ones deploy shows.
+nodes="$(python3 -c 'import json, sys; nodes = json.load(open(sys.argv[1]))["nodes"]; print(",".join(sorted(nodes, key=lambda name: (nodes[name]["role"] != "control", name))))' "$kubernetes_nodes")"
+kubernetes_control="${nodes%%,*}"
+playbook "$lab_ssh" "$ADMIN_USER" kubernetes.yml "$nodes,$MONITORING_VM"
+
+# Its front door has an address: show it on the machine.
+playbook "$lab_ssh" "$ADMIN_USER" lan-access.yml
+
 # --- The end -------------------------------------------------------------------
 
 # How to reach the lab. Passwords are named, never shown.
@@ -718,6 +794,7 @@ access() {
     ssh -F "$lab_ssh" $address
     ssh -F "$lab_ssh" ${vms%%,*}
   Virtual machines: ${vms//,/, }
+  Kubernetes' nodes: ${nodes//,/, }
 EOF
     if [ -z "$ip" ]; then
         printf '  Reserve the address %s on your DHCP server, or use --ip.\n' "$address"

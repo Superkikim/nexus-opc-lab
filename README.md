@@ -28,7 +28,7 @@ The goal is an automated deployment, from bare metal to a Kubernetes cluster rea
 | 4 | Ceph storage cluster | Ansible | Available |
 | 5 | OpenStack cloud, using Ceph for storage | Kolla-Ansible | Available |
 | 6 | Monitoring with Prometheus, Loki and Grafana | Ansible | Available |
-| 7 | Kubernetes cluster, on OpenStack instances | OpenTofu, Ansible | Planned |
+| 7 | [Kubernetes cluster](docs/steps/kubernetes.md), on OpenStack instances | kubeadm, OpenTofu, Ansible | Planned |
 
 ## Built with
 
@@ -37,6 +37,8 @@ The goal is an automated deployment, from bare metal to a Kubernetes cluster rea
 - [OpenStack](https://www.openstack.org), installed with [Kolla-Ansible](https://docs.openstack.org/kolla-ansible/latest/)
 - [Keycloak](https://www.keycloak.org), with [PostgreSQL](https://www.postgresql.org)
 - [OpenTofu](https://opentofu.org) and [Ansible](https://www.ansible.com)
+- [Kubernetes](https://kubernetes.io), with [containerd](https://containerd.io), [Cilium](https://cilium.io), [Helm](https://helm.sh), [Headlamp](https://headlamp.dev) and the [OpenStack provider](https://github.com/kubernetes/cloud-provider-openstack)
+- [nginx](https://nginx.org)
 - [Prometheus](https://prometheus.io), [Loki](https://grafana.com/oss/loki/), [Grafana](https://grafana.com/oss/grafana/) with its [Business Text](https://grafana.com/grafana/plugins/marcusolsson-dynamictext-panel/) plugin, and [Alloy](https://grafana.com/docs/alloy/latest/)
 - [nexus-seed](https://github.com/Superkikim/nexus-seed)
 - [KeePass](https://keepass.info)'s format for the vault, with [pykeepass](https://github.com/libkeepass/pykeepass)

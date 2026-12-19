@@ -1,0 +1,16 @@
+# Written by nexus-opc-lab: what the groups of single sign-on may do.
+{% for group, role in {sso_groups.admins: 'cluster-admin', sso_groups.viewers: 'view'}.items() %}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ group }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ role }}
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: "{{ sso_id }}:{{ group }}"
+{% endfor %}

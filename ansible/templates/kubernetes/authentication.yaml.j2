@@ -1,0 +1,14 @@
+# Written by nexus-opc-lab. Who Kubernetes believes besides its own certificates:
+# Keycloak. Tokens carry the address browsers use; the keys are read inside the lab.
+apiVersion: apiserver.config.k8s.io/v1
+kind: AuthenticationConfiguration
+jwt:
+  - issuer:
+      url: {{ sso_issuer }}
+      discoveryURL: {{ sso_internal_issuer }}/.well-known/openid-configuration
+      certificateAuthority: |
+        {{ sso_certificate.content | b64decode | indent(8) | trim }}
+      audiences: [{{ kubernetes_client }}]
+    claimMappings:
+      username: { claim: preferred_username, prefix: "{{ sso_id }}:" }
+      groups: { claim: groups, prefix: "{{ sso_id }}:" }

@@ -1,0 +1,631 @@
+# Install Kubernetes in the instances OpenTofu created: kubeadm, then what links
+# it to the lab. Cilium (network and front door), OpenStack's controller and disk
+# driver, Headlamp (web interface), and the monitoring's agent.
+# See docs/steps/kubernetes.md.
+#
+# Hosts: the nodes, the control plane first, and the monitoring virtual machine.
+# Others are asked things.
+#
+# Variables:
+#   vms_file                  the virtual machines, as OpenTofu created them
+#   kubernetes_dir            local folder of the cluster
+#   kubernetes_nodes_file     the nodes, as OpenTofu created them
+#   kubernetes_gateway_file   local file where to save the front door's address
+#   kubernetes_control_vm     name of the control plane
+#   controller_vm             name of OpenStack's controller
+#   monitoring_vm             name of the monitoring virtual machine
+#   identity_vm               name of the single sign-on virtual machine
+#   machine_address           the machine's address on the local network
+#   log                       log of the long tasks
+#   kubernetes_client_secret  what Headlamp shows to single sign-on
+#   push_password             password of the monitoring entry that only receives
+
+- name: Wait until the nodes are there
+  hosts: "all:!{{ monitoring_vm }}"
+  gather_facts: false
+  vars_files: [vars.yml]
+
+  vars:
+    cluster: "{{ lookup('file', kubernetes_nodes_file) | from_json }}"
+    node: "{{ cluster.nodes[inventory_hostname] }}"
+
+  tasks:
+    # Seen from the machine, until their SSH server answers.
+    - name: Wait until each node answers on the network
+      block:
+        - name: Wait until its SSH server answers
+          ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+          args:
+            executable: /bin/bash
+          delegate_to: "{{ machine_address }}"
+          become: true
+          changed_when: false
+          vars:
+            watch_what: "Instance {{ inventory_hostname }}"
+            watch_stages:
+              - name: it answers on the network
+                check: |
+                  echo "no ping from {{ node.address }}"
+                  ping -c 1 -W 2 {{ node.address }} >/dev/null
+                diagnose: |
+                  ip route get {{ node.address }}
+                  ip neigh show {{ node.address }}
+              - name: its SSH server answers
+                check: |
+                  echo "no connection to port 22 yet"
+                  timeout 3 bash -c 'exec 3<>/dev/tcp/{{ node.address }}/22' 2>/dev/null
+                diagnose: |
+                  ping -c 3 -W 2 {{ node.address }}
+            watch_stall: 300
+            watch_limit: 900
+      rescue:
+        - name: Read what OpenStack says of the instance
+          ansible.builtin.shell: |
+            openstack server show {{ inventory_hostname }}
+            openstack console log show --lines 40 {{ inventory_hostname }}
+          delegate_to: "{{ controller_vm }}"
+          become: true
+          register: instance
+          changed_when: false
+
+        - name: Stop here
+          ansible.builtin.fail:
+            msg: "{{ inventory_hostname }} does not answer.\n{{ instance.stdout }}"
+
+    - name: Wait until their first configuration is done
+      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      args:
+        executable: /bin/bash
+      become: true
+      changed_when: false
+      vars:
+        watch_what: "First start of {{ inventory_hostname }}"
+        watch_stages:
+          - name: cloud-init is done
+            check: |
+              cloud-init status --long 2>&1 | head -n 4 | tr '\n' ' '
+              cloud-init status 2>/dev/null | grep -qE 'status: (done|degraded)'
+            broken: |
+              cloud-init status 2>/dev/null | grep -q 'status: error' && cloud-init status --long
+            diagnose: |
+              tail -n 40 /var/log/cloud-init-output.log
+        watch_stall: 300
+        watch_limit: 900
+
+- name: Install Kubernetes' software
+  hosts: "all:!{{ monitoring_vm }}"
+  gather_facts: false
+  become: true
+  vars_files: [vars.yml]
+
+  vars:
+    cluster: "{{ lookup('file', kubernetes_nodes_file) | from_json }}"
+    node: "{{ cluster.nodes[inventory_hostname] }}"
+    keyrings: /etc/apt/keyrings
+
+  tasks:
+    - name: Let the node route its pods' traffic
+      ansible.builtin.copy:
+        dest: /etc/sysctl.d/99-lab-kubernetes.conf
+        content: "net.ipv4.ip_forward = 1\n"
+        mode: "0644"
+      register: forwarding
+
+    - name: Apply this setting
+      ansible.builtin.command: sysctl --system
+      when: forwarding is changed
+      changed_when: true
+
+    - name: Create the folder of the repositories' keys
+      ansible.builtin.file:
+        path: "{{ keyrings }}"
+        state: directory
+        mode: "0755"
+
+    - name: Trust the repositories of Kubernetes and containerd
+      ansible.builtin.get_url:
+        url: "{{ item.url }}"
+        checksum: "sha256:{{ item.sha256 }}"
+        dest: "{{ keyrings }}/{{ item.name }}.asc"
+        mode: "0644"
+      loop:
+        - name: kubernetes
+          url: "https://pkgs.k8s.io/core:/stable:/v{{ kubernetes_minor }}/deb/Release.key"
+          sha256: "{{ kubernetes_key_sha256 }}"
+        - name: docker
+          url: https://download.docker.com/linux/debian/gpg
+          sha256: "{{ containerd_key_sha256 }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: download
+      until: download is succeeded
+      retries: "{{ download_retries }}"
+      delay: "{{ download_pause }}"
+
+    - name: Add these repositories
+      ansible.builtin.copy:
+        dest: "/etc/apt/sources.list.d/{{ item.name }}.list"
+        content: "deb [signed-by={{ keyrings }}/{{ item.name }}.asc] {{ item.source }}\n"
+        mode: "0644"
+      loop:
+        - { name: kubernetes, source: "https://pkgs.k8s.io/core:/stable:/v{{ kubernetes_minor }}/deb/ /" }
+        - { name: docker, source: "https://download.docker.com/linux/debian trixie stable" }
+      loop_control:
+        label: "{{ item.name }}"
+      register: repositories
+
+    - name: Install containerd and Kubernetes (a few minutes)
+      ansible.builtin.apt:
+        name:
+          - "containerd.io={{ containerd_package }}"
+          - "kubelet={{ kubernetes_package }}"
+          - "kubeadm={{ kubernetes_package }}"
+          - "kubectl={{ kubernetes_package }}"
+          # Cilium uses it for its front door.
+          - iptables
+        update_cache: true
+        cache_valid_time: "{{ 0 if repositories is changed else apt_cache_time }}"
+        allow_change_held_packages: true
+        lock_timeout: "{{ apt_lock_timeout }}"
+      register: download
+      until: download is succeeded
+      retries: "{{ download_retries }}"
+      delay: "{{ download_pause }}"
+
+    # Versions only change with vars.yml.
+    - name: Hold their versions
+      ansible.builtin.dpkg_selections:
+        name: "{{ item }}"
+        selection: hold
+      loop: [containerd.io, kubelet, kubeadm, kubectl]
+
+    # Its package turns Kubernetes' interface off.
+    - name: Configure containerd for Kubernetes
+      ansible.builtin.shell: |
+        set -e
+        new=$(mktemp)
+        pause=$(kubeadm config images list --kubernetes-version v{{ kubernetes_version }} | grep /pause:)
+        containerd config default |
+            sed -e 's/SystemdCgroup = false/SystemdCgroup = true/' -e "s#\(sandbox = \).*pause.*#\1'$pause'#" >"$new"
+        grep -q 'SystemdCgroup = true' "$new" || { echo "containerd's configuration has another format." >&2; exit 1; }
+        if cmp -s "$new" /etc/containerd/config.toml; then
+            rm "$new"
+        else
+            install -m 644 "$new" /etc/containerd/config.toml
+            rm "$new"
+            systemctl restart containerd
+            echo changed
+        fi
+      register: containerd
+      changed_when: "'changed' in containerd.stdout_lines"
+
+    - name: Tell the kubelet that OpenStack is around it
+      ansible.builtin.copy:
+        dest: /etc/default/kubelet
+        content: "KUBELET_EXTRA_ARGS=--cloud-provider=external\n"
+        mode: "0644"
+
+    - name: Start containerd and the kubelet with the node
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        enabled: true
+        state: started
+      loop: [containerd, kubelet]
+
+    # The node may not read the lab's metrics and logs: it only sends them.
+    - name: Read the certificate of the monitoring
+      ansible.builtin.slurp:
+        src: "{{ monitoring_dir }}/certificate/cert.pem"
+      delegate_to: "{{ monitoring_vm }}"
+      register: monitoring_certificate
+
+    - name: Send its metrics and logs to the monitoring
+      ansible.builtin.include_tasks: tasks/agent.yml
+      vars:
+        agent_pushes: true
+        push_certificate: "{{ monitoring_certificate.content | b64decode }}"
+
+- name: Make the control plane
+  hosts: "{{ kubernetes_control_vm }}"
+  gather_facts: false
+  become: true
+  vars_files: [vars.yml]
+
+  vars:
+    cluster: "{{ lookup('file', kubernetes_nodes_file) | from_json }}"
+    node: "{{ cluster.nodes[inventory_hostname] }}"
+    auth_dir: /etc/kubernetes/lab
+    kubeadm_config: /root/kubeadm.yaml
+
+  tasks:
+    - name: Create the folder of who Kubernetes believes
+      ansible.builtin.file:
+        path: "{{ auth_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Read single sign-on's certificate
+      ansible.builtin.slurp:
+        src: "{{ sso_certificate_file }}"
+      delegate_to: "{{ identity_vm }}"
+      register: sso_certificate
+
+    # Kubernetes reads it again by itself when it changes.
+    - name: Let Kubernetes believe single sign-on
+      ansible.builtin.template:
+        src: kubernetes/authentication.yaml.j2
+        dest: "{{ auth_dir }}/authentication.yaml"
+        mode: "0644"
+
+    - name: Write how the control plane is made
+      ansible.builtin.template:
+        src: kubernetes/kubeadm.yaml.j2
+        dest: "{{ kubeadm_config }}"
+        mode: "0600"
+
+    - name: Make the control plane (a few minutes)
+      ansible.builtin.shell: |
+        {{ log_task }}
+        [ -e /etc/kubernetes/admin.conf ] && exit 0
+        # An attempt that stopped half-way.
+        [ ! -e /etc/kubernetes/manifests/kube-apiserver.yaml ] || kubeadm reset -f
+        retry kubeadm config images pull --config {{ kubeadm_config }}
+        kubeadm init --config {{ kubeadm_config }} || { kubeadm reset -f; exit 1; }
+        echo changed >&3
+      register: init
+      changed_when: "'changed' in init.stderr_lines"
+
+- name: Join the workers
+  hosts: "all:!{{ monitoring_vm }}:!{{ kubernetes_control_vm }}"
+  gather_facts: false
+  become: true
+  vars_files: [vars.yml]
+
+  tasks:
+    - name: Look for the node in the cluster
+      ansible.builtin.stat:
+        path: /etc/kubernetes/kubelet.conf
+      register: joined
+
+    - name: Let the node in
+      ansible.builtin.command: kubeadm token create --ttl 30m --print-join-command
+      delegate_to: "{{ kubernetes_control_vm }}"
+      register: join
+      when: not joined.stat.exists
+      changed_when: true
+      no_log: true
+
+    - name: Join the cluster (a few minutes)
+      ansible.builtin.shell: |
+        {{ log_task }}
+        # An attempt that stopped half-way.
+        [ ! -e /etc/kubernetes/pki/ca.crt ] || kubeadm reset -f
+        {{ join.stdout }} || { kubeadm reset -f; exit 1; }
+      when: not joined.stat.exists
+      changed_when: true
+      no_log: true
+
+- name: Link Kubernetes to the lab
+  hosts: "{{ kubernetes_control_vm }}"
+  gather_facts: false
+  become: true
+  vars_files: [vars.yml]
+
+  vars:
+    cluster: "{{ lookup('file', kubernetes_nodes_file) | from_json }}"
+    node: "{{ cluster.nodes[inventory_hostname] }}"
+    access: "{{ lookup('file', kubernetes_dir ~ '/openstack.json') | from_json }}"
+    work_dir: /opt/kubernetes
+    certificate_dir: "{{ work_dir }}/certificate/{{ machine_address }}"
+    kube_environment:
+      KUBECONFIG: /etc/kubernetes/admin.conf
+
+  tasks:
+    # --- The tools ---------------------------------------------------------
+
+    - name: Create the folders
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0700"
+      loop: ["{{ work_dir }}", "{{ certificate_dir }}"]
+
+    - name: Download Helm, the charts and the front door's definitions
+      ansible.builtin.get_url:
+        url: "{{ item.url }}"
+        checksum: "sha256:{{ item.sha256 }}"
+        dest: "{{ work_dir }}/{{ item.file | default(item.url | basename) }}"
+        mode: "0600"
+      loop: "{{ tools + (kubernetes_charts.values() | list) }}"
+      loop_control:
+        label: "{{ item.url | basename }}"
+      vars:
+        tools:
+          - url: "https://get.helm.sh/helm-v{{ helm_version }}-linux-amd64.tar.gz"
+            sha256: "{{ helm_sha256 }}"
+            file: helm.tar.gz
+          - url: "https://github.com/kubernetes-sigs/gateway-api/releases/download/v{{ gateway_api_version }}/standard-install.yaml"
+            sha256: "{{ gateway_api_sha256 }}"
+            file: gateway-api.yaml
+      register: download
+      until: download is succeeded
+      retries: "{{ download_retries }}"
+      delay: "{{ download_pause }}"
+
+    - name: Install Helm
+      ansible.builtin.unarchive:
+        src: "{{ work_dir }}/helm.tar.gz"
+        dest: /usr/local/bin
+        include: [linux-amd64/helm]
+        extra_opts: [--strip-components=1]
+        remote_src: true
+
+    # --- What the cluster needs to know ------------------------------------
+
+    - name: Add the front door's definitions
+      ansible.builtin.command: kubectl apply --server-side --force-conflicts -f {{ work_dir }}/gateway-api.yaml
+      environment: "{{ kube_environment }}"
+      register: definitions
+      changed_when: false
+
+    - name: Write how to ask OpenStack
+      ansible.builtin.copy:
+        dest: "{{ work_dir }}/{{ item.dest }}"
+        content: "{{ item.content }}"
+        mode: "0600"
+      loop:
+        - { dest: cloud.conf, content: "{{ lookup('template', 'kubernetes/cloud.conf.j2') }}" }
+        - { dest: ca.pem, content: "{{ access.ca }}" }
+      loop_control:
+        label: "{{ item.dest }}"
+      no_log: true
+
+    - name: Give it to the cluster
+      ansible.builtin.shell: |
+        set -o pipefail
+        kubectl create secret generic cloud-config --namespace kube-system --from-file=cloud.conf --from-file=ca.pem \
+            --dry-run=client -o yaml | kubectl apply -f -
+      args:
+        chdir: "{{ work_dir }}"
+        executable: /bin/bash
+      environment: "{{ kube_environment }}"
+      register: cloud_config
+      changed_when: "'unchanged' not in cloud_config.stdout"
+
+    - name: Write the charts' settings
+      ansible.builtin.template:
+        src: "kubernetes/values-{{ item }}.yaml.j2"
+        dest: "{{ work_dir }}/{{ item }}.yaml"
+        mode: "0600"
+      loop: "{{ kubernetes_charts | list }}"
+
+    # --- The charts --------------------------------------------------------
+
+    - name: Create Headlamp's namespace and the front door's
+      ansible.builtin.shell: |
+        for name in {{ kubernetes_charts.headlamp.namespace }} {{ kubernetes_front_door.namespace }}; do
+            kubectl get namespace "$name" >/dev/null 2>&1 || kubectl create namespace "$name"
+        done
+      environment: "{{ kube_environment }}"
+      changed_when: false
+
+    - name: Let Headlamp trust single sign-on
+      ansible.builtin.shell: |
+        set -o pipefail
+        kubectl create configmap single-sign-on --namespace {{ kubernetes_charts.headlamp.namespace }} \
+            --from-literal=sso.pem="$CERTIFICATE" --dry-run=client -o yaml | kubectl apply -f -
+      args:
+        executable: /bin/bash
+      environment: "{{ kube_environment | combine({'CERTIFICATE': sso_certificate.content | b64decode}) }}"
+      changed_when: false
+
+    - name: Install the charts
+      ansible.builtin.shell: |
+        {{ log_task }}
+        export KUBECONFIG=/etc/kubernetes/admin.conf
+        helm upgrade --install {{ item.key }} {{ work_dir }}/{{ item.value.url | basename }} \
+            --namespace {{ item.value.namespace }} --values {{ work_dir }}/{{ item.key }}.yaml
+      loop: "{{ kubernetes_charts | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+      changed_when: false
+
+    - name: Restart what reads how to ask OpenStack, if it changed
+      ansible.builtin.command: >-
+        kubectl rollout restart --namespace {{ kubernetes_charts['openstack-ccm'].namespace }}
+        daemonset/openstack-cloud-controller-manager deployment/openstack-cinder-csi-controllerplugin
+        daemonset/openstack-cinder-csi-nodeplugin
+      environment: "{{ kube_environment }}"
+      when: cloud_config is changed
+      changed_when: true
+
+    - name: Wait until the nodes and the network are ready (a few minutes)
+      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      args:
+        executable: /bin/bash
+      changed_when: false
+      vars:
+        watch_what: "Kubernetes"
+        watch_stages:
+          - name: its API answers
+            check: |
+              export KUBECONFIG=/etc/kubernetes/admin.conf
+              kubectl get --raw /readyz 2>&1 | tail -n 1
+            diagnose: |
+              crictl ps -a
+              journalctl -u kubelet --no-pager -n 30
+          - name: every node has joined
+            check: |
+              export KUBECONFIG=/etc/kubernetes/admin.conf
+              count=$(kubectl get nodes --no-headers 2>/dev/null | wc -l)
+              echo "$count of {{ kubernetes_nodes | length }} nodes"
+              [ "$count" -ge {{ kubernetes_nodes | length }} ]
+            diagnose: |
+              KUBECONFIG=/etc/kubernetes/admin.conf kubectl get nodes -o wide
+          - name: every node is ready
+            check: |
+              export KUBECONFIG=/etc/kubernetes/admin.conf
+              kubectl get nodes --no-headers | awk '{ printf "%s=%s ", $1, $2 }'
+              echo
+              ! kubectl get nodes --no-headers | awk '$2 != "Ready"' | grep -q .
+            diagnose: |
+              export KUBECONFIG=/etc/kubernetes/admin.conf
+              kubectl describe nodes | grep -A8 -E '^(Name|Conditions)'
+              kubectl get pods -n kube-system -o wide
+          - name: OpenStack's controller knows every node
+            check: |
+              export KUBECONFIG=/etc/kubernetes/admin.conf
+              unknown=$(kubectl get nodes -o jsonpath='{range .items[*]}{.metadata.name}={.spec.providerID}{"\n"}{end}' | grep '=$' | tr '\n' ' ')
+              echo "not yet known: ${unknown:-none}"
+              [ -z "$unknown" ]
+            diagnose: |
+              KUBECONFIG=/etc/kubernetes/admin.conf kubectl logs -n kube-system daemonset/openstack-cloud-controller-manager --tail 40
+          - name: every pod of the cluster is ready
+            check: |
+              export KUBECONFIG=/etc/kubernetes/admin.conf
+              waiting=$(kubectl get pods -A --no-headers | awk '{ split($3, r, "/"); if ($4 != "Completed" && ($4 != "Running" || r[1] != r[2])) print $2 "=" $4 }' | tr '\n' ' ')
+              echo "waiting: ${waiting:-none}"
+              [ -z "$waiting" ]
+            diagnose: |
+              export KUBECONFIG=/etc/kubernetes/admin.conf
+              kubectl get pods -A -o wide
+              kubectl get events -A --field-selector type=Warning --sort-by .lastTimestamp | tail -n 30
+        watch_stall: 300
+        watch_limit: 1800
+
+    # --- Storage, rights and the front door --------------------------------
+
+    - name: Make the front door's certificate
+      ansible.builtin.include_tasks: tasks/make-certificate.yml
+      vars:
+        certificate_name: Kubernetes
+        certificate_addresses: ["{{ machine_address }}"]
+
+    - name: Give it to the front door
+      ansible.builtin.shell: |
+        set -o pipefail
+        kubectl create secret tls lab-certificate --namespace {{ kubernetes_front_door.namespace }} --cert=cert.pem --key=key.pem \
+            --dry-run=client -o yaml | kubectl apply -f -
+      args:
+        chdir: "{{ certificate_dir }}"
+        executable: /bin/bash
+      environment: "{{ kube_environment }}"
+      changed_when: false
+
+    - name: Write the storage classes, the rights and the front door
+      ansible.builtin.template:
+        src: "kubernetes/{{ item }}.yaml.j2"
+        dest: "{{ work_dir }}/{{ item }}.yaml"
+        mode: "0600"
+      loop: &manifests [storage, rbac, gateway]
+
+    - name: Apply them
+      ansible.builtin.command: kubectl apply -f {{ work_dir }}/{{ item }}.yaml
+      loop: *manifests
+      environment: "{{ kube_environment }}"
+      register: applied
+      changed_when: "'created' in applied.stdout or 'configured' in applied.stdout"
+
+    - name: Wait until the front door answers (a few minutes)
+      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      args:
+        executable: /bin/bash
+      changed_when: false
+      vars:
+        watch_what: "The front door"
+        watch_stages:
+          - name: OpenStack gave it an address
+            check: |
+              export KUBECONFIG=/etc/kubernetes/admin.conf
+              address=$(kubectl get gateway {{ kubernetes_front_door.name }} -n {{ kubernetes_front_door.namespace }} -o jsonpath='{.status.addresses[0].value}')
+              echo "address: ${address:-none yet}"
+              [ -n "$address" ]
+            diagnose: |
+              export KUBECONFIG=/etc/kubernetes/admin.conf
+              kubectl describe gateway {{ kubernetes_front_door.name }} -n {{ kubernetes_front_door.namespace }}
+              kubectl describe service -n {{ kubernetes_front_door.namespace }}
+        watch_stall: 300
+        watch_limit: 900
+
+    - name: Read the front door's address
+      ansible.builtin.command: kubectl get gateway {{ kubernetes_front_door.name }} -n {{ kubernetes_front_door.namespace }} -o jsonpath={.status.addresses[0].value}
+      environment: "{{ kube_environment }}"
+      register: front_door
+      changed_when: false
+
+    # From the machine, as browsers come: through OpenStack's load balancer.
+    - name: Wait until Headlamp answers through the front door
+      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      args:
+        executable: /bin/bash
+      delegate_to: "{{ machine_address }}"
+      changed_when: false
+      vars:
+        watch_what: "Headlamp"
+        watch_stages:
+          - name: it answers through the front door
+            check: |
+              code=$(curl -ks --max-time 10 -o /dev/null -w '%{http_code}' https://{{ front_door.stdout }}/)
+              echo "HTTP $code from {{ front_door.stdout }}"
+              [ "$code" = 200 ]
+            diagnose: |
+              curl -kvs --max-time 10 -o /dev/null https://{{ front_door.stdout }}/
+              ip route get {{ front_door.stdout }}
+        watch_stall: 300
+        watch_limit: 900
+
+    - name: Read the administrator's access
+      ansible.builtin.slurp:
+        src: /etc/kubernetes/admin.conf
+      register: admin_conf
+      no_log: true
+
+    # Its API from your computer: through the tunnel of docs/workflow.md.
+    - name: Save the front door's address and the administrator's access
+      ansible.builtin.copy:
+        dest: "{{ item.dest }}"
+        content: "{{ item.content }}"
+        mode: "0600"
+      loop:
+        - { dest: "{{ kubernetes_gateway_file }}", content: "{{ front_door.stdout }}" }
+        - { dest: "{{ kubernetes_dir }}/kubeconfig", content: "{{ kubeconfig | to_nice_yaml }}" }
+      loop_control:
+        label: "{{ item.dest }}"
+      vars:
+        admin: "{{ admin_conf.content | b64decode | from_yaml }}"
+        server:
+          server: "https://{{ node.address }}:{{ kubernetes_api_port }}"
+          proxy-url: socks5://localhost:1080
+        kubeconfig: >-
+          {{ admin | combine({'clusters': [{'name': admin.clusters[0].name,
+             'cluster': admin.clusters[0].cluster | combine(server)}]}) }}
+      delegate_to: localhost
+      connection: local
+      become: false
+      no_log: true
+
+- name: Check that the nodes send their metrics
+  hosts: "{{ monitoring_vm }}"
+  gather_facts: false
+  become: true
+  vars_files: [vars.yml]
+
+  tasks:
+    - name: Wait for the metrics of the nodes
+      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      args:
+        executable: /bin/bash
+      changed_when: false
+      vars:
+        watch_what: "Metrics of Kubernetes"
+        watch_stages:
+          - name: every node sends its metrics
+            check: |
+              count=$(curl -s --max-time 10 'http://localhost:{{ prometheus_port }}/api/v1/query?query=up%7Bjob%3D%22kubernetes%22%7D' |
+                  python3 -c 'import json, sys; print(sum(r["value"][1] == "1" for r in json.load(sys.stdin)["data"]["result"]))')
+              echo "$count of {{ kubernetes_nodes | length }} nodes"
+              [ "$count" -ge {{ kubernetes_nodes | length }} ]
+            diagnose: |
+              cd {{ monitoring_dir }} && docker compose logs --no-color --tail 40 push
+        watch_stall: 180
+        watch_limit: 600

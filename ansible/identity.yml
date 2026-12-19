@@ -25,7 +25,6 @@
   vars_files: [vars.yml]
 
   vars:
-    identity_dir: /opt/identity
     certificate_dir: "{{ identity_dir }}/certificate/{{ machine_address }}"
     # The user in Keycloak's container.
     keycloak_uid: "1000"

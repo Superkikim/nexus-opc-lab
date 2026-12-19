@@ -295,7 +295,7 @@
     # form back: "ceph dashboard sso disable". See docs/steps/identity.md.
     - name: Read single sign-on's certificate
       ansible.builtin.slurp:
-        src: /opt/identity/certificate/{{ machine_address }}/cert.pem
+        src: "{{ sso_certificate_file }}"
       delegate_to: "{{ identity_vm }}"
       register: sso_certificate
       run_once: true
