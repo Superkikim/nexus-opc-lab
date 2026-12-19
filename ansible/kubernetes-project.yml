@@ -102,8 +102,8 @@
         - dest: "{{ access_file }}"
           content:
             auth_url: "{{ openstack_api }}:{{ openstack_ports.identity }}/v3"
-            id: "{{ (credential.stdout | from_json).id if credential.stdout else access.id }}"
-            secret: "{{ (credential.stdout | from_json).secret if credential.stdout else access.secret }}"
+            id: "{{ (credential.stdout | from_json).ID if credential.stdout else access.id }}"
+            secret: "{{ (credential.stdout | from_json).Secret if credential.stdout else access.secret }}"
             external_network_id: "{{ external_network.stdout }}"
             ca: "{{ openstack_certificate.content | b64decode }}"
         - dest: "{{ kubernetes_dir }}/cluster.tfvars.json"
