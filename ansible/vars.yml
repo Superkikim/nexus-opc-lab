@@ -249,7 +249,7 @@ kubernetes_shutdown: { pods: 60, system: 20 }
 kubernetes_quota: { instances: 20, cores: 40, ram: 61440, volumes: 50, gigabytes: 1000 }
 
 # Versions: https://kubernetes.io/releases/ and each project's releases.
-kubernetes_version: 1.37.4
+kubernetes_version: 1.36.8
 kubernetes_minor: "{{ kubernetes_version.rsplit('.', 1)[0] }}"
 kubernetes_package: "{{ kubernetes_version }}-1.1"
 kubernetes_key_sha256: 7627818cf7bae52f9008c93e8b1f961f53dea11d40891778de216fb1b43be54d
