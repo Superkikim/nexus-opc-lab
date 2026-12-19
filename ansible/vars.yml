@@ -195,10 +195,16 @@ grafana_lan_port: 7140
 horizon_lan_port: 7141
 # Keystone, OpenStack's identity service: browsers go through it to sign in.
 keystone_lan_port: 7144
+# Kubernetes' web pages: they all pass through its front door, the Gateway.
+kubernetes_lan_port: 7145
 grafana_url: "https://{{ machine_address }}:{{ grafana_lan_port }}"
 horizon_url: "https://{{ machine_address }}:{{ horizon_lan_port }}"
 keystone_url: "https://{{ machine_address }}:{{ keystone_lan_port }}"
 ceph_url: "https://{{ machine_address }}:{{ ceph_port }}"
+kubernetes_url: "https://{{ machine_address }}:{{ kubernetes_lan_port }}"
+# Where Keycloak sends browsers back to Headlamp, and Kubernetes' client there.
+kubernetes_callback_url: "{{ kubernetes_url }}/oidc-callback"
+kubernetes_client: kubernetes
 proxmox_url: "https://{{ machine_address }}:{{ proxmox_port }}"
 # The name of single sign-on in the services: Proxmox VE's realm, which ends the
 # names of its groups there, and OpenStack's domain.

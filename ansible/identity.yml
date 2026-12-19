@@ -14,6 +14,7 @@
 #   grafana_client_secret       what Grafana shows to Keycloak
 #   proxmox_client_secret       what Proxmox VE shows to Keycloak
 #   keystone_client_secret      what OpenStack shows to Keycloak
+#   kubernetes_client_secret    what Kubernetes' web interface shows to Keycloak
 #   machine_address             the machine's address on the local network
 #   proxmox_port                port of Proxmox VE's web interface
 
@@ -80,6 +81,7 @@
             LAB_GRAFANA_SECRET={{ grafana_client_secret }}
             LAB_PROXMOX_SECRET={{ proxmox_client_secret }}
             LAB_KEYSTONE_SECRET={{ keystone_client_secret }}
+            LAB_KUBERNETES_SECRET={{ kubernetes_client_secret }}
       register: secrets_files
       no_log: true
 

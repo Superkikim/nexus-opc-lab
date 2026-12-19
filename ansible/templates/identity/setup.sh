@@ -56,6 +56,7 @@ JSON
 client grafana "$LAB_GRAFANA_SECRET" '["[[ grafana_url ]]/login/generic_oauth", "[[ grafana_url ]]/login"]'
 client proxmox "$LAB_PROXMOX_SECRET" '["[[ proxmox_url ]]", "[[ proxmox_url ]]/*"]'
 client keystone "$LAB_KEYSTONE_SECRET" '["[[ keystone_url ]]/redirect_uri"]'
+client [[ kubernetes_client ]] "$LAB_KUBERNETES_SECRET" '["[[ kubernetes_callback_url ]]"]'
 
 # OpenStack also gets the name of the person as "username". Between Apache and
 # Keystone, a name with an underscore is lost, such as the usual
