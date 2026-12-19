@@ -1,9 +1,11 @@
+{% set pushes = agent_pushes | default(false) %}
+{% set server_kind = 'instance' if pushes else 'vm' if inventory_hostname in vms else 'machine' %}
 // Written by nexus-opc-lab. Sends the metrics and the logs of this server to the
 // monitoring virtual machine.
 
 // --- Metrics ---
 
-{% if inventory_hostname in vms %}
+{% if server_kind != 'machine' %}
 prometheus.exporter.unix "server" { }
 {% else %}
 // The machine also sends the description of its disks and network cards, which
@@ -21,17 +23,17 @@ discovery.relabel "server" {
 
 	rule {
 		target_label = "job"
-		replacement  = "server"
+		replacement  = "{{ 'kubernetes' if pushes else 'server' }}"
 	}
 
 	rule {
 		target_label = "role"
-		replacement  = "{{ 'vm' if inventory_hostname in vms else 'machine' }}"
+		replacement  = "{{ server_kind }}"
 	}
 
 	rule {
 		target_label = "cluster"
-		replacement  = "{{ metrics_cluster }}"
+		replacement  = "{{ 'kubernetes' if pushes else metrics_cluster }}"
 	}
 }
 
@@ -41,9 +43,22 @@ prometheus.scrape "server" {
 	forward_to      = [prometheus.remote_write.monitoring.receiver]
 }
 
+{% macro push_access() %}
+
+		basic_auth {
+			username      = "{{ push_user }}"
+			password_file = "{{ push_password_file }}"
+		}
+
+		tls_config {
+			ca_file = "{{ push_ca }}"
+		}
+{% endmacro %}
+{% set push_url = 'https://' ~ vms[monitoring_vm].address ~ ':' ~ push_port if pushes else '' %}
 prometheus.remote_write "monitoring" {
 	endpoint {
-		url = "http://{{ vms[monitoring_vm].address }}:{{ prometheus_port }}/api/v1/write"
+		url = "{{ push_url if pushes else 'http://' ~ vms[monitoring_vm].address ~ ':' ~ prometheus_port }}/api/v1/write"
+{{- push_access() if pushes else '' }}
 	}
 }
 
@@ -113,8 +128,40 @@ loki.relabel "openstack" {
 	}
 }
 
+{% if pushes %}
+// The logs of the pods, as the kubelet keeps them: their names are in their path.
+local.file_match "pods" {
+	path_targets = [{
+		__path__ = "/var/log/pods/*/*/*.log",
+		host     = constants.hostname,
+		source   = "kubernetes",
+	}]
+}
+
+loki.source.file "pods" {
+	targets    = local.file_match.pods.targets
+	forward_to = [loki.process.pods.receiver]
+}
+
+loki.process "pods" {
+	forward_to = [loki.write.monitoring.receiver]
+
+	stage.cri { }
+
+	stage.regex {
+		source     = "filename"
+		expression = "/var/log/pods/(?P<namespace>[^_]+)_(?P<pod>[^_]+)_[^/]+/(?P<service_name>[^/]+)/"
+	}
+
+	stage.labels {
+		values = { namespace = "", pod = "", service_name = "" }
+	}
+}
+
+{% endif %}
 loki.write "monitoring" {
 	endpoint {
-		url = "http://{{ vms[monitoring_vm].address }}:{{ loki_port }}/loki/api/v1/push"
+		url = "{{ push_url if pushes else 'http://' ~ vms[monitoring_vm].address ~ ':' ~ loki_port }}/loki/api/v1/push"
+{{- push_access() if pushes else '' }}
 	}
 }

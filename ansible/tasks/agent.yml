@@ -1,0 +1,80 @@
+# Alloy, the agent that sends the metrics and the logs of a server to the
+# monitoring virtual machine. See templates/monitoring/config.alloy.j2.
+#
+# Variables:
+#   agent_pushes  true on a server that may not read the lab's metrics and logs:
+#                 it sends them with a password, to the entry that only receives.
+#                 Then also: push_certificate (that entry's) and push_password
+
+- name: Look for the agent
+  ansible.builtin.command:
+    argv: [dpkg-query, -W, -f, "${Version}", alloy]
+  register: agent
+  changed_when: false
+  failed_when: false
+
+- name: Install the agent's package
+  when: agent.stdout != agent_package
+  block:
+    - name: Download the agent
+      ansible.builtin.get_url:
+        url: https://github.com/grafana/alloy/releases/download/v{{ alloy_version }}/alloy-{{ agent_package }}.amd64.deb
+        checksum: sha256:{{ alloy_sha256 }}
+        dest: "{{ agent_file }}"
+        mode: "0644"
+      register: download
+      until: download is succeeded
+      retries: "{{ download_retries }}"
+      delay: "{{ download_pause }}"
+
+    - name: Install the package
+      ansible.builtin.apt:
+        deb: "{{ agent_file }}"
+        lock_timeout: "{{ apt_lock_timeout }}"
+
+    - name: Remove the download
+      ansible.builtin.file:
+        path: "{{ agent_file }}"
+        state: absent
+
+- name: Give the agent what it needs to send with a password
+  when: agent_pushes | default(false)
+  ansible.builtin.copy:
+    dest: "{{ item.dest }}"
+    content: "{{ item.content }}"
+    owner: alloy
+    mode: "0600"
+  loop:
+    - { dest: "{{ push_ca }}", content: "{{ push_certificate }}" }
+    - { dest: "{{ push_password_file }}", content: "{{ push_password }}" }
+  loop_control:
+    label: "{{ item.dest }}"
+  register: agent_access
+  no_log: true
+
+- name: Create the folder of the agent's service
+  ansible.builtin.file:
+    path: /etc/systemd/system/alloy.service.d
+    state: directory
+    mode: "0755"
+
+# It may read all the logs, without being root.
+- name: Configure the agent
+  ansible.builtin.copy:
+    dest: "{{ item.dest }}"
+    content: "{{ item.content }}"
+    mode: "0644"
+  loop:
+    - { dest: "{{ agent_config }}", content: "{{ lookup('template', 'monitoring/config.alloy.j2') }}" }
+    - { dest: /etc/default/alloy, content: "CONFIG_FILE={{ agent_config }}\nCUSTOM_ARGS=--disable-reporting\nRESTART_ON_UPGRADE=true\n" }
+    - { dest: /etc/systemd/system/alloy.service.d/lab.conf, content: "[Service]\nAmbientCapabilities=CAP_DAC_READ_SEARCH\n" }
+  loop_control:
+    label: "{{ item.dest }}"
+  register: agent_configuration
+
+- name: Start the agent
+  ansible.builtin.systemd_service:
+    name: alloy
+    state: "{{ 'restarted' if agent_configuration is changed or agent_access is changed else 'started' }}"
+    enabled: true
+    daemon_reload: true

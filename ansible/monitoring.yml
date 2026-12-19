@@ -13,6 +13,7 @@
 #   identity_vm       name of the single sign-on virtual machine
 #   sso_user          the administrator of single sign-on
 #   grafana_client_secret  what Grafana shows to single sign-on
+#   push_password     password of the entry that only receives
 
 - name: Install Prometheus, Loki and Grafana
   hosts: "{{ monitoring_vm }}"
@@ -27,6 +28,8 @@
     # The users in the containers.
     grafana_uid: "472"
     exporter_uid: "65534"
+    # nginx's workers, which read the passwords.
+    nginx_uid: "101"
     # OpenStack's certificate, as the OpenStack exporter sees it.
     exporter_ca: /etc/openstack/ca.pem
     plugins_dir: "{{ monitoring_dir }}/grafana/plugins"
@@ -51,6 +54,7 @@
         - "{{ monitoring_dir }}/prometheus"
         - "{{ monitoring_dir }}/loki"
         - "{{ monitoring_dir }}/openstack"
+        - "{{ monitoring_dir }}/push"
         # Grafana complains if one is missing.
         - "{{ monitoring_dir }}/grafana/provisioning/alerting"
         - "{{ monitoring_dir }}/grafana/provisioning/dashboards"
@@ -95,6 +99,7 @@
         - { src: prometheus.yml, dest: prometheus/prometheus.yml }
         - { src: rules.yml, dest: prometheus/rules.yml }
         - { src: loki.yml, dest: loki/loki.yml }
+        - { src: push.conf, dest: push/push.conf }
         - { src: datasources.yml, dest: grafana/provisioning/datasources/lab.yml }
         - { src: dashboards.yml, dest: grafana/provisioning/dashboards/lab.yml }
       register: configuration
@@ -121,6 +126,7 @@
       loop:
         - { dest: openstack/clouds.yaml, content: "{{ clouds | to_nice_yaml }}", owner: "{{ exporter_uid }}" }
         - { dest: openstack/ca.pem, content: "{{ lookup('file', openstack_ca) }}\n", owner: "{{ exporter_uid }}" }
+        - { dest: push/users, content: "{{ push_user }}:{PLAIN}{{ push_password }}\n", owner: "{{ nginx_uid }}" }
         - { dest: grafana.env, content: "GF_SECURITY_ADMIN_PASSWORD={{ grafana_password }}\nGF_AUTH_GENERIC_OAUTH_CLIENT_SECRET={{ grafana_client_secret }}\n", owner: root }
       vars:
         clouds: "{{ lookup('file', openstack_clouds) | from_yaml | combine({'clouds': {cloud_name: {'cacert': exporter_ca}}}, recursive=true) }}"
@@ -247,6 +253,13 @@
             diagnose: |
               cd {{ compose_dir }} && docker compose logs --no-color --tail 40 loki
               curl -ksi --max-time 10 http://localhost:{{ loki_port }}/ready | head -n 20
+          - name: the entry that only receives asks for a password
+            check: |
+              code=$(curl -ks --max-time 10 -o /dev/null -w '%{http_code}' -X POST https://localhost:{{ push_port }}/api/v1/write)
+              echo "HTTP $code"
+              [ "$code" = 401 ]
+            diagnose: |
+              cd {{ compose_dir }} && docker compose logs --no-color --tail 40 push
           - name: Grafana is healthy
             check: |
               (cd {{ compose_dir }} && docker compose logs --no-color --tail 1 grafana | cut -c1-150)
@@ -286,72 +299,9 @@
   become: true
   vars_files: [vars.yml]
 
-  vars:
-    agent_file: /var/tmp/alloy.deb
-    # The version of its package, as dpkg shows it.
-    agent_package: "{{ alloy_version }}-1"
-    agent_config: /etc/alloy/config.alloy
-
   tasks:
-    # --- The agent ---------------------------------------------------------
-
-    - name: Look for the agent
-      ansible.builtin.command:
-        argv: [dpkg-query, -W, -f, "${Version}", alloy]
-      register: agent
-      changed_when: false
-      failed_when: false
-
     - name: Install the agent
-      when: agent.stdout != agent_package
-      block:
-        - name: Download the agent
-          ansible.builtin.get_url:
-            url: https://github.com/grafana/alloy/releases/download/v{{ alloy_version }}/alloy-{{ agent_package }}.amd64.deb
-            checksum: sha256:{{ alloy_sha256 }}
-            dest: "{{ agent_file }}"
-            mode: "0644"
-          register: download
-          until: download is succeeded
-          retries: "{{ download_retries }}"
-          delay: "{{ download_pause }}"
-
-        - name: Install the agent
-          ansible.builtin.apt:
-            deb: "{{ agent_file }}"
-            lock_timeout: "{{ apt_lock_timeout }}"
-
-        - name: Remove the download
-          ansible.builtin.file:
-            path: "{{ agent_file }}"
-            state: absent
-
-    - name: Create the folder of the agent's service
-      ansible.builtin.file:
-        path: /etc/systemd/system/alloy.service.d
-        state: directory
-        mode: "0755"
-
-    # It may read all the logs, without being root.
-    - name: Configure the agent
-      ansible.builtin.copy:
-        dest: "{{ item.dest }}"
-        content: "{{ item.content }}"
-        mode: "0644"
-      loop:
-        - { dest: "{{ agent_config }}", content: "{{ lookup('template', 'monitoring/config.alloy.j2') }}" }
-        - { dest: /etc/default/alloy, content: "CONFIG_FILE={{ agent_config }}\nCUSTOM_ARGS=--disable-reporting\nRESTART_ON_UPGRADE=true\n" }
-        - { dest: /etc/systemd/system/alloy.service.d/lab.conf, content: "[Service]\nAmbientCapabilities=CAP_DAC_READ_SEARCH\n" }
-      loop_control:
-        label: "{{ item.dest }}"
-      register: agent_configuration
-
-    - name: Start the agent
-      ansible.builtin.systemd_service:
-        name: alloy
-        state: "{{ 'restarted' if agent_configuration is changed else 'started' }}"
-        enabled: true
-        daemon_reload: true
+      ansible.builtin.include_tasks: tasks/agent.yml
 
     # --- The description of the machine ------------------------------------
 

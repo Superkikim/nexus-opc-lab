@@ -70,6 +70,8 @@ Everything runs in containers, in the `monitoring` virtual machine:
 
 Prometheus and Loki have no password: they accept data only from the machine and the virtual machines, not from OpenStack's instances.
 
+[Kubernetes](kubernetes.md)' nodes are instances. They send theirs to another entry, which only receives them, with a password: see [Security](../security.md). Their metrics have the job `kubernetes`, and the logs of their pods the source `kubernetes`.
+
 Problems are shown, not sent: the lab sends no mail. **Problems**, on the Lab dashboard, counts them: click it to see each one, with a link to where to look.
 
 ---

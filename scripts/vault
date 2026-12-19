@@ -47,6 +47,7 @@ PASSWORDS = [
     ("grafana_client_secret", INTERNAL, "Grafana to Keycloak", "grafana"),
     ("proxmox_client_secret", INTERNAL, "Proxmox VE to Keycloak", "proxmox"),
     ("keystone_client_secret", INTERNAL, "OpenStack to Keycloak", "keystone"),
+    ("push_password", INTERNAL, "Metrics and logs that are only received", "kubernetes"),
 ]
 # Names used before, in secrets.json.
 FORMER_NAMES = {"proxmox_password": "opc_password"}

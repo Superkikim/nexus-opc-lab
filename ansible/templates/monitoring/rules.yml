@@ -8,6 +8,11 @@ groups:
         for: 1m
         labels: { where: "{{ $labels.instance }}" }
 
+      - alert: Kubernetes node down
+        expr: last_over_time(up{job="kubernetes"}[1d]) unless up{job="kubernetes"}
+        for: 1m
+        labels: { where: "{{ $labels.instance }}" }
+
       - alert: Disk almost full
         expr: max by (instance, mountpoint) (1 - node_filesystem_avail_bytes{fstype=~"ext4|xfs|vfat"} / node_filesystem_size_bytes) > 0.9
         for: 10m
@@ -44,6 +49,6 @@ groups:
         labels: { where: "{{ $labels.service }} on {{ $labels.hostname }}" }
 
       - alert: No metrics
-        expr: max by (job) (up{job!="server"}) == 0
+        expr: max by (job) (up{job!~"server|kubernetes"}) == 0
         for: 5m
         labels: { where: "{{ $labels.job }}" }

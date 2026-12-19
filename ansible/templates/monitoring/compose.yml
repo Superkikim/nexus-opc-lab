@@ -57,6 +57,16 @@ services:
     volumes: ["./openstack:[[ exporter_ca | dirname ]]:ro"]
     restart: "no"
 
+  # Where Kubernetes' nodes send theirs: they cannot read anything there.
+  push:
+    image: docker.io/library/nginx:[[ nginx_version ]]-alpine
+    ports: ["[[ push_port ]]:[[ push_port ]]"]
+    volumes:
+      - ./push/push.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./push/users:/etc/nginx/users:ro
+      - ./certificate:/etc/nginx/certificate:ro
+    restart: always
+
   # To see them.
   grafana:
     image: docker.io/grafana/grafana:[[ grafana_version ]]
