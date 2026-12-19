@@ -410,9 +410,13 @@ function openstack() {
   const state = one('openstack_state') ?? DOWN;
   const of = (used, total, format = (v) => v) =>
     used === undefined ? '?' : `${format(used)} of ${format(total)} used`;
+  // What Nova counts is reserved for the instances, not consumed by them.
+  // Processors are shared, so their number on the compute node is no limit.
+  const vcpus = os('nova_vcpus_used');
+  const memory = os('nova_memory_used_bytes');
   const chips = [
-    ['Processors', of(os('nova_vcpus_used'), os('nova_vcpus_available'), (v) => `${v} vCPU`)],
-    ['Memory', of(os('nova_memory_used_bytes'), os('nova_memory_available_bytes'), size)],
+    ['Processors', vcpus === undefined ? '?' : `${vcpus} vCPU given to instances`],
+    ['Memory', memory === undefined ? '?' : `${size(memory)} of ${size(os('nova_memory_available_bytes'))} given to instances`],
     ['Volumes', `${os('cinder_volumes') ?? '?'}`],
     ['Floating IPs', of(os('neutron_floating_ips'), CONFIG.floating_ips)],
     ['Images', `${os('glance_images') ?? '?'}`],
