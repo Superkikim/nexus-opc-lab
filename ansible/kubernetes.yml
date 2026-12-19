@@ -205,6 +205,22 @@
         content: "KUBELET_EXTRA_ARGS=--cloud-provider=external\n"
         mode: "0644"
 
+    # Debian shortens the delay a shutdown may be held back (unattended-upgrades):
+    # the kubelet then gives up stopping its pods first. This file comes after.
+    - name: Let the kubelet hold a shutdown back long enough to stop its pods
+      ansible.builtin.copy:
+        dest: /etc/systemd/logind.conf.d/zz-lab-kubelet.conf
+        content: "[Login]\nInhibitDelayMaxSec={{ kubernetes_shutdown.pods }}\n"
+        mode: "0644"
+      register: shutdown_delay
+
+    - name: Apply this delay
+      ansible.builtin.shell: |
+        systemctl restart systemd-logind
+        ! systemctl is-active --quiet kubelet || [ ! -e /var/lib/kubelet/config.yaml ] || systemctl restart kubelet
+      when: shutdown_delay is changed
+      changed_when: true
+
     - name: Start containerd and the kubelet with the node
       ansible.builtin.systemd_service:
         name: "{{ item }}"
@@ -305,6 +321,32 @@
       when: not joined.stat.exists
       changed_when: true
       no_log: true
+
+- name: Check that each node will stop its pods before it shuts down
+  hosts: "all:!{{ monitoring_vm }}"
+  gather_facts: false
+  become: true
+  vars_files: [vars.yml]
+  tasks:
+    - name: Wait until the kubelet holds shutdowns back
+      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      args:
+        executable: /bin/bash
+      changed_when: false
+      vars:
+        watch_what: "Graceful shutdown of {{ inventory_hostname }}"
+        watch_stages:
+          - name: the kubelet holds shutdowns back
+            check: |
+              held=$(busctl get-property org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager InhibitDelayMaxUSec)
+              echo "delay allowed: ${held##* } microseconds"
+              systemd-inhibit --list --no-pager | grep -q kubelet
+            diagnose: |
+              systemd-analyze cat-config systemd/logind.conf | grep -E '^(#? */|InhibitDelayMaxSec)'
+              systemd-inhibit --list --no-pager
+              journalctl -u kubelet --no-pager | grep -i 'shutdown manager' | tail -n 5
+        watch_stall: 60
+        watch_limit: 300
 
 - name: Link Kubernetes to the lab
   hosts: "{{ kubernetes_control_vm }}"

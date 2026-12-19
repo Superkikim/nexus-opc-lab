@@ -8,3 +8,10 @@ ipam:
 # The front door of the web applications.
 gatewayAPI:
   enabled: true
+# Its operator stays on the control plane. It accepts nodes that are not ready,
+# as it must at first: anywhere else, the one replacing it would come back again
+# and again to a node that is shutting down.
+operator:
+  replicas: 1
+  nodeSelector:
+    node-role.kubernetes.io/control-plane: ""
