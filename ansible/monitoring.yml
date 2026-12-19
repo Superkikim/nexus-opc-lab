@@ -176,7 +176,8 @@
         plan: >-
           {{ vms | lab_plan(ceph_vms, controller_vm, compute_vm, monitoring_vm, web_pages, machine_address,
           plan_dashboards, ceph_classes, vms_storage, lan_bridge, internal_bridge, internal_network,
-          floating_count | int, metric_sources | int, log_errors_window, log_errors_warning | int) }}
+          floating_count | int, metric_sources | int, log_errors_window, log_errors_warning | int,
+          kubernetes_nodes | list) }}
       ansible.builtin.template:
         src: monitoring/lab.json
         dest: "{{ dashboards_dir }}/lab.json"
@@ -384,7 +385,7 @@
               python3 - <<'EOF'
               import collections, json, sys, urllib.request
               # "up" also holds the sources that the agents push, unlike the targets of Prometheus.
-              url = "http://localhost:{{ prometheus_port }}/api/v1/query?query=up"
+              url = "http://localhost:{{ prometheus_port }}/api/v1/query?query=up%7Bjob%21%3D%22kubernetes%22%7D"  # not Kubernetes: step 7
               result = json.load(urllib.request.urlopen(url, timeout=10))["data"]["result"]
               def name(r):
                   return r["metric"].get("job", "") + " " + r["metric"].get("instance", "")
@@ -397,7 +398,7 @@
               python3 - <<'EOF'
               import collections, json, sys, urllib.request
               # "up" also holds the sources that the agents push, unlike the targets of Prometheus.
-              url = "http://localhost:{{ prometheus_port }}/api/v1/query?query=up"
+              url = "http://localhost:{{ prometheus_port }}/api/v1/query?query=up%7Bjob%21%3D%22kubernetes%22%7D"  # not Kubernetes: step 7
               result = json.load(urllib.request.urlopen(url, timeout=10))["data"]["result"]
               def name(r):
                   return r["metric"].get("job", "") + " " + r["metric"].get("instance", "")
@@ -416,7 +417,7 @@
               python3 - <<'EOF'
               import collections, json, sys, urllib.request
               # "up" also holds the sources that the agents push, unlike the targets of Prometheus.
-              url = "http://localhost:{{ prometheus_port }}/api/v1/query?query=up"
+              url = "http://localhost:{{ prometheus_port }}/api/v1/query?query=up%7Bjob%21%3D%22kubernetes%22%7D"  # not Kubernetes: step 7
               result = json.load(urllib.request.urlopen(url, timeout=10))["data"]["result"]
               def name(r):
                   return r["metric"].get("job", "") + " " + r["metric"].get("instance", "")

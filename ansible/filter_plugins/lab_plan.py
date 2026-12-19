@@ -64,13 +64,15 @@ QUERIES = {
         'nova_memory_available_bytes|nova_running_vms|cinder_volumes|neutron_floating_ips|glance_images)"}'
     ),
     "openstack_state": f"2 * ({OPENSTACK_PROBLEMS}) or vector(0)",
-    "sources": "count(up == 1)",
+    # Kubernetes' nodes send theirs: they are not among the sources expected.
+    "sources": 'count(up{job!="kubernetes"} == 1)',
+    "kubernetes": 'up{job="kubernetes"}',
     "monitoring_state": 'count(up{job!="server"} == 0) > bool 0 or vector(0)',
 }
 
 LOG_QUERIES = {
     "log_hosts": 'count(count by (host) (count_over_time({host=~".+"}[1h])))',
-    "log_errors": 'sum(count_over_time({host=~".+"} | detected_level=~"error|critical|fatal" [WINDOW]))',
+    "log_errors": 'sum(count_over_time({host=~".+", source!="kubernetes"} | detected_level=~"error|critical|fatal" [WINDOW]))',
 }
 
 
@@ -85,7 +87,7 @@ def target(name, expr, datasource):
 
 def lab_plan(vms, ceph_vms, controller_vm, compute_vm, monitoring_vm, web_pages, machine_address,
              dashboards, classes, vms_storage, lan_bridge, internal_bridge, internal_network,
-             floating_ips, sources, errors_window, errors_warning):
+             floating_ips, sources, errors_window, errors_warning, kubernetes_nodes):
     """The panel. vms are the virtual machines as OpenTofu created them."""
     first = [monitoring_vm, *ceph_vms, controller_vm, compute_vm]
     order = first + sorted(set(vms) - set(first))
@@ -101,6 +103,7 @@ def lab_plan(vms, ceph_vms, controller_vm, compute_vm, monitoring_vm, web_pages,
         "internal_network": internal_network,
         "floating_ips": floating_ips,
         "sources": sources,
+        "kubernetes_nodes": kubernetes_nodes,
         "errors": {"window": errors_window, "warning": errors_warning},
         # What Prometheus watches: the names of its rules.
         "watched": re.findall(r"- alert: (.+)", RULES.read_text()),

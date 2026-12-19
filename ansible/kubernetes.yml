@@ -266,11 +266,12 @@
     - name: Make the control plane (a few minutes)
       ansible.builtin.shell: |
         {{ log_task }}
-        [ -e /etc/kubernetes/admin.conf ] && exit 0
+        [ -e {{ kubeadm_done }} ] && exit 0
         # An attempt that stopped half-way.
         [ ! -e /etc/kubernetes/manifests/kube-apiserver.yaml ] || kubeadm reset -f
         retry kubeadm config images pull --config {{ kubeadm_config }}
         kubeadm init --config {{ kubeadm_config }} || { kubeadm reset -f; exit 1; }
+        touch {{ kubeadm_done }}
         echo changed >&3
       register: init
       changed_when: "'changed' in init.stderr_lines"
@@ -318,7 +319,7 @@
     work_dir: /opt/kubernetes
     certificate_dir: "{{ work_dir }}/certificate/{{ machine_address }}"
     kube_environment:
-      KUBECONFIG: /etc/kubernetes/admin.conf
+      KUBECONFIG: "{{ kubernetes_admin_conf }}"
 
   tasks:
     # --- The tools ---------------------------------------------------------
@@ -422,7 +423,7 @@
     - name: Install the charts
       ansible.builtin.shell: |
         {{ log_task }}
-        export KUBECONFIG=/etc/kubernetes/admin.conf
+        export KUBECONFIG={{ kubernetes_admin_conf }}
         helm upgrade --install {{ item.key }} {{ work_dir }}/{{ item.value.url | basename }} \
             --namespace {{ item.value.namespace }} --values {{ work_dir }}/{{ item.key }}.yaml
       loop: "{{ kubernetes_charts | dict2items }}"
@@ -449,45 +450,45 @@
         watch_stages:
           - name: its API answers
             check: |
-              export KUBECONFIG=/etc/kubernetes/admin.conf
+              export KUBECONFIG={{ kubernetes_admin_conf }}
               kubectl get --raw /readyz 2>&1 | tail -n 1
             diagnose: |
               crictl ps -a
               journalctl -u kubelet --no-pager -n 30
           - name: every node has joined
             check: |
-              export KUBECONFIG=/etc/kubernetes/admin.conf
+              export KUBECONFIG={{ kubernetes_admin_conf }}
               count=$(kubectl get nodes --no-headers 2>/dev/null | wc -l)
               echo "$count of {{ kubernetes_nodes | length }} nodes"
               [ "$count" -ge {{ kubernetes_nodes | length }} ]
             diagnose: |
-              KUBECONFIG=/etc/kubernetes/admin.conf kubectl get nodes -o wide
+              KUBECONFIG={{ kubernetes_admin_conf }} kubectl get nodes -o wide
           - name: every node is ready
             check: |
-              export KUBECONFIG=/etc/kubernetes/admin.conf
+              export KUBECONFIG={{ kubernetes_admin_conf }}
               kubectl get nodes --no-headers | awk '{ printf "%s=%s ", $1, $2 }'
               echo
               ! kubectl get nodes --no-headers | awk '$2 != "Ready"' | grep -q .
             diagnose: |
-              export KUBECONFIG=/etc/kubernetes/admin.conf
+              export KUBECONFIG={{ kubernetes_admin_conf }}
               kubectl describe nodes | grep -A8 -E '^(Name|Conditions)'
               kubectl get pods -n kube-system -o wide
           - name: OpenStack's controller knows every node
             check: |
-              export KUBECONFIG=/etc/kubernetes/admin.conf
+              export KUBECONFIG={{ kubernetes_admin_conf }}
               unknown=$(kubectl get nodes -o jsonpath='{range .items[*]}{.metadata.name}={.spec.providerID}{"\n"}{end}' | grep '=$' | tr '\n' ' ')
               echo "not yet known: ${unknown:-none}"
               [ -z "$unknown" ]
             diagnose: |
-              KUBECONFIG=/etc/kubernetes/admin.conf kubectl logs -n kube-system daemonset/openstack-cloud-controller-manager --tail 40
+              KUBECONFIG={{ kubernetes_admin_conf }} kubectl logs -n kube-system daemonset/openstack-cloud-controller-manager --tail 40
           - name: every pod of the cluster is ready
             check: |
-              export KUBECONFIG=/etc/kubernetes/admin.conf
-              waiting=$(kubectl get pods -A --no-headers | awk '{ split($3, r, "/"); if ($4 != "Completed" && ($4 != "Running" || r[1] != r[2])) print $2 "=" $4 }' | tr '\n' ' ')
+              export KUBECONFIG={{ kubernetes_admin_conf }}
+              waiting=$(kubectl get pods -A --no-headers --field-selector=status.phase!=Failed,status.phase!=Succeeded | awk '{ split($3, r, "/"); if ($4 != "Completed" && ($4 != "Running" || r[1] != r[2])) print $2 "=" $4 }' | tr '\n' ' ')
               echo "waiting: ${waiting:-none}"
               [ -z "$waiting" ]
             diagnose: |
-              export KUBECONFIG=/etc/kubernetes/admin.conf
+              export KUBECONFIG={{ kubernetes_admin_conf }}
               kubectl get pods -A -o wide
               kubectl get events -A --field-selector type=Warning --sort-by .lastTimestamp | tail -n 30
         watch_stall: 300
@@ -536,12 +537,12 @@
         watch_stages:
           - name: OpenStack gave it an address
             check: |
-              export KUBECONFIG=/etc/kubernetes/admin.conf
+              export KUBECONFIG={{ kubernetes_admin_conf }}
               address=$(kubectl get gateway {{ kubernetes_front_door.name }} -n {{ kubernetes_front_door.namespace }} -o jsonpath='{.status.addresses[0].value}')
               echo "address: ${address:-none yet}"
               [ -n "$address" ]
             diagnose: |
-              export KUBECONFIG=/etc/kubernetes/admin.conf
+              export KUBECONFIG={{ kubernetes_admin_conf }}
               kubectl describe gateway {{ kubernetes_front_door.name }} -n {{ kubernetes_front_door.namespace }}
               kubectl describe service -n {{ kubernetes_front_door.namespace }}
         watch_stall: 300
@@ -576,7 +577,7 @@
 
     - name: Read the administrator's access
       ansible.builtin.slurp:
-        src: /etc/kubernetes/admin.conf
+        src: "{{ kubernetes_admin_conf }}"
       register: admin_conf
       no_log: true
 

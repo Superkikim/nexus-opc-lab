@@ -70,7 +70,7 @@ Their names, sizes and number are `kubernetes_nodes`, in [`ansible/vars.yml`](..
 
 **Single sign-on:** Headlamp sends your browser to Keycloak, and Kubernetes believes the answer. Your group gives your rights: see [single sign-on](identity.md#add-a-person). Headlamp itself has none.
 
-**Monitoring:** the nodes send their metrics and logs, and the logs of the applications, to an entry that only receives: see [Security](../security.md). In Grafana, filter on the job `kubernetes` or the source `kubernetes`. The Lab dashboard does not show the cluster yet.
+**Monitoring:** the nodes send their metrics and logs, and the logs of the applications, to an entry that only receives: see [Security](../security.md). In Grafana, filter on the job `kubernetes` or the source `kubernetes`. The Lab dashboard shows each node.
 
 **Power off:** the instances shut down with `compute`, and each node first stops its applications: see [Power off and on](../power.md).
 

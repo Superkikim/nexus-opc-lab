@@ -21,7 +21,7 @@ from pathlib import Path
 # less is accepted, as the sizes reported by a machine are below the ones it is
 # sold with.
 MIN_CORES = 16
-MIN_MEMORY_GIB = 90     # 96 GB machine
+MIN_MEMORY_GIB = 120    # 128 GB machine
 SSDS = 2                # exactly: the system's mirror, see ansible/debian.yml
 
 HOURS_PER_YEAR = 8766
@@ -131,7 +131,7 @@ def build(machine, facts, ssd_gb, min_ssd_gb, min_hdds):
     checks = [  # name, found, needed, met
         ("CPU", plural(cores, "core"), "%d cores" % MIN_CORES, cores >= MIN_CORES),
         ("CPU level", "x86-64-v3" if facts["x86-64-v3"] == "yes" else "older", "x86-64-v3", facts["x86-64-v3"] == "yes"),
-        ("Memory", "%.0f GiB" % memory, "96 GB", memory >= MIN_MEMORY_GIB),
+        ("Memory", "%.0f GiB" % memory, "128 GB", memory >= MIN_MEMORY_GIB),
         ("SSDs", "%d of %d GB or more" % (len(ssds), ssd_gb), "exactly %d" % SSDS, len(ssds) == SSDS),
         ("HDDs", "%d" % len(hdds), "%d" % min_hdds, len(hdds) >= min_hdds),
         ("Virtualization", facts["virtualization"], "yes", facts["virtualization"] == "yes"),

@@ -84,7 +84,11 @@ const menus = {
   openstack: [link('Manage in OpenStack', CONFIG.pages.openstack), logs('Its logs', '{source="openstack"}')],
   machine: [metrics(machine, 'The machine’s metrics'), logs('The machine’s logs', `{host="${machine}"}`)],
   logs: [logs('All the logs', '{host=~".+"}')],
-  errors: [logs('The errors', '{host=~".+"} | detected_level=~"error|critical|fatal"')],
+  errors: [logs('The errors', '{host=~".+", source!="kubernetes"} | detected_level=~"error|critical|fatal"')],
+  kubernetes: [
+    link('Manage in Headlamp', CONFIG.pages.kubernetes),
+    logs('Its applications’ logs', '{source="kubernetes"}'),
+  ],
   servers: [dashboard('All the servers', CONFIG.dashboards.server)],
 };
 
@@ -372,6 +376,32 @@ function ceph() {
   };
 }
 
+function kubernetes() {
+  const sending = all('kubernetes').length;
+  // Before step 7 has run, there is nothing to show.
+  if (!sending && !all('alerts', { alertname: 'Kubernetes node down' }).length) {
+    return { sub: '', body: 'not installed yet', kind: 'soon' };
+  }
+  const states = CONFIG.kubernetes_nodes.map((name) => {
+    if (one('kubernetes', { instance: name }) !== 1) return [name, DOWN, 'down'];
+    const cpu = one('cpu', { instance: name });
+    const memory = percent(
+      one('memory_total', { instance: name }) - one('memory_free', { instance: name }),
+      one('memory_total', { instance: name }));
+    const about = all('alerts').some((s) => s.l.where === name || (s.l.where || '').startsWith(`${name},`));
+    return [name, about ? WARNING : OK, `CPU ${round(cpu)}% · RAM ${round(memory)}%`];
+  });
+  const up = states.filter(([, state]) => state !== DOWN).length;
+  return {
+    state: up === states.length ? (states.some(([, state]) => state === WARNING) ? WARNING : OK) : DOWN,
+    sub: `${up} of ${states.length} nodes`,
+    body: states.map(([name, state, value]) => chip(name, value, state, `kubernetes ${name}`, [
+      dashboard('Its metrics', CONFIG.dashboards.server, `?var-job=kubernetes&var-nodename=${name}&var-node=${name}`),
+      logs('Its logs', `{host="${name}"}`),
+    ])).join(''),
+  };
+}
+
 function openstack() {
   const os = (name) => {
     const samples = all('openstack', { __name__: `openstack_${name}` });
@@ -464,7 +494,7 @@ root.innerHTML = `<style>${CONFIG.styles}</style>
   <div class="legend"><span>${dot(OK)}fine</span><span>${dot(WARNING)}a problem</span><span>${dot(DOWN)}down</span>
     <span>${dot(UNUSED)}not used</span><span>Click anything to manage it or to see more.</span></div>
   <div class="stack"><div class="layers">
-    ${layer('Kubernetes', '#326ce5', { sub: '', body: 'coming: step 7', kind: 'soon' })}
+    ${layer('Kubernetes', '#326ce5', { links: menus.kubernetes, ...kubernetes() })}
     ${layer('OpenStack', '#7c3aed', { ...openstack(), links: menus.openstack })}
     ${layer('Ceph storage', '#d0606a', { ...ceph(), links: menus.ceph })}
     ${layer('Virtual machines', '#8593a8', {
@@ -519,7 +549,7 @@ function show(key) {
   root.dataset.open = target ? key : '';
   menu.hidden = !target;
   if (!target) return fit();
-  menu.innerHTML = `<div class="title">${esc(key.replace(/^(openstack|proxmox|pool|layout|disk) /, ''))}</div>${menus[key]
+  menu.innerHTML = `<div class="title">${esc(key.replace(/^(openstack|kubernetes|proxmox|pool|layout|disk) /, ''))}</div>${menus[key]
     .map((l) => (l.url ? `<a href="${esc(l.url)}" target="_blank" rel="noopener">↗ ${esc(l.title)}</a>`
       : `<p>${esc(l.title)}</p>`))
     .join('')}`;

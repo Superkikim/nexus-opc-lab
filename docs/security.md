@@ -33,6 +33,7 @@ The virtual machines, Ceph and OpenStack are on the internal network, and the ma
 | Ceph | 8443 | `ceph1`, 8443 |
 | Keycloak | 7143 | The `identity` virtual machine, 443 |
 | Keystone, for single sign-on | 7144 | OpenStack's public address, `10.77.0.10`, 7144 |
+| Kubernetes (Headlamp) | 7145 | The cluster's front door, 443 |
 
 The ports 7140 to 7149 are not assigned by IANA, and no common software uses them. Ceph keeps its own port: behind another one, it refuses what Keycloak sends. They are in `web_pages`, in [`ansible/vars.yml`](../ansible/vars.yml), where the firewall and the report take them from.
 

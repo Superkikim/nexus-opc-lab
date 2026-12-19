@@ -240,6 +240,9 @@ kubernetes_front_door: { namespace: gateway, name: lab }
 kubernetes_pod_network: 10.244.0.0/16
 kubernetes_service_network: 10.96.0.0/12
 kubernetes_api_port: 6443
+# The cluster's administrator, on the control plane; and the mark that it is made.
+kubernetes_admin_conf: /etc/kubernetes/admin.conf
+kubeadm_done: /etc/kubernetes/lab-made
 # Ports the services of type NodePort and LoadBalancer use on the nodes.
 kubernetes_node_ports: { first: 30000, last: 32767 }
 # Seconds a node gives its pods to stop, and among them its own, when it shuts down.
