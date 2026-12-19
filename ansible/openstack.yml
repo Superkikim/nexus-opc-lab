@@ -106,12 +106,6 @@
     # brings different ones. They are downloaded once, then kept as they are.
     images_downloaded: /etc/kolla/nexus-opc-lab-images
     images_version: "{{ kolla_version }} {{ openstack_release }}"
-    # The network that makes instances reachable.
-    instances_network: external
-    flavors:
-      small: { cores: 2, memory: 2, disk: 20 }
-      medium: { cores: 2, memory: 4, disk: 20 }
-      large: { cores: 4, memory: 8, disk: 40 }
 
   tasks:
     # --- The controller ----------------------------------------------------
@@ -535,7 +529,7 @@
             openstack subnet create --network {{ instances_network }} --subnet-range {{ internal_network }} --gateway {{ internal_gateway }} \
                 --allocation-pool start={{ openstack_ips.first }},end={{ openstack_ips.last }} --no-dhcp {{ instances_network }}
         fi
-        {% for name, flavor in flavors.items() %}
+        {% for name, flavor in openstack_flavors.items() %}
         if missing flavor show {{ name }}; then
             openstack flavor create --vcpus {{ flavor.cores }} --ram {{ flavor.memory * 1024 }} --disk {{ flavor.disk }} {{ name }}
         fi

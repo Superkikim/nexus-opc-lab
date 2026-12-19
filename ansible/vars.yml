@@ -109,6 +109,11 @@ openstack_start:
       - nova_metadata
       - nova_novncproxy
       - horizon
+      - octavia_api
+      - octavia_driver_agent
+      - octavia_health_manager
+      - octavia_housekeeping
+      - octavia_worker
     waits: ["{{ openstack_api }}:{{ openstack_ports.identity }}"]
   # They look for Placement as soon as they start.
   - vm: "{{ controller_vm }}"
@@ -150,6 +155,15 @@ openstack_ips:
   api: "{{ internal_prefix }}.10"
   first: "{{ internal_prefix }}.100"
   last: "{{ internal_prefix }}.199"
+
+# The network that makes instances reachable: the internal network itself.
+instances_network: external
+
+# The sizes of OpenStack's instances: CPU cores, memory and disk, in GiB.
+openstack_flavors:
+  small: { cores: 2, memory: 2, disk: 20 }
+  medium: { cores: 2, memory: 4, disk: 20 }
+  large: { cores: 4, memory: 8, disk: 40 }
 
 # Port of OpenStack's web interface, on its public address.
 horizon_port: 443

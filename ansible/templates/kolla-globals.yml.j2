@@ -37,6 +37,13 @@ cinder_ceph_backends:
     enabled: true
 {% endfor %}
 
+# Load balancers on request, for Kubernetes. Octavia's OVN driver does them in the
+# network itself: no virtual machine per load balancer. TCP and UDP only.
+# https://docs.openstack.org/kolla-ansible/latest/reference/networking/octavia.html
+enable_octavia: true
+octavia_provider_drivers: "ovn:OVN provider"
+octavia_provider_agents: "ovn"
+
 # Not needed here.
 enable_heat: false
 enable_fluentd: false

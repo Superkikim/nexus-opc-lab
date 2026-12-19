@@ -62,9 +62,12 @@ In the web interface, or with the `openstack` command:
    | Neutron | Networks | `controller`, `compute` |
    | Cinder | Volumes | `controller` |
    | Nova | Instances | `controller`, `compute` |
+   | Octavia | Load balancers | `controller` |
    | Horizon | Web interface | `controller` |
 
    Neutron uses OVN (Open Virtual Network): part of it runs on `compute`, next to the instances.
+
+   Octavia uses its OVN driver: a load balancer is made of network rules, not of a virtual machine. It handles TCP and UDP, not HTTP. [Kubernetes](kubernetes.md) uses it.
 
 3. Ansible creates what the instances need, and the [groups of single sign-on](identity.md#add-a-person), with their roles in the `admin` project.
 
