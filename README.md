@@ -17,7 +17,7 @@ One command, `./deploy`, goes from bare metal to a Kubernetes cluster ready to r
 | CPU | 16 cores, x86-64-v3 (most CPUs since 2015), with virtualization |
 | Memory | 128 GB |
 | SSDs | Exactly two of 500 GB or more. Smaller ones may stay: they are not used |
-| HDDs | Three |
+| HDDs | Three or more. All of them go to Ceph's `standard` storage; each one above three needs about 5 GB more memory |
 | Network | A cable to a local network with DHCP and Internet access |
 | Firmware (BIOS/UEFI) | UEFI boot on, Secure Boot off, virtualization on |
 | For the installation | A screen and a keyboard |

@@ -31,7 +31,7 @@ Three sets of tools serve all the layers:
 | CPU | x86-64-v3 (most CPUs since 2015) with nested virtualization, 16 cores | Shared between the virtual machines |
 | Memory | 128 GB | Goes to the applications (OpenStack compute node). [Kubernetes](steps/kubernetes.md)' instances take 28 GiB there |
 | SSDs | Exactly two, 500 GB or more each | Bigger ones: more fast storage in Ceph. Extra SSDs smaller than 500 GB are not used. |
-| HDDs | Three | One more Ceph node per HDD, which needs about 5 GB of memory |
+| HDDs | Three or more | All used: one Ceph node per HDD, about 5 GB of memory each |
 | Network card | One | Not used |
 
 The [machine report](steps/boot.md#check) checks them before anything is installed.
