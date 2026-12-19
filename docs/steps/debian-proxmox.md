@@ -26,7 +26,7 @@ The user is `opc`, in the realm **Linux PAM**. Its password is the entry **Proxm
 ## How it works
 
 1. Ansible reads the machine's description, saved in step 0.
-2. It selects the two SSDs of 500 GB or more. If there are not exactly two, it stops and says why.
+2. It selects two SSDs of 500 GB or more, NVMe first, then the smallest. With fewer than two, it stops and says why.
 3. It [partitions them](../architecture.md#storage), mirrors the system and installs Debian.
 4. The machine restarts on Debian.
 5. Ansible installs Proxmox VE, and the machine restarts, so that Proxmox VE's services start as they will at every boot, among them the one that starts and stops the virtual machines in order.

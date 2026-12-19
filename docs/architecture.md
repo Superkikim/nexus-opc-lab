@@ -30,7 +30,7 @@ Three sets of tools serve all the layers:
 |---|---|---|
 | CPU | x86-64-v3 (most CPUs since 2015) with nested virtualization, 16 cores | Shared between the virtual machines |
 | Memory | 128 GB | Goes to the applications (OpenStack compute node). [Kubernetes](steps/kubernetes.md)' instances take 28 GiB there |
-| SSDs | Exactly two, 500 GB or more each | Bigger ones: more fast storage in Ceph. Extra SSDs smaller than 500 GB are not used. |
+| SSDs | Two, 500 GB or larger | The lab uses two, NVMe first, then the smallest. Bigger ones: more fast storage in Ceph. Any others are erased and left unused. |
 | HDDs | Three or more | All used: one Ceph node per HDD, about 5 GB of memory each |
 | Network card | One | Not used |
 
@@ -40,7 +40,7 @@ Your computer, a separate one, runs nexus-seed, Ansible and OpenTofu: see [what 
 
 ## Storage
 
-The two SSDs are partitioned the same way:
+The two SSDs the lab uses are partitioned the same way:
 
 | Partition | Size | Mirrored | Content |
 |---|---|---|---|

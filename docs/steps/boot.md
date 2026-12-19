@@ -28,7 +28,7 @@
 
 The machine's screen shows `APPROVED`. Your computer then shows the **machine report**:
 
-- Whether the machine meets the [requirements](../architecture.md#hardware): CPU cores and level, memory, exactly two SSDs, HDDs, virtualization, UEFI and Internet access.
+- Whether the machine meets the [requirements](../architecture.md#hardware): CPU cores and level, memory, SSDs, HDDs, virtualization, UEFI and Internet access.
 - The health of its disks.
 
 It is saved as `machine-report.md` in the [data directory](../workflow.md#where-your-data-goes).

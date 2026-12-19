@@ -25,8 +25,15 @@
 - name: Select the disks
   ansible.builtin.set_fact:
     disks: "{{ all_disks }}"
-    ssds: "{{ all_disks | rejectattr('rota') | selectattr('size', '>=', min_ssd_gb | int * 1000000000) | map(attribute='name') | sort }}"
+    # Any two large enough will do: NVMe first, then the smallest.
+    ssds: >-
+      {{ ((large | selectattr('tran', 'equalto', 'nvme') | sort(attribute='size,name') | list)
+          + (large | rejectattr('tran', 'equalto', 'nvme') | sort(attribute='size,name') | list))[:2]
+         | map(attribute='name') | sort }}
   vars:
+    large: >-
+      {{ all_disks | rejectattr('rota')
+         | selectattr('size', '>=', min_ssd_gb | int * 1000000000) | list }}
     all_disks: >-
       {{ (lsblk.stdout | from_json).blockdevices
          | selectattr('type', 'equalto', 'disk')
@@ -34,8 +41,8 @@
          | rejectattr('rm')
          | selectattr('size', '>', 0) }}
 
-- name: Check that the two system SSDs are obvious
+- name: Check that there are two SSDs for the system
   ansible.builtin.assert:
     that: ssds | length == 2
-    fail_msg: "The lab needs exactly two SSDs of {{ ssd_gb }} GB or more for the system. Found: {{ ssds | join(', ') or 'none' }}."
+    fail_msg: "The lab needs two SSDs of {{ ssd_gb }} GB or more for the system. Found: {{ ssds | join(', ') or 'none' }}."
     quiet: true
