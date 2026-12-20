@@ -26,7 +26,7 @@
 
 ## Check
 
-The machine's screen shows `APPROVED`. Your computer then shows the **machine report**:
+The machine's screen shows `APPROVED`. Your computer then shows the **host report**:
 
 - Whether the machine meets the [requirements](../architecture.md#hardware): CPU cores and level, memory, SSDs, HDDs, virtualization, UEFI and Internet access.
 - The health of its disks.

@@ -37,7 +37,7 @@ flowchart TD
 
 1. The first time only: which USB key to erase, then to scan a QR code with your authenticator app. See [step 0](steps/boot.md).
 2. On the machine: the code from your app.
-3. After the machine report: Enter to install Debian.
+3. After the host report: Enter to install Debian.
 4. Only if there are additional SSDs: whether Ceph should use them. Then, only if the disks to use hold data: it lists them, then you type `ERASE`. Your answers are written in the log.
 
 After the confirmation, nothing is asked until the end. A first run takes a bit over an hour, mostly for OpenStack, Ceph and Kubernetes.

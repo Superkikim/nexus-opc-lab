@@ -34,7 +34,7 @@ Three sets of tools serve all the layers:
 | HDDs | Three or more | All used: one Ceph node per HDD, about 5 GB of memory each |
 | Network card | One | Not used |
 
-The [machine report](steps/boot.md#check) checks them before anything is installed.
+The [host report](steps/boot.md#check) checks them before anything is installed.
 
 Your computer, a separate one, runs nexus-seed, Ansible and OpenTofu: see [what it needs](../README.md#what-you-need).
 

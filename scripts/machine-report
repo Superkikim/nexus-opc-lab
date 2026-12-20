@@ -149,7 +149,7 @@ def build(machine, facts, ssd_gb, min_ssd_gb, min_hdds):
     else:
         verdict = "**Good to go.**"
 
-    lines = ["# Machine report", "", datetime.now().strftime("%Y-%m-%d %H:%M"), "", verdict, "",
+    lines = ["# Host report", "", datetime.now().strftime("%Y-%m-%d %H:%M"), "", verdict, "",
              "## Requirements", ""]
     lines += table(["", "Found", "Needed", "OK"],
                    [[n, f, w, "✅" if met else "❌"] for n, f, w, met in checks])

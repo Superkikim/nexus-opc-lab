@@ -72,7 +72,7 @@ The machine shows `APPROVED`. Leave the key plugged in until Debian is installed
 
 On your computer:
 
-1. Read the **machine report**: it says whether the machine meets the requirements.
+1. Read the **host report**: it says whether the machine meets the requirements.
 2. Press **Enter** to install Debian.
 3. If the disks hold data, type `ERASE`.
 
