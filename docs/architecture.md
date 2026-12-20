@@ -42,7 +42,15 @@ Your computer, a separate one, runs nexus-seed, Ansible and OpenTofu: see [what 
 
 ## Storage
 
-The two SSDs the lab uses are partitioned the same way:
+### Which SSDs
+
+Among the SSDs of 500 GB or more, NVMe come first, then the smallest. The first two are the system SSDs: Debian is mirrored on them. A mirror is as large as its smaller disk, so the larger ones stay free for Ceph.
+
+The others are additional SSDs. `./deploy` offers them for `fast` storage, one per Ceph node without an SSD disk: at most the number of HDDs minus two. An accepted SSD is erased, and given whole to Ceph. A declined one is not touched, and the lab ignores it.
+
+### Partitions
+
+The two system SSDs are partitioned the same way:
 
 | Partition | Size | Mirrored | Content |
 |---|---|---|---|
