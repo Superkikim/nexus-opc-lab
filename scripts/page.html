@@ -71,6 +71,24 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 #log td:nth-child(1) { white-space: nowrap; color: var(--muted); }
 #log td.message, pre { font-family: ui-monospace, monospace; font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
 pre { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+/* The columns of the cards below: the edges line up. */
+.top { margin-top: 20px; }
+.side { grid-column: -2 / -1; display: flex; flex-direction: column; gap: 16px; }
+.side .card { flex: 1; }
+.start { grid-column: 1 / -2; min-width: 0; background: var(--card); border: 2px solid var(--accent); border-radius: 12px; padding: 4px 22px 12px; }
+.start h2 { font-size: 20px; margin: 14px 0 6px; }
+.start ol { margin: 0; padding-left: 22px; }
+.start li { margin: 8px 0; }
+.start code { display: inline-block; max-width: 100%; margin-right: 8px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); font-size: 13px; overflow-wrap: anywhere; user-select: all; }
+.start button { font: inherit; font-size: 13px; color: var(--accent); background: none; border: 1px solid var(--line); border-radius: 6px; padding: 2px 10px; cursor: pointer; }
+button.card { font: inherit; text-align: left; cursor: pointer; }
+button.card:hover { border-color: var(--accent); }
+.card.go h3 { margin-top: 0; color: var(--accent); }
+.card.go p { margin: 0; }
+@media (max-width: 620px) { .start, .side { grid-column: 1 / -1; } }
+.stopped { background: var(--card); border: 2px solid var(--bad); border-radius: 12px; padding: 4px 22px 12px; margin-top: 20px; }
+.stopped h2 { font-size: 20px; margin: 14px 0 6px; }
+.stopped li { overflow-wrap: anywhere; white-space: pre-wrap; }
 .note { color: var(--muted); font-size: 13px; margin-top: 18px; }
 ul.list { padding-left: 20px; }
 </style>
@@ -89,11 +107,16 @@ ul.list { padding-left: 20px; }
 </nav>
 <main>
   <section id="lab">
+    <div class="cards top">
+      <div class="start" id="start" hidden></div>
+      <div class="side" id="more"></div>
+    </div>
     <h2>The lab's pages</h2>
     <div class="cards" id="cards"></div>
     <p class="note" id="labnote"></p>
   </section>
   <section id="report">
+    <div class="stopped" id="stopped" hidden></div>
     <div class="facts" id="facts"></div>
     <h2>Steps</h2>
     <table><thead><tr><th>Step</th><th class="num">Duration</th><th style="width:25%"></th><th class="num">Tasks</th><th class="num">Changes</th><th>Status</th></tr></thead><tbody id="steps"></tbody></table>
@@ -161,9 +184,16 @@ function show(tab) {
   history.replaceState(null, "", "#" + tab);
 }
 for (const button of document.querySelectorAll("nav button")) button.onclick = () => show(button.dataset.tab);
-show(["lab", "report", "log"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "lab");
+const stopped = data.result === "FAILED" || data.result === "INTERRUPTED";
+show(["lab", "report", "log"].includes(location.hash.slice(1)) ? location.hash.slice(1) : stopped ? "report" : "lab");
 
 // --- Lab ---------------------------------------------------------------------
+for (const [tab, title, what] of [["report", "Report", "How long each step took, what changed, and any warning or error."],
+    ["log", "Log", "Every task of the run, with a search: for when something goes wrong."]]) {
+  const card = el("button", "card go", "", el("h3", "", title + " \u2192"), el("p", "", what));
+  card.onclick = () => show(tab);
+  $("more").append(card);
+}
 if (data.services) {
   for (const page of data.services.pages) {
     const url = "https://" + data.services.machine + ":" + page.lan_port + (page.path || "");
@@ -174,18 +204,32 @@ if (data.services) {
     card.rel = "noopener";
     $("cards").append(card);
   }
-  const download = (system, anchor) => {
-    const a = el("a", "", system);
-    a.href = "https://keepassxc.org/download/#" + anchor;
+  const link = (text, url) => {
+    const a = el("a", "", text);
+    a.href = url;
     a.target = "_blank";
     a.rel = "noopener";
     return a;
   };
-  $("labnote").append(
-    "Passwords and keys are in the lab's vault, a KeePass database: " + (data.services.vault || "vault.kdbx, in the data directory") + ". ",
-    "Its password is vault_password, in secrets.json next to it: change it if you like. Open the vault with KeePassXC, for ",
-    download("Windows", "windows"), ", ", download("Linux", "linux"), " or ", download("macOS", "mac"), ". ",
-    "The browser warns about the certificates: they are the lab's own, accept them.");
+  const download = (system, anchor) => link(system, "https://keepassxc.org/download/#" + anchor);
+  // A path to copy: selected in one click where the browser refuses to copy.
+  const path = (value) => {
+    const button = el("button", "", "Copy");
+    button.onclick = () => navigator.clipboard.writeText(value).then(() => { button.textContent = "Copied"; });
+    return el("div", "", "", el("code", "", value), button);
+  };
+  const vault = data.services.vault || "vault.kdbx";
+  const secrets = vault.replace(/[^\/]*$/, "secrets.json");
+  // The single sign-on account: the one that manages the accounts, in Keycloak.
+  const account = data.services.pages.find((page) => page.id === "keycloak");
+  const step = (title, ...content) => el("li", "", "", el("b", "", title), ...content);
+  $("start").append(el("h2", "", "\u{1F511} Start here: your passwords"), el("ol", "", "",
+    step("Open the lab's vault with KeePassXC", " (", download("Windows", "windows"), ", ", download("Linux", "linux"), ", ",
+      download("macOS", "mac"), ")", path(vault)),
+    step("Its password is vault_password", ", in this file. Do not hesitate to change it, according to your security needs.", path(secrets)),
+    step("Sign in to any page below" + (account ? " as " + account.user : ""),
+      ". Its password is in the vault. Your browser warns about the certificate: it is the lab's own, accept it.")));
+  $("start").hidden = false;
 } else {
   $("labnote").textContent = "This run did not get as far as opening the lab's pages.";
 }
@@ -206,7 +250,16 @@ function problems(title, rows) {
   if (!rows.length) return;
   $("problems").append(el("h2", "", title), el("ul", "list", "", ...rows.map((row) => el("li", "", row))));
 }
-problems("Errors", data.steps.flatMap((step) => step.failures.map((failure) => step.name + ": " + failure)));
+const errors = data.steps.flatMap((step) => step.failures.map((failure) => step.name + ": " + failure));
+const last = data.steps[data.steps.length - 1];
+if (stopped && last) {
+  $("stopped").append(el("h2", "", (data.result === "FAILED" ? "Failed" : "Stopped") + " at step " + last.number + ": " + last.name),
+    el("ul", "list", "", ...errors.map((error) => el("li", "", error))),
+    el("p", "", "Run ./deploy again: it continues where it stopped."));
+  $("stopped").hidden = false;
+} else {
+  problems("Errors", errors);
+}
 problems("Warnings", data.warnings.map((warning) => warning.step + ": " + warning.message.split("\n")[0]));
 
 // --- Log ---------------------------------------------------------------------

@@ -90,8 +90,8 @@ The page is one file: it has its data inside, needs no server, and works offline
 
 | Tab | What it shows |
 |---|---|
-| Lab | Cards for the lab's web pages: click to open one. Each tells its user, and the entry of [the vault](#passwords-and-keys) that holds its password. Links to download KeePassXC. |
-| Report | Duration, errors, warnings and changes; each step with its duration, and what failed or warned. |
+| Lab | **Start here**: where [the vault](#passwords-and-keys) and its password are, and the account to sign in with. Then a card for each of the lab's web pages: click to open one. |
+| Report | What failed, on top: a run that stopped opens here. Duration, errors, warnings and changes; each step with its duration, and what failed or warned. |
 | Log | Two views: the events, in a table that scrolls, filtered by step, machine or status and searched; or the console text, searched. |
 
 `console.log` starts with the commit of the code that ran. `events.jsonl` has everything, `--verbose` or not: each step, each task, and its result on each machine.
@@ -106,12 +106,12 @@ The lab's web pages are on the machine's own address, each on its own port. **No
 
 | Page | Address | Account |
 |---|---|---|
-| Proxmox VE | `https://<machine address>:8006` | `opc` |
 | Grafana | `https://<machine address>:7140` | `opc` |
+| Kubernetes (Headlamp) | `https://<machine address>:7145` | `labadmin` |
 | OpenStack | `https://<machine address>:7141` | `admin` |
 | Ceph | `https://<machine address>:8443` | `opc` |
+| Proxmox VE | `https://<machine address>:8006` | `opc` |
 | Keycloak | `https://<machine address>:7143/admin/lab/console/` | `labadmin` |
-| Kubernetes (Headlamp) | `https://<machine address>:7145` | `labadmin` |
 
 Every page accepts `labadmin`, through [single sign-on](steps/identity.md). The other accounts above are for the day it is down.
 

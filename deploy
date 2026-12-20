@@ -2,7 +2,7 @@
 #
 # Deploy the lab on one machine. See docs/workflow.md.
 #
-# For now: boots the machine with nexus-seed, installs Debian and Proxmox VE,
+# Boots the machine with nexus-seed, installs Debian and Proxmox VE,
 # creates the virtual machines, then installs single sign-on, Ceph, OpenStack,
 # monitoring and Kubernetes.
 # ALL the disks of the machine are erased.
@@ -782,8 +782,9 @@ access() {
   Passwords and keys are in the lab's vault, a KeePass database:
     $DATA_DIR/vault.kdbx
   Open it with KeePassXC: https://keepassxc.org/download/
-  Its password is vault_password in $DATA_DIR/secrets.json. Change it in
-  KeePassXC if you like: deploy then asks for it.
+  Its password is vault_password in $DATA_DIR/secrets.json. Do not hesitate to
+  change it in KeePassXC, according to your security needs: deploy then asks
+  for it.
   Every page also takes $SSO_USER, through single sign-on: it is the first
   entry of the vault. It manages the other accounts, in Keycloak. The accounts
   above stay, for the day single sign-on is down.
