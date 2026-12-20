@@ -139,7 +139,7 @@ def build(machine, facts, ssd_gb, min_ssd_gb, min_hdds):
         ("CPU level", "x86-64-v3" if facts["x86-64-v3"] == "yes" else "older", "x86-64-v3", facts["x86-64-v3"] == "yes"),
         ("Memory", "%.0f GiB" % memory, "128 GB", memory >= MIN_MEMORY_GIB),
         ("SSDs", "%d of %d GB or more" % (len(ssds), ssd_gb), "%d or more" % SSDS, len(ssds) >= SSDS),
-        ("HDDs", "%d" % len(hdds), "%d" % min_hdds, len(hdds) >= min_hdds),
+        ("HDDs", "%d" % len(hdds), "%d or more" % min_hdds, len(hdds) >= min_hdds),
         ("Virtualization", facts["virtualization"], "yes", facts["virtualization"] == "yes"),
         ("Firmware", facts["firmware"], "UEFI", facts["firmware"] == "UEFI"),
         ("Internet", facts["internet"], "yes", facts["internet"] == "yes"),
