@@ -207,6 +207,12 @@
 
     # Debian shortens the delay a shutdown may be held back (unattended-upgrades):
     # the kubelet then gives up stopping its pods first. This file comes after.
+    - name: Create the folder of the shutdown settings
+      ansible.builtin.file:
+        path: /etc/systemd/logind.conf.d
+        state: directory
+        mode: "0755"
+
     - name: Let the kubelet hold a shutdown back long enough to stop its pods
       ansible.builtin.copy:
         dest: /etc/systemd/logind.conf.d/zz-lab-kubelet.conf
