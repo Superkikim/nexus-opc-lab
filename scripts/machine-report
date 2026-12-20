@@ -194,8 +194,8 @@ def build(machine, facts, ssd_gb, min_ssd_gb, min_hdds):
     return {
         "date": datetime.now().strftime("%Y-%m-%d %H:%M"),
         "verdict": verdict,
-        "requirements": [["", "Found", "Minimum", "Recommended", "OK"]] +
-                        [[n, f, low, good, "✅" if met else "❌"] for n, f, low, good, met in checks],
+        "requirements": [["", "Minimum", "Recommended", "Found", "OK"]] +
+                        [[n, low, good, f, "✅" if met else "❌"] for n, f, low, good, met in checks],
         # What the memory goes to. The compute node takes what is left, by 4 GiB.
         "memory": [["The lab's services and Proxmox VE", "%d GiB" % services],
                    ["OpenStack's instances, Kubernetes among them", "%d GiB" % (max(memory - services, 0) // 4 * 4)]],
