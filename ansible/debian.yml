@@ -298,9 +298,10 @@
 
     # What they still hold from before must not be taken for this installation's.
     - name: Write down the disks to leave untouched
-      ansible.builtin.copy:
+      # A template: the file exists even when no disk is left, which copy refuses.
+      ansible.builtin.template:
+        src: ignored-disks.j2
         dest: "{{ target }}{{ ignored_disks_file }}"
-        content: "{% for serial in ignored_serials %}{{ serial }}\n{% endfor %}"
         mode: "0644"
       vars:
         ignored_serials: &ignored "{{ unused_disks | map(attribute='serial') | select | list }}"
