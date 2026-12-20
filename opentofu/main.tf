@@ -3,9 +3,12 @@
 # --- What to create ------------------------------------------------------------
 
 locals {
-  # Memory kept for the machine itself, and size of an HDD's journal, in GiB.
-  host_memory = 8
-  journal     = 20
+  # Memory of the machine itself and of the virtual machines, in GiB: see
+  # sizing.json, which the host report reads too.
+  memory = jsondecode(file("${path.module}/sizing.json")).memory_gib
+
+  # Size of an HDD's journal, in GiB.
+  journal = 20
 
   # Where Proxmox VE attaches Ceph's disks: scsi0 is the system disk.
   slots = { journal = "scsi1", ssd = "scsi2", hdd = "scsi3" }
@@ -24,7 +27,7 @@ locals {
       number = 41 + i
       cards  = 1
       cores  = 2
-      memory = i < length(local.ssd_disks) ? 8 : 5
+      memory = local.memory.ceph + (i < length(local.ssd_disks) ? local.memory.ceph_ssd_disk : 0)
       disk   = 20
       hdd    = hdd
       ssd_disks = concat(
@@ -37,14 +40,14 @@ locals {
   # OpenStack, monitoring and single sign-on, with the names deploy gives. null: what the others
   # leave. The controller has a second network card, for OpenStack's instances.
   others = {
-    (var.controller_vm) = { group = "openstack", number = 11, cards = 2, cores = 4, memory = 16, disk = null, hdd = null, ssd_disks = [] }
+    (var.controller_vm) = { group = "openstack", number = 11, cards = 2, cores = 4, memory = local.memory.controller, disk = null, hdd = null, ssd_disks = [] }
     (var.compute_vm)    = { group = "openstack", number = 21, cards = 1, cores = floor(var.cores * 3 / 4), memory = null, disk = 40, hdd = null, ssd_disks = [] }
-    (var.monitoring_vm) = { group = "monitoring", number = 31, cards = 1, cores = 2, memory = 4, disk = 40, hdd = null, ssd_disks = [] }
-    (var.identity_vm)   = { group = "identity", number = 32, cards = 1, cores = 2, memory = 4, disk = 20, hdd = null, ssd_disks = [] }
+    (var.monitoring_vm) = { group = "monitoring", number = 31, cards = 1, cores = 2, memory = local.memory.monitoring, disk = 40, hdd = null, ssd_disks = [] }
+    (var.identity_vm)   = { group = "identity", number = 32, cards = 1, cores = 2, memory = local.memory.identity, disk = 20, hdd = null, ssd_disks = [] }
   }
 
   planned     = merge(local.ceph, local.others)
-  memory_left = var.memory_gib - local.host_memory - sum([for vm in local.planned : vm.memory if vm.memory != null])
+  memory_left = var.memory_gib - local.memory.host - sum([for vm in local.planned : vm.memory if vm.memory != null])
   disk_left   = var.vms_gib - sum([for vm in local.planned : vm.disk if vm.disk != null])
 
   vms = {
@@ -175,7 +178,7 @@ resource "proxmox_virtual_environment_vm" "vm" {
     ignore_changes = [disk, startup]
 
     precondition {
-      condition     = each.value.memory >= 4 && each.value.disk >= 20
+      condition     = each.value.memory >= 2 && each.value.disk >= 20
       error_message = "The machine is too small: ${each.value.memory} GiB of memory and ${each.value.disk} GiB of disk left for ${each.key}."
     }
   }

@@ -4,10 +4,10 @@
 
 **The host** (the disks the lab uses are erased):
 
-- 16 cores or more, x86-64-v3, with virtualization
-- 128 GB of memory or more
+- 8 cores or more, x86-64-v3, with virtualization (16 recommended)
+- 96 GB of memory or more (128 GB recommended)
 - 2 SSDs of 500 GB or larger. Larger ones give more `fast` storage, and so do additional ones, if you accept
-- 3 HDDs or more. Each one above three needs about 5 GB more memory
+- 3 HDDs or more. Each one above three needs about 4 GB more memory
 - A network cable, on a network with DHCP and Internet
 - UEFI boot, Secure Boot off
 - A screen and a keyboard, for the installation

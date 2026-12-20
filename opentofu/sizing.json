@@ -1,0 +1,13 @@
+{
+  "cores": { "minimum": 8, "recommended": 16 },
+  "memory_gib": {
+    "host": 4,
+    "ceph": 4,
+    "ceph_ssd_disk": 2,
+    "controller": 16,
+    "monitoring": 3,
+    "identity": 2,
+    "compute_minimum": 32,
+    "recommended_margin": 16
+  }
+}

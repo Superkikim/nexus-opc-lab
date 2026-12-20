@@ -26,15 +26,17 @@ Three sets of tools serve all the layers:
 
 > **The machine is dedicated to the lab: the disks it uses are erased.**
 
-| Component | Minimum | If the machine has more |
-|---|---|---|
-| CPU | x86-64-v3 (most CPUs since 2015) with nested virtualization, 16 cores | Shared between the virtual machines |
-| Memory | 128 GB | Goes to the applications (OpenStack compute node). [Kubernetes](steps/kubernetes.md)' instances take 28 GiB there |
-| SSDs | Two, 500 GB or larger | The lab uses two, NVMe first, then the smallest. Bigger ones: more fast storage in Ceph. Additional ones of 500 GB or more are offered for `fast`, one per Ceph node without an SSD disk, with about 3 GB more memory each. Disks the lab does not use are not touched. |
-| HDDs | Three or more | All used: one Ceph node per HDD, about 5 GB of memory each |
-| Network card | One | Not used |
+| Component | Minimum | Recommended | If the machine has more |
+|---|---|---|---|
+| CPU | x86-64-v3 (most CPUs since 2015) with nested virtualization, 8 cores | 16 cores | Shared between the virtual machines |
+| Memory | 96 GB | 128 GB | Goes to the applications (OpenStack compute node). [Kubernetes](steps/kubernetes.md)' instances take 28 GiB there |
+| SSDs | Two, 500 GB or larger | | The lab uses two, NVMe first, then the smallest. Bigger ones: more fast storage in Ceph. Additional ones of 500 GB or more are offered for `fast`, one per Ceph node without an SSD disk, with about 2 GB more memory each. Disks the lab does not use are not touched. |
+| HDDs | Three or more | | All used: one Ceph node per HDD, about 4 GB of memory each |
+| Network card | One | | Not used |
 
-The [host report](steps/boot.md#check) checks them before anything is installed.
+The [host report](steps/boot.md#check) checks them before anything is installed. It gives the memory your disks need.
+
+The virtual machines are sized for a lab with a few accounts, from what they use at rest: see [`opentofu/sizing.json`](../opentofu/sizing.json). The minimum has not been tested on a real machine yet.
 
 Your computer, a separate one, runs nexus-seed, Ansible and OpenTofu: see [what it needs](../README.md#what-you-need).
 

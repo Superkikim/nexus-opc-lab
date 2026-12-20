@@ -26,12 +26,12 @@ They also appear in the Proxmox VE web interface. To group them by role, replace
 
 | Virtual machine | Role | vCPUs | Memory | System disk |
 |---|---|---|---|---|
-| `ceph1`, `ceph2` | Storage: an HDD and an SSD each | 2 | 8 GiB | 20 GiB |
-| `ceph3` and more | Storage: an HDD each | 2 | 5 GiB | 20 GiB |
+| `ceph1`, `ceph2` | Storage: an HDD and an SSD each | 2 | 6 GiB | 20 GiB |
+| `ceph3` and more | Storage: an HDD each | 2 | 4 GiB | 20 GiB |
 | `controller` | OpenStack control | 4 | 16 GiB | The space left |
 | `compute` | OpenStack instances | 3/4 of the cores | The memory left | 40 GiB |
-| `monitoring` | Prometheus, Loki and Grafana | 2 | 4 GiB | 40 GiB |
-| `identity` | Keycloak, for single sign-on | 2 | 4 GiB | 20 GiB |
+| `monitoring` | Prometheus, Loki and Grafana | 2 | 3 GiB | 40 GiB |
+| `identity` | Keycloak, for single sign-on | 2 | 2 GiB | 20 GiB |
 
 There is one Ceph virtual machine per HDD.
 
