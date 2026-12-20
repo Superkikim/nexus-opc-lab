@@ -1,12 +1,12 @@
-# Ask before erasing the disks, from the nexus-seed live system.
-# deploy does not record this playbook: it is a conversation with you. deploy
-# writes your answers in the log itself, from the file this playbook saves.
+# Look at the disks before anything is erased, from the nexus-seed live system.
+# Nothing is written to them. deploy then asks its questions (scripts/ask), and
+# writes your answers in the log.
 #
 # Variables:
 #   ssd_gb, min_ssd_gb   see debian.yml
-#   confirmed_file       local file where the answers are saved
+#   survey_file          local file where what was found is saved
 
-- name: Ask before erasing
+- name: Look at the disks
   hosts: all
   gather_facts: false
   become: true
@@ -16,72 +16,32 @@
     - name: Check the live system, and select the disks
       ansible.builtin.include_tasks: tasks/live-system.yml
 
-    - name: Offer the additional SSDs
-      ansible.builtin.pause:
-        prompt: |
-
-          Additional SSDs found:
-
-          {% for disk in offered_ssds %}
-            {{ disk.name }}  {{ (disk.size / 1000000000) | int }} GB  {{ disk.model }}  {{ disk.serial }}
-          {% endfor %}
-
-          Add them to Ceph's fast storage? They will be ERASED. [y/N]
-      register: offer
-      when: offered_ssds | length > 0
-
-    - name: Keep the answer
-      ansible.builtin.set_fact:
-        extra_ssds: >-
-          {{ offered_ssds | map(attribute='name') | list
-             if offer is not skipped and offer.user_input | default('') | trim | lower in ['y', 'yes'] else [] }}
-
-    - name: Select the disks to erase
-      ansible.builtin.include_tasks: tasks/used-disks.yml
-
     - name: Look for data on the disks
       ansible.builtin.command: wipefs --noheadings --output TYPE /dev/{{ item.name }}
-      loop: "{{ used_disks }}"
+      loop: "{{ disks }}"
       loop_control:
         label: "{{ item.name }}"
       register: signatures
       changed_when: false
 
-    - name: Ask before erasing
-      ansible.builtin.pause:
-        prompt: |
-
-          These disks of {{ inventory_hostname }} are about to be ERASED:
-
-          {% for disk in used_disks %}
-            {{ disk.name }}  {{ (disk.size / 1000000000) | int }} GB  {{ disk.model }}  {{ disk.serial }}
-          {% endfor %}
-          {% if unused_disks %}
-
-          Left untouched: {{ unused_disks | map(attribute='name') | join(', ') }}
-          {% endif %}
-
-          Type ERASE to continue
-      register: answer
-      when: signatures.results | map(attribute='stdout') | join | length > 0
-
-    - name: Stop unless confirmed
-      ansible.builtin.assert:
-        that: answer is skipped or answer.user_input | default('') == 'ERASE'
-        fail_msg: Not confirmed. Nothing was erased.
-        quiet: true
-
-    - name: Save the answers
+    - name: Save what was found
       ansible.builtin.copy:
         content: "{{ content | to_json }}\n"
-        dest: "{{ confirmed_file }}"
+        dest: "{{ survey_file }}"
         mode: "0600"
       vars:
         content:
-          time: "{{ now().timestamp() | int }}"
-          asked: "{{ answer is not skipped }}"
-          disks: "{{ used_disks | map(attribute='name') | list }}"
-          extra: "{{ extra_ssds }}"
+          # The disks the lab uses in any case: all the HDDs, and the two system SSDs.
+          required: "{{ (disks | selectattr('rota') | map(attribute='name') | list) + ssds }}"
+          offered: "{{ offered_ssds | map(attribute='name') | list }}"
+          disks: >-
+            {%- set found = [] -%}
+            {%- for result in signatures.results -%}
+            {%- set _ = found.append({'name': result.item.name, 'size': result.item.size,
+                  'model': result.item.model, 'serial': result.item.serial,
+                  'data': result.stdout | length > 0}) -%}
+            {%- endfor -%}
+            {{ found }}
       delegate_to: localhost
       connection: local
       become: false

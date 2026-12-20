@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""Ask what deploy needs to know before installing, so that a question is seen.
+
+Usage: ask install
+       ask disks SURVEY ANSWERS
+
+install: press Enter to install Debian.
+disks: whether to use the additional SSDs, then to type ERASE. SURVEY is the file
+ansible/confirm.yml wrote about the disks. ANSWERS is written for the
+installation. Nothing is erased here.
+Ctrl-C stops. Exit status 1: not confirmed.
+Python 3 standard library only.
+"""
+
+import json
+import os
+import signal
+import sys
+import termios
+import time
+from pathlib import Path
+
+WIDTH = 72
+BOLD, RED, CYAN = "1", "31", "36"
+
+
+def style(text, *codes):
+    if not sys.stdout.isatty() or os.environ.get("NO_COLOR"):
+        return text
+    return "\033[%sm%s\033[0m" % (";".join(codes), text)
+
+
+def ask(color, title, lines, expected):
+    """Show a question in its frame, and return what is typed after '>'."""
+    rule = style("━" * WIDTH, BOLD, color)
+    print("\n%s\n %s\n" % (rule, style(title, BOLD, color)))
+    for line in lines:
+        print(" " + line)
+    print(rule)
+    # What was typed before the question does not answer it.
+    if sys.stdin.isatty():
+        termios.tcflush(sys.stdin, termios.TCIFLUSH)
+    try:
+        return input(" %s %s " % (expected, style(">", BOLD, color)))
+    except EOFError:
+        sys.exit("\nNot confirmed. Nothing was erased.")
+
+
+def listed(disks):
+    """The disks, one per line."""
+    return ["  %-8s %5d GB  %-32s %s" % (d["name"], d["size"] // 1000000000, (d["model"] or "-").strip(), (d["serial"] or "-").strip())
+            for d in disks]
+
+
+def about_disks(survey):
+    """Ask about the disks of the survey, and return the answers."""
+    by_name = {disk["name"]: disk for disk in survey["disks"]}
+    offered, extra = survey["offered"], []
+    if offered:
+        lines = listed(by_name[name] for name in offered)
+        lines += ["", style("Added, they are ERASED. Otherwise they are left untouched.", BOLD, RED)]
+        answer = ask(CYAN, "❓ ADD THE ADDITIONAL SSDs TO CEPH'S FAST STORAGE?", lines,
+                     "%s to add them, Enter to leave them" % style("y", BOLD))
+        if answer.strip().lower() in ("y", "yes"):
+            extra = offered
+    used = [disk for disk in survey["disks"] if disk["name"] in survey["required"] + extra]
+    untouched = [disk["name"] for disk in survey["disks"] if disk not in used]
+
+    asked = any(disk["data"] for disk in used)
+    if asked:
+        lines = listed(used)
+        if untouched:
+            lines += ["", "Left untouched: %s" % ", ".join(untouched)]
+        answer = ask(RED, "⚠️  THESE DISKS ARE ABOUT TO BE ERASED", lines,
+                     "Type %s to continue" % style("ERASE", BOLD, RED))
+        if answer != "ERASE":
+            sys.exit("Not confirmed. Nothing was erased.")
+    return {"time": int(time.time()), "asked": asked, "disks": [disk["name"] for disk in used], "extra": extra}
+
+
+def main():
+    # Ctrl-C ends the script by its signal, so that deploy stops too.
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
+    if sys.argv[1:] == ["install"]:
+        ask(CYAN, "❓ THE MACHINE IS READY. INSTALL DEBIAN?", ["Read the report above first."],
+            "%s to continue, Ctrl-C to stop" % style("Enter", BOLD))
+    elif len(sys.argv) == 4 and sys.argv[1] == "disks":
+        answers = about_disks(json.loads(Path(sys.argv[2]).read_text()))
+        with open(os.open(sys.argv[3], os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as file:
+            json.dump(answers, file)
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main()
