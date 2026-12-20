@@ -37,6 +37,8 @@ LABELS = ["🟢 Good", "🟡 Aging", "🟠 Weak", "🔴 Replace"]
 TEXT_WIDTH = 78
 BOLD, RED, GREEN, YELLOW, ORANGE = "1", "31", "32", "33", "38;5;208"
 COLORS = [GREEN, YELLOW, ORANGE, RED]
+# Background of what was found: enough, below what is recommended, not enough.
+ENOUGH, LIMIT, SHORT = "30;42", "30;43", "97;41"
 
 NOTE = ("It's a lab, not production.", "Old disks are welcome, and a failure is a good way to learn.",
         "Just never keep the only copy of something you care about here.")
@@ -196,6 +198,12 @@ def build(machine, facts, ssd_gb, min_ssd_gb, min_hdds):
         "verdict": verdict,
         "requirements": [["", "Minimum", "Recommended", "Found", "OK"]] +
                         [[n, low, good, f, "✅" if met else "❌"] for n, f, low, good, met in checks],
+        # How what was found compares, for each line of the requirements.
+        "found": [SHORT if not met else
+                  LIMIT if (name == "CPU" and cores < cpu["recommended"]) or
+                           (name == "Memory" and memory < needed + gib["recommended_margin"]) else
+                  ENOUGH
+                  for name, *_, met in checks],
         # What the memory goes to. The compute node takes what is left, by 4 GiB.
         "memory": [["The lab's services and Proxmox VE", "%d GiB" % services],
                    ["OpenStack's instances, Kubernetes among them", "%d GiB" % (max(memory - services, 0) // 4 * 4)]],
@@ -239,10 +247,24 @@ def terminal(report, colors):
         lines, _ = aligned(rows, "   ")
         return ["  " + style(lines[0], BOLD)] + ["  " + line for line in lines[1:]]
 
+    def requirements(rows):
+        """The requirements, what was found on a colored background."""
+        _, widths = aligned(rows, "   ")
+        lines = []
+        for row, background in zip(rows, [None] + report["found"]):
+            cells = [c + " " * (w - columns(c)) for c, w in zip(row, widths)]
+            if background is None:
+                lines.append("  " + style("   ".join(cells), BOLD))
+                continue
+            # A space of margin on each side, taken from the gaps around it.
+            before, after = "  ".join(["   ".join(cells[:-2]), ""]), "  ".join(["", cells[-1]])
+            lines.append("  " + before + style(" %s " % cells[-2], background) + after)
+        return lines
+
     color, title, rest = report["verdict"]
     lines = [style("HOST REPORT", BOLD) + "  " + report["date"], "",
              style(title, BOLD, color) + ("" if rest.startswith(",") or not rest else " ") + rest]
-    lines += section("Requirements") + block(report["requirements"])
+    lines += section("Requirements") + requirements(report["requirements"])
     lines += section("Memory") + ["  " + line for line in aligned(report["memory"], "   ")[0]]
     lines += section("Disks") + block(report["disks"])
     lines += section("Recommendations")
