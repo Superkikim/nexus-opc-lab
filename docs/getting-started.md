@@ -4,23 +4,27 @@
 
 **The machine** (all its disks are erased):
 
-- min. 16 cores, x86-64-v3, with virtualization
-- min. 128 GB of memory
-- 2 SSDs of 500 GB or larger
-- Additional SDDs if you want more "fast" space
-- 3 HDDs or more (each drive require xGB or RAM)
+- 16 cores or more, x86-64-v3, with virtualization
+- 128 GB of memory or more
+- 2 SSDs of 500 GB or larger. Larger ones give more `fast` storage; additional SSDs are erased and not used
+- 3 HDDs or more. Each one above three needs about 5 GB more memory
 - A network cable, on a network with DHCP and Internet
-- UEFI or BIOS boot, Secure Boot off
+- UEFI boot, Secure Boot off
+- A screen and a keyboard, for the installation
 
 **Your computer**, on the same network:
 
 - macOS or Linux
-- `git` and Python 3.13 or later
+- `git` and Python 3.13 or later (on macOS, with [Homebrew](https://brew.sh): `brew install git python`)
+- `sudo` rights, to write the USB key
 
 **Also:**
 
 - A USB key (it is erased)
 - An authenticator (TOTP) app on your phone
+
+> [!IMPORTANT]
+> During the installation, the machine connects back to your computer: your firewall must accept incoming TCP connections on ports 49152 to 65535 (on macOS, allow `python3` when asked). Turn sleep off too.
 
 ## Install and run
 
@@ -30,49 +34,55 @@ cd nexus-opc-lab
 ./deploy
 ```
 
+If tools are missing, `./deploy` offers to install them: answer `y`.
+
 ### 1. Make the USB key
 
-1. Plug in the USB key and choose it.
-2. Scan the QR code with your authenticator app.
+1. Plug in the USB key and choose it. **It is erased.**
+2. When it is written, press **Enter** to eject it.
+3. Scan the QR code with your authenticator app, then answer `y`. It is shown only once.
 
-> Screenshot to add: the QR code, blurred (or not).
+Leave `./deploy` running.
+
+> Screenshot to add: the QR code.
 
 ### 2. Boot the machine
 
-![Your computer needs to accept incoming trafic on random port from the host. The host needs to accept port 22 incoming trafic for the rest of the process. <à valider et corriger par claude>]
-
 1. Plug the key into the machine and turn it on.
-2. In the boot menu (F8, F11 or F12 depending on your hardware), select the key.
-3. When requested, type the code from your TOTP app.
+2. In the boot menu (often F8, F11 or F12), select the key.
+3. When asked, type the code from your authenticator app.
 
-The machine shows `APPROVED`.
+The machine shows `APPROVED`. Leave the key plugged in until Debian is installed.
 
 ### 3. Confirm
 
 Back on your computer:
 
-1. Read the host report. It should say **Good to go**.
-2. Press **Enter**.
-3. If asked, type `ERASE`.
+1. Read the machine report. It should say **Good to go**.
+2. Press **Enter** to install.
+3. If the disks hold data, type `ERASE`.
 
-The full process is then automatic and takes about one hour. If it stops, run `./deploy` again. In case of issue, it's a good troubleshooting exercise. And you can then open an issue at https://
+The rest is automatic and takes a bit over an hour.
+
+If it stops, run `./deploy` again: it continues where it stopped. It is a good troubleshooting exercise. Still stuck? [Open an issue](https://github.com/Superkikim/nexus-opc-lab/issues).
 
 ## Sign in
 
-When the run finishes, the terminal get back to the prompt, and a web page opens on your browser. 
+When the run finishes, the terminal returns to the prompt and a web page opens in your browser. It shows where the KeePass vault is, with all the credentials, and where the vault's password is.
 
-This page gives you the path to a Keepass vault with all credentials, and the path to the password of this vault.
+1. Open the vault with a KeePass compatible application, such as [KeePassXC](https://keepassxc.org/download/).
+2. Copy the password of `labadmin`: this single sign-on account works on every console.
+3. Open Grafana. Your browser warns about the certificate: it is the lab's own, accept it.
 
-1. Open the vault with your favorite Keepass2 cmopatible application
-2. Copy the password of `labadmin`: this is a Single Sign-on account and works on every administration console.
-
-You can then open any administration console. I suggest you start with Grafana, which will give you a lab view and links to the other consoles.
+Grafana shows the whole lab, and links to the other consoles.
 
 ![The Lab dashboard: one layer per part of the lab, with a coloured dot for its state](images/dashboard.png)
 
 ## Next steps
 
-- [Turn the lab off and on](power.md)
+> Keep `local_resources/data` as long as the lab exists: it holds its passwords, keys and state.
+
+- [Turn the lab off and on](power.md): press the machine's power button once
 - [If something fails](workflow.md#if-it-stops)
 - [Update the lab](workflow.md#update-an-installed-lab)
 - [How it is built](architecture.md)
