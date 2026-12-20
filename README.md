@@ -91,10 +91,10 @@ The run ends with `nexus-opc-lab: SUCCESS`, the addresses of the web pages, and 
 | Page | Address | To sign in |
 |---|---|---|
 | Grafana | `https://<machine address>:7140` | **Sign in with single sign-on** |
-| OpenStack | `https://<machine address>:7141` | Choose **Single sign-on** |
 | Kubernetes (Headlamp) | `https://<machine address>:7145` | **Sign in** |
-| Proxmox VE | `https://<machine address>:8006` | Choose the realm **sso** |
+| OpenStack | `https://<machine address>:7141` | Choose **Single sign-on** |
 | Ceph | `https://<machine address>:8443` | Automatic |
+| Proxmox VE | `https://<machine address>:8006` | Choose the realm **sso** |
 | Keycloak (accounts) | `https://<machine address>:7143/admin/lab/console/` | `labadmin` |
 
 ### 6. Check

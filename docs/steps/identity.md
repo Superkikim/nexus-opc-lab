@@ -18,12 +18,12 @@ The password of `labadmin` is the first entry of [the vault](../workflow.md#pass
 
 | Page | How to sign in |
 |---|---|
-| Keycloak, `https://<machine address>:7143/admin/lab/console/` | To manage the accounts |
-| Proxmox VE, `https://<machine address>:8006` | Choose the realm **sso**, then log in |
-| Ceph, `https://<machine address>:8443` | It sends you to Keycloak by itself |
-| OpenStack, `https://<machine address>:7141` | Choose **Single sign-on** |
 | Grafana, `https://<machine address>:7140` | **Sign in with single sign-on** |
 | Headlamp (Kubernetes), `https://<machine address>:7145` | **Sign in** |
+| OpenStack, `https://<machine address>:7141` | Choose **Single sign-on** |
+| Ceph, `https://<machine address>:8443` | It sends you to Keycloak by itself |
+| Proxmox VE, `https://<machine address>:8006` | Choose the realm **sso**, then log in |
+| Keycloak, `https://<machine address>:7143/admin/lab/console/` | To manage the accounts |
 
 The browser warns about each certificate: accept it. OpenStack also sends you through port 7144, with a certificate to accept.
 
@@ -53,11 +53,11 @@ If Keycloak is down, every service keeps its own account. Their passwords are in
 
 | Page | How |
 |---|---|
-| Proxmox VE | Realm **Linux PAM**, user `opc` |
-| OpenStack | **Keystone Credentials**, user `admin` |
 | Grafana | Its login form, user `opc` |
 | Kubernetes | Its administrator's file, `kubeconfig`: see [Kubernetes](kubernetes.md#the-administrator-without-single-sign-on) |
+| OpenStack | **Keystone Credentials**, user `admin` |
 | Ceph | Its form is off with single sign-on. Turn it back, then use `opc`: `ssh -F local_resources/data/ssh/config ceph1 sudo ceph dashboard sso disable`. The next `./deploy` turns single sign-on on again. |
+| Proxmox VE | Realm **Linux PAM**, user `opc` |
 
 ## How it works
 

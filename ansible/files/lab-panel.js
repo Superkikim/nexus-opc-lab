@@ -377,11 +377,6 @@ function ceph() {
 }
 
 function kubernetes() {
-  const sending = all('kubernetes').length;
-  // Before step 7 has run, there is nothing to show.
-  if (!sending && !all('alerts', { alertname: 'Kubernetes node down' }).length) {
-    return { sub: '', body: 'not installed yet', kind: 'soon' };
-  }
   const states = CONFIG.kubernetes_nodes.map((name) => {
     if (one('kubernetes', { instance: name }) !== 1) return [name, DOWN, 'down'];
     const cpu = one('cpu', { instance: name });

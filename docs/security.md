@@ -27,13 +27,13 @@ The virtual machines, Ceph and OpenStack are on the internal network, and the ma
 
 | Page | On the machine | Passed on to |
 |---|---|---|
-| Proxmox VE | 8006 | The machine itself |
 | Grafana | 7140 | The `monitoring` virtual machine, 443 |
-| OpenStack | 7141 | Its public address, `10.77.0.10`, 443 |
-| Ceph | 8443 | `ceph1`, 8443 |
-| Keycloak | 7143 | The `identity` virtual machine, 443 |
-| Keystone, for single sign-on | 7144 | OpenStack's public address, `10.77.0.10`, 7144 |
 | Kubernetes (Headlamp) | 7145 | The cluster's front door, 443 |
+| OpenStack | 7141 | Its public address, `10.77.0.10`, 443 |
+| Keystone, for single sign-on | 7144 | OpenStack's public address, `10.77.0.10`, 7144 |
+| Ceph | 8443 | `ceph1`, 8443 |
+| Proxmox VE | 8006 | The machine itself |
+| Keycloak | 7143 | The `identity` virtual machine, 443 |
 
 The ports 7140 to 7149 are not assigned by IANA, and no common software uses them. Ceph keeps its own port: behind another one, it refuses what Keycloak sends. They are in `web_pages`, in [`ansible/vars.yml`](../ansible/vars.yml), where the firewall and the report take them from.
 
@@ -41,9 +41,9 @@ Anyone on the local network can also add a route to the internal network, and th
 
 | What | Where | Ports |
 |---|---|---|
+| Grafana | The `monitoring` virtual machine | 443 |
 | OpenStack: web interface and API | Its public address, `10.77.0.10` | All |
 | OpenStack's instances | Their floating IPs, `10.77.0.100` to `10.77.0.199` | All: their security groups filter |
-| Grafana | The `monitoring` virtual machine | 443 |
 | Ceph's web interface | `ceph1` and `ceph2` | 8443 |
 | Keycloak | The `identity` virtual machine | 443 |
 

@@ -297,14 +297,9 @@ kubernetes_gateway: "{{ lookup('file', kubernetes_gateway_file, errors='ignore')
 #                  see above.
 #   user, password the account, and the name of its password: see scripts/vault
 #   path           where to start on the page, if not at its root
+# In the order they are shown: the overview, then the layers from the top down,
+# then the accounts.
 web_pages:
-  - id: proxmox
-    title: Proxmox VE
-    what: The machine and its virtual machines
-    icon: "\U0001F5A5\uFE0F"
-    lan_port: "{{ proxmox_port }}"
-    user: "{{ admin_user }}"
-    password: proxmox_password
   - id: grafana
     title: Grafana
     what: How the lab is doing, and its logs
@@ -314,6 +309,15 @@ web_pages:
     lan_port: "{{ grafana_lan_port }}"
     user: "{{ admin_user }}"
     password: grafana_password
+  - id: kubernetes
+    title: Kubernetes
+    what: The applications, seen with Headlamp
+    icon: "\u2638\uFE0F"
+    address: "{{ kubernetes_gateway }}"
+    port: 443
+    lan_port: "{{ kubernetes_lan_port }}"
+    user: "{{ sso_user }}"
+    password: sso_password
   - id: openstack
     title: OpenStack
     what: The private cloud, with its instances, networks and volumes
@@ -332,6 +336,13 @@ web_pages:
     lan_port: "{{ ceph_port }}"
     user: "{{ admin_user }}"
     password: ceph_password
+  - id: proxmox
+    title: Proxmox VE
+    what: The machine and its virtual machines
+    icon: "\U0001F5A5\uFE0F"
+    lan_port: "{{ proxmox_port }}"
+    user: "{{ admin_user }}"
+    password: proxmox_password
   - id: keycloak
     title: Keycloak
     what: The accounts of people, and their rights
@@ -342,18 +353,6 @@ web_pages:
     path: "/admin/{{ sso_realm }}/console/"
     user: "{{ sso_user }}"
     password: sso_password
-  - id: kubernetes
-    title: Kubernetes
-    what: The applications, seen with Headlamp
-    icon: "\u2638\uFE0F"
-    address: "{{ kubernetes_gateway }}"
-    port: 443
-    lan_port: "{{ kubernetes_lan_port }}"
-    user: "{{ sso_user }}"
-    password: sso_password
-# Those that exist: Kubernetes' only once it is installed.
-lab_pages: "{{ web_pages if kubernetes_gateway else web_pages | rejectattr('id', 'equalto', 'kubernetes') | list }}"
-
 # Monitoring: its versions, where it receives metrics and logs, and the dashboard
 # of the servers.
 prometheus_version: 3.16.0
