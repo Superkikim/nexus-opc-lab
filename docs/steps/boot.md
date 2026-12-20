@@ -29,7 +29,7 @@
 The machine's screen shows `APPROVED`. Your computer then shows the **host report**:
 
 - Whether the machine meets the [requirements](../architecture.md#hardware): CPU cores and level, memory, SSDs, HDDs, virtualization, UEFI and Internet access.
-- The health of its disks.
+- The health of its disks, from SMART. A disk with many replaced or any unreadable sectors is to be watched. One that reports itself as failing is shown in red: replace it.
 
 It is saved as `machine-report.md` in the [data directory](../workflow.md#where-your-data-goes).
 

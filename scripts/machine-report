@@ -28,9 +28,10 @@ SSDS = 2                # the system's mirror, see ansible/debian.yml; more are 
 
 HOURS_PER_YEAR = 8766
 OLD_YEARS = 5           # years powered on
+MANY_REPLACED = 50      # replaced sectors: more, and the disk is wearing out
 
 GOOD, AGING, WEAK, FAILING = range(4)
-LABELS = ["🟢 Good", "🟡 Aging", "🟠 Weak", "🔴 Failing"]
+LABELS = ["🟢 Good", "🟡 Aging", "🟠 Weak", "🔴 Replace"]
 
 # On a terminal: the width of its sentences, and its styles. The colors follow LABELS.
 TEXT_WIDTH = 78
@@ -100,7 +101,7 @@ def health(smart):
     if unreadable:
         note(WEAK, plural(unreadable, "unreadable sector"))
     if raw.get(5):
-        note(AGING, plural(raw[5], "replaced sector"))
+        note(WEAK if raw[5] > MANY_REPLACED else AGING, plural(raw[5], "replaced sector"))
 
     years = smart.get("power_on_time", {}).get("hours", 0) / HOURS_PER_YEAR
     if years >= OLD_YEARS:
@@ -177,8 +178,11 @@ def build(machine, facts, ssd_gb, min_ssd_gb, min_hdds):
     worst = [d for d in disks if d["level"] >= WEAK]
     watched = [d for d in disks if d["level"] > GOOD]
 
+    failing = [d["name"] for d in disks if d["level"] == FAILING]
     if missing:
         verdict = (RED, "Not quite ready.", "To fix: %s." % ", ".join(missing))
+    elif failing:
+        verdict = (RED, "Replace %s" % ", ".join(failing), ", which reports that it is failing.")
     elif worst:
         verdict = (ORANGE, "Good to go", ", with %s to keep an eye on." % plural(len(worst), "tired disk"))
     else:
@@ -186,7 +190,7 @@ def build(machine, facts, ssd_gb, min_ssd_gb, min_hdds):
 
     advice = {AGING: "Fine for a lab.",
               WEAK: "It may fail one day. Fine for a lab: just be ready to replace it.",
-              FAILING: "Expect it to fail soon: replace it if you can."}
+              FAILING: "REPLACE IT: it can fail at any time, and lose what it holds."}
     return {
         "date": datetime.now().strftime("%Y-%m-%d %H:%M"),
         "verdict": verdict,
