@@ -2,11 +2,11 @@
 
 ## Requirements
 
-**The machine** (all its disks are erased):
+**The machine** (the disks the lab uses are erased):
 
 - 16 cores or more, x86-64-v3, with virtualization
 - 128 GB of memory or more
-- 2 SSDs of 500 GB or larger. Larger ones give more `fast` storage; additional SSDs are erased and not used
+- 2 SSDs of 500 GB or larger. Larger ones give more `fast` storage, and so do additional ones, if you accept
 - 3 HDDs or more. Each one above three needs about 5 GB more memory
 - A network cable, on a network with DHCP and Internet
 - UEFI boot, Secure Boot off
@@ -60,7 +60,8 @@ Back on your computer:
 
 1. Read the machine report. It should say **Good to go**.
 2. Press **Enter** to install.
-3. If the disks hold data, type `ERASE`.
+3. If there are additional SSDs, answer `y` to use them: they are erased. Otherwise they are not touched.
+4. If the disks hold data, type `ERASE`.
 
 The rest is automatic and takes a bit over an hour.
 

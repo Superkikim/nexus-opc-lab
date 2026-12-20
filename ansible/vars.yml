@@ -25,10 +25,14 @@ ssh_settings: /etc/ssh/sshd_config.d/lab.conf
 system_group: system
 ceph_partition: ceph
 
+# On the machine: the serial numbers of the disks the lab leaves untouched.
+ignored_disks_file: /etc/lab-ignored-disks
+
 # The storages of the virtual machines in Proxmox VE: their system disks, on the
 # mirror, then Ceph's space on each SSD.
 vms_storage: vms
-ssd_storages: [ssd1, ssd2]
+ssd_storage_prefix: ssd
+ssd_storages: ["{{ ssd_storage_prefix }}1", "{{ ssd_storage_prefix }}2"]
 
 # Proxmox VE's own storage, which keeps the system images.
 images_storage: local

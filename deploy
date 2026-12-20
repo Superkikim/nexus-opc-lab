@@ -5,7 +5,7 @@
 # Boots the machine with nexus-seed, installs Debian and Proxmox VE,
 # creates the virtual machines, then installs single sign-on, Ceph, OpenStack,
 # monitoring and Kubernetes.
-# ALL the disks of the machine are erased.
+# The disks of the machine the lab uses are erased.
 
 set -euo pipefail
 
@@ -314,9 +314,9 @@ lines = []
 if int(sys.argv[3]):
     lines.append((int(sys.argv[3]), "Enter pressed to install Debian."))
 if answers["asked"]:
-    lines.append((answers["time"], "ERASE typed: all the disks (%s) are erased." % ", ".join(answers["disks"])))
+    lines.append((answers["time"], "ERASE typed: the disks %s are erased." % ", ".join(answers["disks"])))
 else:
-    lines.append((answers["time"], "The disks (%s) hold no data: nothing was asked." % ", ".join(answers["disks"])))
+    lines.append((answers["time"], "The disks %s hold no data: ERASE was not asked." % ", ".join(answers["disks"])))
 with open(sys.argv[2], "a") as events:
     for when, text in lines:
         print("%s  %s" % (time.strftime("%H:%M:%S", time.localtime(when)), text))

@@ -16,9 +16,32 @@
     - name: Check the live system, and select the disks
       ansible.builtin.include_tasks: tasks/live-system.yml
 
+    - name: Offer the additional SSDs
+      ansible.builtin.pause:
+        prompt: |
+
+          Additional SSDs found:
+
+          {% for disk in offered_ssds %}
+            {{ disk.name }}  {{ (disk.size / 1000000000) | int }} GB  {{ disk.model }}  {{ disk.serial }}
+          {% endfor %}
+
+          Add them to Ceph's fast storage? They will be ERASED. [y/N]
+      register: offer
+      when: offered_ssds | length > 0
+
+    - name: Keep the answer
+      ansible.builtin.set_fact:
+        extra_ssds: >-
+          {{ offered_ssds | map(attribute='name') | list
+             if offer is not skipped and offer.user_input | default('') | trim | lower in ['y', 'yes'] else [] }}
+
+    - name: Select the disks to erase
+      ansible.builtin.include_tasks: tasks/used-disks.yml
+
     - name: Look for data on the disks
       ansible.builtin.command: wipefs --noheadings --output TYPE /dev/{{ item.name }}
-      loop: "{{ disks }}"
+      loop: "{{ used_disks }}"
       loop_control:
         label: "{{ item.name }}"
       register: signatures
@@ -28,11 +51,15 @@
       ansible.builtin.pause:
         prompt: |
 
-          ALL the disks of {{ inventory_hostname }} are about to be ERASED:
+          These disks of {{ inventory_hostname }} are about to be ERASED:
 
-          {% for disk in disks %}
+          {% for disk in used_disks %}
             {{ disk.name }}  {{ (disk.size / 1000000000) | int }} GB  {{ disk.model }}  {{ disk.serial }}
           {% endfor %}
+          {% if unused_disks %}
+
+          Left untouched: {{ unused_disks | map(attribute='name') | join(', ') }}
+          {% endif %}
 
           Type ERASE to continue
       register: answer
@@ -53,7 +80,8 @@
         content:
           time: "{{ now().timestamp() | int }}"
           asked: "{{ answer is not skipped }}"
-          disks: "{{ disks | map(attribute='name') | list }}"
+          disks: "{{ used_disks | map(attribute='name') | list }}"
+          extra: "{{ extra_ssds }}"
       delegate_to: localhost
       connection: local
       become: false

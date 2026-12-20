@@ -17,7 +17,7 @@ Why the lab is built this way.
 | Octavia uses its OVN driver | No virtual machine per load balancer, which a single machine could not afford. It balances TCP and UDP; Cilium handles HTTP. |
 | Kubernetes has its own OpenStack project | Its credential, which is in the cluster, cannot touch anything else. |
 | A single machine | A lab should fit on one computer. Ceph survives the loss of one of its nodes, but nothing survives the loss of the machine. |
-| The machine is dedicated to the lab | All its disks can be used, with nothing to preserve and no risk of erasing the wrong one. |
+| The machine is dedicated to the lab | Its disks can be used, with nothing to preserve on them. Those the lab does not use are not touched. |
 | Only the system is mirrored on the SSDs | Ceph keeps its own copies: mirroring its part would waste space and write everything twice. The price: losing an SSD also loses the HDDs whose journal it holds, and Ceph may have to be rebuilt. |
 | Monitoring is outside OpenStack | It must still work when OpenStack does not. |
 | One Ceph node per HDD | Every HDD adds capacity. With four nodes or more, Ceph repairs itself when one is lost. |

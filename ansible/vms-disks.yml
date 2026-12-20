@@ -15,15 +15,20 @@
 
   tasks:
     # The content of these disks belongs to the virtual machines.
+    - name: Read which disks are left untouched
+      ansible.builtin.command: sed -n p {{ ignored_disks_file }}
+      register: ignored
+      changed_when: false
+      failed_when: false
+
     - name: Make the machine itself ignore the HDDs
-      ansible.builtin.copy:
+      ansible.builtin.template:
+        src: lvmlocal.conf.j2
         dest: /etc/lvm/lvmlocal.conf
-        content: |
-          # Written by nexus-opc-lab. The first three are from Proxmox VE.
-          devices {
-              global_filter = [ "r|/dev/zd.*|", "r|/dev/rbd.*|", "r|/dev/nbd.*|"{% for vm in vms_with_hdd %}, "r|^{{ vm.value.hdd }}$|"{% endfor %} ]
-          }
         mode: "0644"
+      vars:
+        ignored_serials: "{{ ignored.stdout_lines }}"
+        hdd_paths: "{{ vms_with_hdd | map(attribute='value.hdd') | list }}"
 
     - name: Check this configuration
       ansible.builtin.command: vgs {{ ssd_storages | join(' ') }}

@@ -4,7 +4,7 @@
 Usage: describe-machine VMS_VOLUME SSD_GROUP...
 
 Arguments: the LVM volume of the virtual machines' system disks, and the LVM
-groups of Ceph's space on the SSDs.
+groups of Ceph's space: on the two system SSDs, then on the additional ones.
 Run on the machine, as root. Nothing is changed.
 """
 
@@ -33,6 +33,8 @@ def lasting_name(disk):
     return os.path.join(BY_ID, names[0])
 
 
+SYSTEM_SSDS = 2  # the mirror: see ansible/debian.yml
+
 vms_volume, *ssd_groups = sys.argv[1:]
 
 disks = json.loads(run("lsblk", "--json", "--bytes", "--nodeps", "-o", "NAME,TYPE,ROTA,RM,TRAN,SIZE"))
@@ -50,6 +52,7 @@ print(json.dumps({
     "cores": len(cores),
     "memory_gib": memory_kib // 1024 ** 2,
     "vms_gib": lvm_gib("lvs", "lv_size", vms_volume),
-    "ssd_gib": min(lvm_gib("vgs", "vg_size", name) for name in ssd_groups),
+    "ssd_gib": min(lvm_gib("vgs", "vg_size", name) for name in ssd_groups[:SYSTEM_SSDS]),
+    "extra_ssd_gib": [lvm_gib("vgs", "vg_size", name) for name in ssd_groups[SYSTEM_SSDS:]],
     "hdds": sorted(hdds),
 }))

@@ -6,7 +6,7 @@
 
 - [ ] [Step 0](boot.md) is done
 - [ ] The machine has Internet access
-- [ ] **Nothing to keep on the machine: all its disks are erased**
+- [ ] **Nothing to keep on the disks the lab uses: they are erased**
 
 ## Run
 
@@ -26,7 +26,7 @@ The user is `opc`, in the realm **Linux PAM**. Its password is the entry **Proxm
 ## How it works
 
 1. Ansible reads the machine's description, saved in step 0.
-2. It selects two SSDs of 500 GB or more, NVMe first, then the smallest. With fewer than two, it stops and says why.
+2. It selects two SSDs of 500 GB or more, NVMe first, then the smallest. With fewer than two, it stops and says why. If there are other SSDs of that size, it asks whether Ceph should use them too.
 3. It [partitions them](../architecture.md#storage), mirrors the system and installs Debian.
 4. The machine restarts on Debian.
 5. Ansible installs Proxmox VE, and the machine restarts, so that Proxmox VE's services start as they will at every boot, among them the one that starts and stops the virtual machines in order.

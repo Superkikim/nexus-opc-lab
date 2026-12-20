@@ -1,5 +1,5 @@
 # Install Debian on the machine, from the nexus-seed live system.
-# ALL the disks of the machine are erased, once confirm.yml has asked.
+# The disks the lab uses are erased, once confirm.yml has asked.
 # See docs/steps/debian-proxmox.md.
 #
 # Variables:
@@ -57,6 +57,13 @@
     - name: Check the live system, and select the disks
       ansible.builtin.include_tasks: tasks/live-system.yml
 
+    - name: Read your answer about the additional SSDs
+      ansible.builtin.set_fact:
+        extra_ssds: "{{ (lookup('file', confirmed_file) | from_json).extra }}"
+
+    - name: Select the disks to erase
+      ansible.builtin.include_tasks: tasks/used-disks.yml
+
     - name: Read the network configuration
       ansible.builtin.include_tasks: tasks/read-network.yml
 
@@ -85,7 +92,7 @@
         if [ "$(cat /sys/block/{{ item.name }}/queue/rotational)" = 0 ]; then
             blkdiscard -f /dev/{{ item.name }} || blkdiscard /dev/{{ item.name }} || true
         fi
-      loop: "{{ disks }}"
+      loop: "{{ used_disks }}"
       loop_control:
         label: "{{ item.name }}"
       changed_when: true
@@ -120,6 +127,21 @@
         exit 1
       loop: "{{ parts }}"
       changed_when: false
+
+    # An additional SSD is all Ceph's.
+    - name: Partition the additional SSDs
+      ansible.builtin.shell: |
+        set -e
+        sgdisk -n 1:0:0 -t 1:8300 -c 1:{{ ceph_partition }} /dev/{{ item }}
+        part=/dev/{{ item | regex_replace('([0-9])$', '\\1p') }}1
+        for try in $(seq 30); do
+            [ -b "$part" ] && break
+            blockdev --rereadpt /dev/{{ item }} || true
+            sleep 1
+        done
+        wipefs -a "$part"
+      loop: "{{ extra_ssds }}"
+      changed_when: true
 
     # The partitions may start where those of a previous installation did.
     - name: Create the system mirror
@@ -244,7 +266,11 @@
             DPkg::Post-Invoke { "if mountpoint -q /boot/efi && mountpoint -q /boot/efi2; then cp -r /boot/efi/. /boot/efi2/; fi"; };
 
     - name: Describe the mirror
-      ansible.builtin.shell: mdadm --detail --scan > {{ target }}/etc/mdadm/mdadm.conf
+      # Only this mirror is assembled, not one left on an untouched disk.
+      ansible.builtin.shell: |
+        set -e
+        mdadm --detail --scan > {{ target }}/etc/mdadm/mdadm.conf
+        echo 'AUTO -all' >> {{ target }}/etc/mdadm/mdadm.conf
       changed_when: true
 
     - name: Prepare to run commands in Debian
@@ -267,6 +293,26 @@
         retry chroot {{ target }} apt-get -q -y -o Dpkg::Options::=--force-confold \
             --no-install-recommends install {{ debian_packages | join(' ') }}
       changed_when: true
+
+    # --- The untouched disks -----------------------------------------------
+
+    # What they still hold from before must not be taken for this installation's.
+    - name: Write down the disks to leave untouched
+      ansible.builtin.copy:
+        dest: "{{ target }}{{ ignored_disks_file }}"
+        content: "{% for serial in ignored_serials %}{{ serial }}\n{% endfor %}"
+        mode: "0644"
+      vars:
+        ignored_serials: &ignored "{{ unused_disks | map(attribute='serial') | select | list }}"
+
+    - name: Make LVM ignore them
+      ansible.builtin.template:
+        src: lvmlocal.conf.j2
+        dest: "{{ target }}/etc/lvm/lvmlocal.conf"
+        mode: "0644"
+      vars:
+        ignored_serials: *ignored
+        hdd_paths: []
 
     # --- Access ------------------------------------------------------------
 

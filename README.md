@@ -10,13 +10,13 @@ One command, `./deploy`, goes from bare metal to a Kubernetes cluster ready to r
 
 ### What you need
 
-**A machine dedicated to the lab. All its disks are erased.**
+**A machine dedicated to the lab. The disks it uses are erased.**
 
 | The machine | Minimum |
 |---|---|
 | CPU | 16 cores, x86-64-v3 (most CPUs since 2015), with virtualization |
 | Memory | 128 GB |
-| SSDs | At least two, each 500 GB or larger. The lab uses two; any others are erased and left unused |
+| SSDs | At least two, each 500 GB or larger. Additional ones are offered for Ceph's `fast` storage; if you decline, they are not touched |
 | HDDs | At least three. All are used; each one above three needs about 5 GB more memory |
 | Network | A cable to a local network with DHCP and Internet access |
 | Firmware (BIOS/UEFI) | UEFI boot on, Secure Boot off, virtualization on |

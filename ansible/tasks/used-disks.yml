@@ -1,0 +1,8 @@
+# The disks the lab uses, which alone are erased: all the HDDs, the two system
+# SSDs, and the additional SSDs you accepted (extra_ssds, their names).
+# Sets: used_disks, unused_disks.
+
+- name: Tell the disks to use from those to leave untouched
+  ansible.builtin.set_fact:
+    used_disks: "{{ (disks | selectattr('rota') | list) + (disks | rejectattr('rota') | selectattr('name', 'in', ssds + extra_ssds) | list) }}"
+    unused_disks: "{{ disks | rejectattr('rota') | rejectattr('name', 'in', ssds + extra_ssds) | list }}"

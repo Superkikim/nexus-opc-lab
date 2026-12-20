@@ -1,0 +1,5 @@
+# Written by nexus-opc-lab. The first three are from Proxmox VE.
+# Then the disks left untouched, and the HDDs, which the virtual machines have.
+devices {
+    global_filter = [ "r|/dev/zd.*|", "r|/dev/rbd.*|", "r|/dev/nbd.*|"{% for serial in ignored_serials %}, "r|^/dev/disk/by-id/.*{{ serial | regex_escape }}|"{% endfor %}{% for path in hdd_paths %}, "r|^{{ path }}$|"{% endfor %} ]
+}

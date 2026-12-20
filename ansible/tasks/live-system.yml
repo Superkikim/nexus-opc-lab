@@ -1,5 +1,6 @@
 # The live system, and the disks of the machine it runs on.
-# Sets: disks (all of them), ssds (the two for the system).
+# Sets: disks (all of them), ssds (the two for the system), offered_ssds (the
+# others that Ceph could use, if you accept).
 
 - name: Check that the machine runs the nexus-seed live system, in UEFI mode
   ansible.builtin.raw: test -d /etc/nexus-seed && test -d /sys/firmware/efi
@@ -46,3 +47,12 @@
     that: ssds | length == 2
     fail_msg: "The lab needs two SSDs of {{ ssd_gb }} GB or more for the system. Found: {{ ssds | join(', ') or 'none' }}."
     quiet: true
+
+# One Ceph virtual machine per HDD: those without an SSD disk can take one.
+- name: List the additional SSDs Ceph could use
+  ansible.builtin.set_fact:
+    offered_ssds: >-
+      {{ (disks | rejectattr('rota')
+          | selectattr('size', '>=', min_ssd_gb | int * 1000000000)
+          | rejectattr('name', 'in', ssds)
+          | sort(attribute='size,name'))[:[(disks | selectattr('rota') | list | length) - 2, 0] | max] }}

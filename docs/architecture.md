@@ -24,13 +24,13 @@ Three sets of tools serve all the layers:
 
 ## Hardware
 
-> **The machine is dedicated to the lab: all its disks are erased.**
+> **The machine is dedicated to the lab: the disks it uses are erased.**
 
 | Component | Minimum | If the machine has more |
 |---|---|---|
 | CPU | x86-64-v3 (most CPUs since 2015) with nested virtualization, 16 cores | Shared between the virtual machines |
 | Memory | 128 GB | Goes to the applications (OpenStack compute node). [Kubernetes](steps/kubernetes.md)' instances take 28 GiB there |
-| SSDs | Two, 500 GB or larger | The lab uses two, NVMe first, then the smallest. Bigger ones: more fast storage in Ceph. Any others are erased and left unused. |
+| SSDs | Two, 500 GB or larger | The lab uses two, NVMe first, then the smallest. Bigger ones: more fast storage in Ceph. Additional ones of 500 GB or more are offered for `fast`, one per Ceph node without an SSD disk, with about 3 GB more memory each. Disks the lab does not use are not touched. |
 | HDDs | Three or more | All used: one Ceph node per HDD, about 5 GB of memory each |
 | Network card | One | Not used |
 

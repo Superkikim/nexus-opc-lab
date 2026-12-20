@@ -26,28 +26,46 @@
   tasks:
     # --- Storage -----------------------------------------------------------
 
-    # The third partition of each SSD: see docs/architecture.md.
+    # The third partition of each system SSD, then the only one of each additional
+    # SSD: see docs/architecture.md. Untouched disks are not looked at.
     - name: Create the SSD storages of Ceph
       ansible.builtin.shell: |
         set -e
-        set -- {{ ssd_storages | join(' ') }}
-        partitions=$(lsblk -nrpo NAME,PARTLABEL | awk '$2 == "{{ ceph_partition }}" { print $1 }' | sort)
-        found=$(echo "$partitions" | wc -w)
-        [ "$found" = "$#" ] || { echo "Expected $# Ceph partitions, found $found." >&2; exit 1; }
-        for partition in $partitions; do
-            name=$1
-            shift
+        system="" extra=""
+        for partition in $(lsblk -nrpo NAME,PARTLABEL | awk '$2 == "{{ ceph_partition }}" { print $1 }' | sort); do
+            disk="/dev/$(lsblk -ndo PKNAME "$partition")"
+            serial="$(lsblk -ndo SERIAL "$disk" | xargs)"
+            if [ -n "$serial" ] && grep -qxF "$serial" {{ ignored_disks_file }} 2>/dev/null; then
+                continue
+            fi
+            if lsblk -nro PARTLABEL "$disk" | grep -qx "{{ system_group }}"; then
+                system="$system $partition"
+            else
+                extra="$extra $partition"
+            fi
+        done
+        found=$(echo $system | wc -w)
+        [ "$found" = {{ ssd_storages | length }} ] || { echo "Expected {{ ssd_storages | length }} Ceph partitions on the system SSDs, found $found." >&2; exit 1; }
+        number=0
+        for partition in $system $extra; do
+            number=$((number + 1))
+            name="{{ ssd_storage_prefix }}$number"
             if ! vgs "$name" >/dev/null 2>&1; then
-                vgcreate "$name" "$partition"
+                vgcreate "$name" "$partition" >/dev/null
                 echo changed
             fi
             if ! grep -qx "lvm: $name" /etc/pve/storage.cfg; then
                 pvesm add lvm "$name" --vgname "$name" --content images
                 echo changed
             fi
+            echo "storage $name"
         done
       register: ssd_space
       changed_when: "'changed' in ssd_space.stdout_lines"
+
+    - name: List the SSD storages
+      ansible.builtin.set_fact:
+        all_ssd_storages: "{{ ssd_space.stdout_lines | select('match', '^storage ') | map('regex_replace', '^storage ', '') | list }}"
 
     - name: Let Proxmox VE store system images
       ansible.builtin.command: pvesm set {{ images_storage }} --content iso,vztmpl,backup,import
@@ -113,7 +131,7 @@
 
     # Once: the virtual machines must not change if a disk fails later.
     - name: Read the machine's hardware
-      ansible.builtin.script: files/describe-machine {{ system_group }}/{{ vms_storage }} {{ ssd_storages | join(' ') }}
+      ansible.builtin.script: files/describe-machine {{ system_group }}/{{ vms_storage }} {{ all_ssd_storages | join(' ') }}
       register: hardware
       changed_when: false
       when: not description.stat.exists
@@ -128,7 +146,7 @@
         settings:
           vms_storage: "{{ vms_storage }}"
           images_storage: "{{ images_storage }}"
-          ssd_storages: "{{ ssd_storages }}"
+          ssd_storages: "{{ all_ssd_storages }}"
           debian_image: "{{ debian_image }}"
           internal_bridge: "{{ internal_bridge }}"
           internal_network: "{{ internal_network }}"

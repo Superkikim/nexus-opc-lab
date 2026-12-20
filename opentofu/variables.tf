@@ -25,6 +25,12 @@ variable "ssd_gib" {
   type        = number
 }
 
+variable "extra_ssd_gib" {
+  description = "Space for Ceph on each additional SSD"
+  type        = list(number)
+  default     = []
+}
+
 variable "hdds" {
   description = "The HDDs: one Ceph virtual machine each"
   type        = list(string)

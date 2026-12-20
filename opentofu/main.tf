@@ -11,10 +11,12 @@ locals {
   slots = { journal = "scsi1", ssd = "scsi2", hdd = "scsi3" }
 
   # Ceph: one virtual machine per HDD. The first ones also have an SSD disk each.
-  # Journals go to one SSD, then to the other. The SSD disks have the same size:
-  # what the journals leave.
-  ssds     = length(var.ssd_storages)
-  ssd_disk = var.ssd_gib - local.journal * ceil(length(var.hdds) / local.ssds)
+  # Journals go to one system SSD, then to the other. The SSD disks there have the
+  # same size: what the journals leave. An additional SSD is one more SSD disk,
+  # whole, for the next virtual machine.
+  ssds      = length(var.ssd_storages) - length(var.extra_ssd_gib)
+  ssd_disk  = var.ssd_gib - local.journal * ceil(length(var.hdds) / local.ssds)
+  ssd_disks = concat([for i in range(local.ssds) : local.ssd_disk], var.extra_ssd_gib)
 
   ceph = {
     for i, hdd in var.hdds : "ceph${i + 1}" => {
@@ -22,12 +24,12 @@ locals {
       number = 41 + i
       cards  = 1
       cores  = 2
-      memory = i < local.ssds ? 8 : 5
+      memory = i < length(local.ssd_disks) ? 8 : 5
       disk   = 20
       hdd    = hdd
       ssd_disks = concat(
         [{ name = "journal", storage = var.ssd_storages[i % local.ssds], size = local.journal }],
-        i < local.ssds ? [{ name = "ssd", storage = var.ssd_storages[i], size = local.ssd_disk }] : [],
+        i < length(local.ssd_disks) ? [{ name = "ssd", storage = var.ssd_storages[i], size = local.ssd_disks[i] }] : [],
       )
     }
   }
