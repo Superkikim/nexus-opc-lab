@@ -5,15 +5,18 @@ Usage: machine-report MACHINE SSH_CONFIG REPORT SSD_GB MIN_SSD_GB MIN_HDDS
 
 MACHINE: the approved machine (JSON), which SSH_CONFIG reaches. It runs the
 nexus-seed live system. Nothing is written to its disks.
-REPORT: where the report is saved. It is also shown.
+REPORT: where the report is saved, in Markdown. It is also shown, laid out for a
+terminal, in colors unless NO_COLOR is set.
 SSD_GB, MIN_SSD_GB, MIN_HDDS: the disks the lab needs, given by deploy: the
 installation checks them too.
 Python 3 standard library only.
 """
 
 import json
+import os
 import subprocess
 import sys
+import textwrap
 import unicodedata
 from datetime import datetime
 from pathlib import Path
@@ -30,6 +33,14 @@ OLD_YEARS = 5           # years powered on
 
 GOOD, AGING, WEAK, FAILING = range(4)
 LABELS = ["🟢 Good", "🟡 Aging", "🟠 Weak", "🔴 Failing"]
+
+# On a terminal: the width of its sentences, and its styles. The colors follow LABELS.
+TEXT_WIDTH = 78
+BOLD, RED, GREEN, YELLOW, ORANGE = "1", "31", "32", "33", "38;5;208"
+COLORS = [GREEN, YELLOW, ORANGE, RED]
+
+NOTE = ("It's a lab, not production.", "Old disks are welcome, and a failure is a good way to learn.",
+        "Just never keep the only copy of something you care about here.")
 
 # Run on the machine. One line per fact: name, tab, value.
 PROBE = r"""
@@ -104,11 +115,16 @@ def columns(text):
     return sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in text)
 
 
-def table(header, rows):
-    """A Markdown table with aligned columns."""
-    rows = [[str(cell).replace("|", "/") for cell in row] for row in [header] + rows]
-    widths = [max(columns(row[i]) for row in rows) for i in range(len(header))]
-    lines = ["| " + " | ".join(c + " " * (w - columns(c)) for c, w in zip(row, widths)) + " |" for row in rows]
+def aligned(rows, separator):
+    """Rows of cells, as lines with aligned columns."""
+    widths = [max(columns(row[i]) for row in rows) for i in range(len(rows[0]))]
+    return [separator.join(c + " " * (w - columns(c)) for c, w in zip(row, widths)) for row in rows], widths
+
+
+def table(rows):
+    """A Markdown table: the first row is its header."""
+    lines, widths = aligned([[cell.replace("|", "/") for cell in row] for row in rows], " | ")
+    lines = ["| " + line + " |" for line in lines]
     lines.insert(1, "|" + "|".join("-" * (w + 2) for w in widths) + "|")
     return lines
 
@@ -118,7 +134,7 @@ def size(value):
 
 
 def build(machine, facts, ssd_gb, min_ssd_gb, min_hdds):
-    """The report, as lines of Markdown."""
+    """What the report says, whatever its layout."""
     disks = []
     for disk in machine["disks"]:
         if disk["usb"]:
@@ -149,31 +165,75 @@ def build(machine, facts, ssd_gb, min_ssd_gb, min_hdds):
     watched = [d for d in disks if d["level"] > GOOD]
 
     if missing:
-        verdict = "**Not quite ready.** To fix: %s." % ", ".join(missing)
+        verdict = (RED, "Not quite ready.", "To fix: %s." % ", ".join(missing))
     elif worst:
-        verdict = "**Good to go**, with %s to keep an eye on." % plural(len(worst), "tired disk")
+        verdict = (ORANGE, "Good to go", ", with %s to keep an eye on." % plural(len(worst), "tired disk"))
     else:
-        verdict = "**Good to go.**"
+        verdict = (GREEN, "Good to go.", "")
 
-    lines = ["# Host report", "", datetime.now().strftime("%Y-%m-%d %H:%M"), "", verdict, "",
-             "## Requirements", ""]
-    lines += table(["", "Found", "Needed", "OK"],
-                   [[n, f, w, "✅" if met else "❌"] for n, f, w, met in checks])
-    lines += ["", "## Disks", ""]
-    lines += table(["Disk", "Type", "Size", "In use for", "Model", "Serial", "Health"],
-                   [[d["name"], d["kind"], size(d["size_bytes"]), d["use"], d["model"],
-                     d["serial"] or "-", LABELS[d["level"]]] for d in disks])
+    advice = {AGING: "Fine for a lab.",
+              WEAK: "It may fail one day. Fine for a lab: just be ready to replace it.",
+              FAILING: "Expect it to fail soon: replace it if you can."}
+    return {
+        "date": datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "verdict": verdict,
+        "requirements": [["", "Found", "Needed", "OK"]] +
+                        [[n, f, w, "✅" if met else "❌"] for n, f, w, met in checks],
+        "disks": [["Disk", "Type", "Size", "In use for", "Model", "Serial", "Health"]] +
+                 [[d["name"], d["kind"], size(d["size_bytes"]), d["use"], d["model"],
+                   d["serial"] or "-", LABELS[d["level"]]] for d in disks],
+        "recommendations": [(d["level"], d["name"], d["model"], ", ".join(d["reasons"]), advice[d["level"]])
+                            for d in sorted(watched, key=lambda d: -d["level"])],
+    }
+
+
+def markdown(report):
+    """The report, as saved."""
+    _, title, rest = report["verdict"]
+    lines = ["# Host report", "", report["date"], "",
+             "**%s**%s%s" % (title, "" if rest.startswith(",") or not rest else " ", rest), ""]
+    lines += ["## Requirements", ""] + table(report["requirements"])
+    lines += ["", "## Disks", ""] + table(report["disks"])
     lines += ["", "## Recommendations", ""]
-    if not watched:
+    if not report["recommendations"]:
         lines.append("None: all the disks look healthy.")
-    for d in sorted(watched, key=lambda d: -d["level"]):
-        advice = {AGING: "Fine for a lab.",
-                  WEAK: "It may fail one day. Fine for a lab: just be ready to replace it.",
-                  FAILING: "Expect it to fail soon: replace it if you can."}[d["level"]]
-        lines.append("- **%s** (%s): %s. %s" % (d["name"], d["model"], ", ".join(d["reasons"]), advice))
-    lines += ["", "> **It's a lab, not production.** Old disks are welcome, and a failure is a good way "
-              "to learn.", "> Just never keep the only copy of something you care about here."]
-    return lines
+    for _, name, model, reasons, advice in report["recommendations"]:
+        lines.append("- **%s** (%s): %s. %s" % (name, model, reasons, advice))
+    lines += ["", "> **%s** %s" % NOTE[:2], "> %s" % NOTE[2]]
+    return "\n".join(lines) + "\n"
+
+
+def terminal(report, colors):
+    """The report, as shown."""
+    def style(text, *codes):
+        return "\033[%sm%s\033[0m" % (";".join(codes), text) if colors else text
+
+    # The rules under the titles are as long as the widest table.
+    widest = 2 + max(columns(aligned(report[name], "   ")[0][0]) for name in ("requirements", "disks"))
+
+    def section(title):
+        return ["", style(title.upper(), BOLD), style("─" * max(widest, TEXT_WIDTH), BOLD)]
+
+    def block(rows):
+        lines, _ = aligned(rows, "   ")
+        return ["  " + style(lines[0], BOLD)] + ["  " + line for line in lines[1:]]
+
+    color, title, rest = report["verdict"]
+    lines = [style("HOST REPORT", BOLD) + "  " + report["date"], "",
+             style(title, BOLD, color) + ("" if rest.startswith(",") or not rest else " ") + rest]
+    lines += section("Requirements") + block(report["requirements"])
+    lines += section("Disks") + block(report["disks"])
+    lines += section("Recommendations")
+    if not report["recommendations"]:
+        lines.append("  " + style("None: all the disks look healthy.", GREEN))
+    for level, name, model, reasons, advice in report["recommendations"]:
+        lines.append("  %s  %s  %s" % (LABELS[level].split()[0], style(name, BOLD, COLORS[level]), model))
+        lines += textwrap.wrap(reasons + ".", TEXT_WIDTH, initial_indent=" " * 7, subsequent_indent=" " * 7)
+        lines += [style(line, COLORS[level]) for line in
+                  textwrap.wrap(advice, TEXT_WIDTH, initial_indent=" " * 7, subsequent_indent=" " * 7)]
+    lines += ["", "  " + style(NOTE[0], BOLD)]
+    lines += textwrap.wrap(" ".join(NOTE[1:]), TEXT_WIDTH, initial_indent="  ", subsequent_indent="  ")
+    return "\n".join(lines)
 
 
 def main():
@@ -185,9 +245,10 @@ def main():
     machine = record["machine"]
     names = [disk["name"] for disk in machine["disks"] if not disk["usb"]]
     facts = probe(ssh_config, record["address"], names)
-    report = "\n".join(build(machine, facts, ssd_gb, min_ssd_gb, min_hdds)) + "\n"
-    Path(path).write_text(report, encoding="utf-8")
-    print("\n%s\nReport saved in %s" % (report, path))
+    report = build(machine, facts, ssd_gb, min_ssd_gb, min_hdds)
+    Path(path).write_text(markdown(report), encoding="utf-8")
+    colors = sys.stdout.isatty() and not os.environ.get("NO_COLOR")
+    print("\n%s\n\nReport saved in %s" % (terminal(report, colors), path))
 
 
 if __name__ == "__main__":
