@@ -44,8 +44,6 @@ If tools are missing, `./deploy` offers to install them: answer `y`.
 
 Leave `./deploy` running.
 
-> Screenshot to add: the QR code.
-
 ### 2. Boot the host
 
 1. Plug the key into the host and turn it on.
