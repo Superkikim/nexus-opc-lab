@@ -1,10 +1,10 @@
-# Configure the network of the machine, once Debian is installed: the bridge,
-# and the address given with --ip, if any. The machine restarts if needed.
+# Configure the network of the lab host, once Debian is installed: the bridge,
+# and the address given with --ip, if any. The lab host restarts if needed.
 #
 # Variables:
-#   ip            address of the machine (default: the one received from DHCP)
-#   address_file  local file where the machine's address is saved
-#   restart_mark  file made on the machine when it restarts
+#   ip            address of the lab host (default: the one received from DHCP)
+#   address_file  local file where the lab host's address is saved
+#   restart_mark  file made on the lab host when it restarts
 
 - name: Configure the network
   hosts: all
@@ -16,7 +16,7 @@
     - name: Read the network configuration
       ansible.builtin.include_tasks: tasks/read-network.yml
 
-    - name: Read the machine's name
+    - name: Read the lab host's name
       ansible.builtin.command: hostname
       register: current_name
       check_mode: false
@@ -35,6 +35,6 @@
     - name: Remember the address
       ansible.builtin.include_tasks: tasks/save-address.yml
 
-    - name: Restart the machine, if its network changed
+    - name: Restart the lab host, if its network changed
       ansible.builtin.include_tasks: tasks/restart.yml
       when: written is changed

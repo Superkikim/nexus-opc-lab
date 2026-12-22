@@ -1,4 +1,4 @@
-# Install Ceph. Run on its virtual machines, through the machine: the first one
+# Install Ceph. Run on its virtual machines, through the lab host: the first one
 # creates the cluster, then adds the others. See docs/steps/ceph.md.
 #
 # Variables:
@@ -7,7 +7,7 @@
 #   ceph_password  password of Ceph's web interface
 #   identity_vm    name of the single sign-on virtual machine
 #   sso_user       the administrator of single sign-on
-#   machine_address  the machine's address on the local network
+#   lab_host_address  the lab host's address on the local network
 
 - name: Install Ceph
   hosts: all

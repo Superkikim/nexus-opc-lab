@@ -9,10 +9,10 @@
 #   kubernetes_dir                 local folder of the cluster
 #   controller_vm                  name of the controller
 #   kubernetes_openstack_password  password of the project's account
-#   machine_address                the machine's address on the local network
+#   lab_host_address                the lab host's address on the local network
 #   admin_user                     the account that administers the instances
 #   ssh_public_key_file            the lab's SSH key
-#   description_file               the description of the machine (its DNS servers)
+#   description_file               the description of the lab host (its DNS servers)
 
 - name: Give Kubernetes its project in OpenStack
   hosts: "{{ controller_vm }}"
@@ -88,7 +88,7 @@
     # The local network, whose people reach the applications.
     - name: Read the local network
       ansible.builtin.shell: ip -4 route show dev {{ lan_bridge }} scope link | awk 'NR == 1 { print $1 }'
-      delegate_to: "{{ machine_address }}"
+      delegate_to: "{{ lab_host_address }}"
       register: local_network
       changed_when: false
       failed_when: "'/' not in local_network.stdout"
@@ -116,7 +116,7 @@
             dns_servers: "{{ (lookup('file', description_file) | from_json).dns_servers }}"
             admin_user: "{{ admin_user }}"
             ssh_public_key: "{{ lookup('file', ssh_public_key_file) }}"
-            machine_address: "{{ internal_gateway }}"
+            lab_host_address: "{{ internal_gateway }}"
             client_networks: ["{{ internal_network }}", "{{ local_network.stdout }}"]
             api_port: "{{ kubernetes_api_port }}"
             node_ports: "{{ kubernetes_node_ports }}"

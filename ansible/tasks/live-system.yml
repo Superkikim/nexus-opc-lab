@@ -1,8 +1,8 @@
-# The live system, and the disks of the machine it runs on.
+# The live system, and the disks of the lab host it runs on.
 # Sets: disks (all of them), ssds (the two for the system), offered_ssds (the
 # others that Ceph could use, if you accept).
 
-- name: Check that the machine runs the nexus-seed live system, in UEFI mode
+- name: Check that the lab host runs the nexus-seed live system, in UEFI mode
   ansible.builtin.raw: test -d /etc/nexus-seed && test -d /sys/firmware/efi
   changed_when: false
 

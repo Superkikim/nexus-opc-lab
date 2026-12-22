@@ -47,7 +47,7 @@ resource "openstack_networking_secgroup_rule_v2" "among_nodes" {
   remote_group_id   = openstack_networking_secgroup_v2.nodes.id
 }
 
-# Administration only comes through the machine.
+# Administration only comes through the lab host.
 resource "openstack_networking_secgroup_rule_v2" "administration" {
   for_each = { ssh = 22, api = var.api_port }
 
@@ -57,7 +57,7 @@ resource "openstack_networking_secgroup_rule_v2" "administration" {
   protocol          = "tcp"
   port_range_min    = each.value
   port_range_max    = each.value
-  remote_ip_prefix  = "${var.machine_address}/32"
+  remote_ip_prefix  = "${var.lab_host_address}/32"
 }
 
 # The load balancers keep the address of who calls them.
@@ -155,7 +155,7 @@ resource "openstack_compute_instance_v2" "node" {
   depends_on = [openstack_networking_router_interface_v2.cluster]
 }
 
-# An address of the lab's network for each node: deploy reaches it through the machine.
+# An address of the lab's network for each node: deploy reaches it through the lab host.
 resource "openstack_networking_floatingip_v2" "node" {
   for_each = var.nodes
 

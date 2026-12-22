@@ -14,8 +14,8 @@ iface {{ lan_bridge }} inet static
     bridge-stp off
     bridge-fd 0
 
-# The internal network, inside the machine only. Its virtual machines reach the
-# Internet through the machine's own address (NAT).
+# The internal network, inside the lab host only. Its virtual machines reach the
+# Internet through the lab host's own address (NAT).
 auto {{ internal_bridge }}
 iface {{ internal_bridge }} inet static
     address {{ internal_gateway }}/{{ internal_network | split('/') | last }}

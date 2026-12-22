@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Describe the machine in JSON, for OpenTofu: see opentofu/variables.tf.
+"""Describe the lab host in JSON, for OpenTofu: see opentofu/variables.tf.
 
-Usage: describe-machine VMS_VOLUME SSD_GROUP...
+Usage: describe-lab-host VMS_VOLUME SSD_GROUP...
 
 Arguments: the LVM volume of the virtual machines' system disks, and the LVM
 groups of Ceph's space: on the two system SSDs, then on the additional ones.
-Run on the machine, as root. Nothing is changed.
+Run on the lab host, as root. Nothing is changed.
 """
 
 import json
@@ -26,7 +26,7 @@ def lvm_gib(command, field, name):
 
 
 def lasting_name(disk):
-    """A name that stays the same when the machine restarts, unlike sda."""
+    """A name that stays the same when the lab host restarts, unlike sda."""
     names = [name for name in sorted(os.listdir(BY_ID))
              if os.path.realpath(os.path.join(BY_ID, name)) == "/dev/" + disk]
     names.sort(key=lambda name: not name.startswith("ata-"))

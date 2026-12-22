@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Describe the machine's disks, volumes and network cards as metrics.
+"""Describe the lab host's disks, volumes and network cards as metrics.
 
 The agent reads them from a file, for the plan of the lab in Grafana: nothing in
-it is written down in advance, so it shows every disk and card the machine has.
+it is written down in advance, so it shows every disk and card the lab host has.
 
 Usage: lab-inventory FILE [SECONDS]    write FILE, again every SECONDS
        lab-inventory -                 print the metrics once

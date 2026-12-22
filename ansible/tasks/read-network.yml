@@ -1,4 +1,4 @@
-# Read the network configuration of the machine into "net", with the address
+# Read the network configuration of the lab host into "net", with the address
 # given with --ip, if any ("ip"). Without a DNS domain, the lab uses "lan".
 # Nothing is changed.
 
@@ -51,7 +51,7 @@
         network = ipaddress.ip_interface("{{ net.address }}").network
         address = ipaddress.ip_address("{{ ip }}")
         if address not in network or address in (network.network_address, network.broadcast_address):
-            sys.exit("{{ ip }} is not a machine's address of the local network, %s." % network)
+            sys.exit("{{ ip }} is not a lab host's address of the local network, %s." % network)
         if str(address) == "{{ net.gateway }}":
             sys.exit("{{ ip }} is the address of the gateway.")
         EOF

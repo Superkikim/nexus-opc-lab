@@ -1,7 +1,7 @@
 # Install single sign-on: Keycloak and its database, in containers, then let
 # Proxmox VE use it. The other services do when they are installed. See docs/steps/identity.md.
 #
-# Hosts: the identity virtual machine, and the machine itself.
+# Hosts: the identity virtual machine, and the lab host itself.
 #
 # Variables:
 #   vms_file                    the virtual machines, as OpenTofu created them
@@ -15,7 +15,7 @@
 #   proxmox_client_secret       what Proxmox VE shows to Keycloak
 #   keystone_client_secret      what OpenStack shows to Keycloak
 #   kubernetes_client_secret    what Kubernetes' web interface shows to Keycloak
-#   machine_address             the machine's address on the local network
+#   lab_host_address             the lab host's address on the local network
 #   proxmox_port                port of Proxmox VE's web interface
 
 - name: Install Keycloak
@@ -25,7 +25,7 @@
   vars_files: [vars.yml]
 
   vars:
-    certificate_dir: "{{ identity_dir }}/certificate/{{ machine_address }}"
+    certificate_dir: "{{ identity_dir }}/certificate/{{ lab_host_address }}"
     # The user in Keycloak's container.
     keycloak_uid: "1000"
 
@@ -39,13 +39,13 @@
         state: directory
         mode: "0755"
 
-    # For the machine's address: a new address gets a new certificate.
+    # For the lab host's address: a new address gets a new certificate.
     - name: Make Keycloak's certificate
       ansible.builtin.include_tasks: tasks/make-certificate.yml
       vars:
         certificate_name: single sign-on
-        # The machine's, for browsers, and its own inside the lab.
-        certificate_addresses: ["{{ machine_address }}", "{{ vms[identity_vm].address }}"]
+        # The lab host's, for browsers, and its own inside the lab.
+        certificate_addresses: ["{{ lab_host_address }}", "{{ vms[identity_vm].address }}"]
 
     - name: Let Keycloak read its certificate
       ansible.builtin.file:
@@ -202,8 +202,8 @@
       changed_when: false
       no_log: true
 
-    # Also checks that the machine reaches it, and trusts it.
-    - name: Wait until the machine reaches single sign-on
+    # Also checks that the lab host reaches it, and trusts it.
+    - name: Wait until the lab host reaches single sign-on
       ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
       args:
         executable: /bin/bash
@@ -211,7 +211,7 @@
       vars:
         sso_document: "{{ sso_issuer }}/.well-known/openid-configuration"
         sso_ca: ""
-        watch_what: "Single sign-on, from the machine"
+        watch_what: "Single sign-on, from the lab host"
         watch_stages: "{{ sso_stages }}"
         watch_stall: 60
         watch_limit: 180

@@ -42,7 +42,7 @@ services:
     environment:
       SSL_CERT_FILE: "[[ exporter_ca ]]"
     # It asks OpenStack on its address inside the lab: Keystone's public address is
-    # the machine's, which the virtual machines cannot reach.
+    # the lab host's, which the virtual machines cannot reach.
     command:
       - --endpoint-type=internal
       - --disable-deprecated-metrics
@@ -74,7 +74,7 @@ services:
       GF_SERVER_PROTOCOL: https
       GF_SERVER_CERT_FILE: /etc/grafana/certificate/cert.pem
       GF_SERVER_CERT_KEY: /etc/grafana/certificate/key.pem
-      # As browsers see it, on the machine: single sign-on sends them back there.
+      # As browsers see it, on the lab host: single sign-on sends them back there.
       GF_SERVER_ROOT_URL: "[[ grafana_url ]]/"
       GF_SECURITY_ADMIN_USER: [[ admin_user ]]
       GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/lab.json
@@ -89,7 +89,7 @@ services:
       GF_AUTH_GENERIC_OAUTH_SCOPES: openid profile email
       GF_AUTH_GENERIC_OAUTH_AUTH_URL: [[ sso_issuer ]]/protocol/openid-connect/auth
       # Grafana's own calls stay inside the lab; only the browser goes through the
-      # machine's address.
+      # lab host's address.
       GF_AUTH_GENERIC_OAUTH_TOKEN_URL: [[ sso_internal_issuer ]]/protocol/openid-connect/token
       GF_AUTH_GENERIC_OAUTH_API_URL: [[ sso_internal_issuer ]]/protocol/openid-connect/userinfo
       GF_AUTH_GENERIC_OAUTH_TLS_CLIENT_CA: /etc/grafana/certificate/sso.pem

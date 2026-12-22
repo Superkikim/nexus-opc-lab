@@ -21,7 +21,7 @@
       changed_when: false
       failed_when: false
 
-    - name: Make the machine itself ignore the HDDs
+    - name: Make the lab host itself ignore the HDDs
       ansible.builtin.template:
         src: lvmlocal.conf.j2
         dest: /etc/lvm/lvmlocal.conf

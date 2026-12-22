@@ -1,7 +1,7 @@
-# The machine, described by ansible/vms-prepare.yml.
+# The lab host, described by ansible/vms-prepare.yml.
 
 variable "node" {
-  description = "Name of the machine"
+  description = "Name of the lab host"
   type        = string
 }
 
@@ -72,7 +72,7 @@ variable "internal_network" {
 }
 
 variable "internal_gateway" {
-  description = "Address of the machine on the internal network"
+  description = "Address of the lab host on the internal network"
   type        = string
 }
 

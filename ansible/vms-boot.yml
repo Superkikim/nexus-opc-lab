@@ -1,5 +1,5 @@
-# Follow the start of the virtual machines from the machine, which sees it before
-# any of them can be logged in to. Run on the machine.
+# Follow the start of the virtual machines from the lab host, which sees it before
+# any of them can be logged in to. Run on the lab host.
 #
 # Variables:
 #   vms_file  the virtual machines, as OpenTofu created them

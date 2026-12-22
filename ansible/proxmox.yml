@@ -3,7 +3,7 @@
 # Variables:
 #   log           log of the long tasks
 #   proxmox_port  port of the web interface
-#   restart_mark  file made on the machine when it restarts
+#   restart_mark  file made on the lab host when it restarts
 
 - name: Install Proxmox VE
   hosts: all
@@ -41,7 +41,7 @@
       when: proxmox.stdout != 'install ok installed'
 
     # Debian starts its kernel with "quiet", which also hides the shutdown:
-    # in front of the machine, one would only see a blinking cursor. It applies
+    # in front of the lab host, one would only see a blinking cursor. It applies
     # from the next start.
     - name: Show the start and the shutdown on the console
       ansible.builtin.copy:
@@ -127,7 +127,7 @@
 
     # Proxmox VE starts the virtual machines in order, and stops them, through the
     # service pve-guests. Systemd starts it at boot only, and refuses to start it
-    # by hand. A machine that has not restarted since the install has never run
+    # by hand. A lab host that has not restarted since the install has never run
     # it, even if it already has Proxmox VE's kernel: a shutdown would cut every
     # virtual machine off.
     - name: Look for the service that starts and stops the virtual machines
@@ -135,6 +135,6 @@
       register: guests_started
       changed_when: false
 
-    - name: Restart the machine on Proxmox VE's kernel, and its services
+    - name: Restart the lab host on Proxmox VE's kernel, and its services
       ansible.builtin.include_tasks: tasks/restart.yml
       when: not kernel.stdout.endswith('-pve') or guests_started.stdout == ''

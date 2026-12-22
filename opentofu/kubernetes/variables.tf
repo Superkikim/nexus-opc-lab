@@ -45,8 +45,8 @@ variable "ssh_public_key" {
   type        = string
 }
 
-variable "machine_address" {
-  description = "Address of the machine on the internal network, which SSH and the API come through"
+variable "lab_host_address" {
+  description = "Address of the lab host on the internal network, which SSH and the API come through"
   type        = string
 }
 

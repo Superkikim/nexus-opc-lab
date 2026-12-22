@@ -1,5 +1,5 @@
 # Choose what the local network reaches on the internal network, through the
-# machine: only what is meant for people. The web pages are on the machine's own
+# lab host: only what is meant for people. The web pages are on the lab host's own
 # address, each on its own port. Run once the virtual machines exist.
 # See docs/security.md.
 #
@@ -12,7 +12,7 @@
 #   monitoring_vm  name of the monitoring virtual machine
 #   identity_vm    name of the single sign-on virtual machine
 #   sso_user       the administrator of single sign-on
-#   machine_address  the machine's address on the local network
+#   lab_host_address  the lab host's address on the local network
 
 - name: Filter what the local network reaches
   hosts: all
@@ -36,7 +36,7 @@
       retries: "{{ download_retries }}"
       delay: "{{ download_pause }}"
 
-    # Proxmox VE's firewall does not filter what the machine routes. This table
+    # Proxmox VE's firewall does not filter what the lab host routes. This table
     # is apart from its rules, and from the NAT of the internal network.
     - name: Pass the web pages to the local network, and let it reach OpenStack, its instances, Grafana and Ceph's web interface
       ansible.builtin.include_tasks: tasks/firewall.yml
@@ -51,18 +51,18 @@
               iifname "{{ lan_bridge }}" tcp dport {{ keystone_lan_port }} dnat ip to {{ openstack_ips.api }}:{{ openstack_ports.identity }}
           }
 
-          # Only the machine itself reaches single sign-on on its own address: Proxmox VE
+          # Only the lab host itself reaches single sign-on on its own address: Proxmox VE
           # accepts only one, the one of the browsers. The virtual machines call
           # Keycloak directly, inside the lab.
           chain pages_from_here {
               type nat hook output priority -100; policy accept;
-              ip daddr {{ machine_address }} tcp dport {{ sso_lan_port }} dnat ip to {{ vms[identity_vm].address }}:{{ sso_port }}
+              ip daddr {{ lab_host_address }} tcp dport {{ sso_lan_port }} dnat ip to {{ vms[identity_vm].address }}:{{ sso_port }}
           }
 
-          # The answer comes back through the machine.
+          # The answer comes back through the lab host.
           chain back_from_here {
               type nat hook postrouting priority srcnat; policy accept;
-              oifname "{{ internal_bridge }}" ip saddr {{ machine_address }} ct status dnat masquerade
+              oifname "{{ internal_bridge }}" ip saddr {{ lab_host_address }} ct status dnat masquerade
           }
 
           chain forward {
@@ -84,7 +84,7 @@
     - name: Save the web pages
       ansible.builtin.copy:
         dest: "{{ services_file }}"
-        content: "{{ {'machine': inventory_hostname, 'pages': web_pages} | to_nice_json }}\n"
+        content: "{{ {'lab_host': inventory_hostname, 'pages': web_pages} | to_nice_json }}\n"
         mode: "0600"
       delegate_to: localhost
       connection: local

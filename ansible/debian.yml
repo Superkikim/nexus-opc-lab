@@ -1,18 +1,18 @@
-# Install Debian on the machine, from the nexus-seed live system.
+# Install Debian on the lab host, from the nexus-seed live system.
 # The disks the lab uses are erased, once confirm.yml has asked.
 # See docs/steps/debian-proxmox.md.
 #
 # Variables:
-#   address_file         local file where the machine's address is saved
-#   ip                   address of the machine (default: the one received from
+#   address_file         local file where the lab host's address is saved
+#   ip                   address of the lab host (default: the one received from
 #                        DHCP)
-#   machine_name         name of the machine
+#   lab_host_name         name of the lab host
 #   ssd_gb               size of the two system SSDs, as sold
-#   min_ssd_gb           smallest size accepted for them, as the machine
+#   min_ssd_gb           smallest size accepted for them, as the lab host
 #                        reports it
 #   ssh_public_key_file  local file of the lab's public SSH key
-#   known_hosts_file     local file where the machine's host key is saved
-#   host_key_alias       name under which the machine's host key is saved
+#   known_hosts_file     local file where the lab host's host key is saved
+#   host_key_alias       name under which the lab host's host key is saved
 #   root_password        password of root, for the console only
 
 - name: Install Debian
@@ -22,7 +22,7 @@
   vars_files: [vars.yml]
 
   vars:
-    hostname: "{{ machine_name }}"
+    hostname: "{{ lab_host_name }}"
     debian_release: trixie
     debian_mirror: http://deb.debian.org/debian
     boot_size: 1G
@@ -336,7 +336,7 @@
       no_log: true
       changed_when: true
 
-    - name: Read the machine's new SSH host key
+    - name: Read the lab host's new SSH host key
       ansible.builtin.slurp:
         src: "{{ target }}/etc/ssh/ssh_host_ed25519_key.pub"
       register: host_key
@@ -368,7 +368,7 @@
       ansible.builtin.debug:
         var: boot_entries.stdout_lines[-12:]
 
-    - name: Trust the machine's new SSH host key
+    - name: Trust the lab host's new SSH host key
       ansible.builtin.copy:
         content: "{{ host_key_alias }} {{ (host_key.content | b64decode | split)[:2] | join(' ') }}\n"
         dest: "{{ known_hosts_file }}"

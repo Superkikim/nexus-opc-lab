@@ -49,8 +49,8 @@ enable_heat: false
 enable_fluentd: false
 
 # Single sign-on, with Keycloak. Browsers go through Keystone to sign in: they
-# reach it on the machine's address.
-keystone_external_fqdn: {{ machine_address }}
+# reach it on the lab host's address.
+keystone_external_fqdn: {{ lab_host_address }}
 keystone_public_port: {{ keystone_lan_port }}
 keystone_trusted_dashboards:
   - {{ horizon_url }}/auth/websso/

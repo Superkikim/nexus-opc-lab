@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Check the approved machine over SSH, and write a report on its state.
+"""Check the approved lab host over SSH, and write a report on its state.
 
-Usage: machine-report MACHINE SSH_CONFIG REPORT SSD_GB MIN_SSD_GB MIN_HDDS
+Usage: lab-host-report APPROVED SSH_CONFIG REPORT SSD_GB MIN_SSD_GB MIN_HDDS
 
-MACHINE: the approved machine (JSON), which SSH_CONFIG reaches. It runs the
+APPROVED: the approved lab host (JSON), which SSH_CONFIG reaches. It runs the
 nexus-seed live system. Nothing is written to its disks.
 REPORT: where the report is saved, in Markdown. It is also shown, laid out for a
 terminal, in colors unless NO_COLOR is set.
@@ -43,7 +43,7 @@ ENOUGH, LIMIT, SHORT = "30;42", "30;43", "97;41"
 NOTE = ("It's a lab, not production.", "Old disks are welcome, and a failure is a good way to learn.",
         "Just never keep the only copy of something you care about here.")
 
-# Run on the machine. One line per fact: name, tab, value.
+# Run on the lab host. One line per fact: name, tab, value.
 PROBE = r"""
 apk info -e smartmontools >/dev/null || sudo apk add -q smartmontools >&2 || exit 1
 if [ -d /sys/firmware/efi ]; then echo "firmware	UEFI"; else echo "firmware	BIOS"; fi
@@ -65,12 +65,12 @@ done
 
 
 def probe(ssh_config, address, disks):
-    """Run PROBE on the machine, and return its facts."""
+    """Run PROBE on the lab host, and return its facts."""
     command = ["ssh", "-F", ssh_config, "-o", "BatchMode=yes",
                "-o", "ConnectTimeout=5", address, "sh", "-s", "--"] + disks
     result = subprocess.run(command, input=PROBE, stdout=subprocess.PIPE, universal_newlines=True)
     if result.returncode != 0:
-        sys.exit("machine-report: error: cannot check the machine.")
+        sys.exit("lab-host-report: error: cannot check the lab host.")
     return dict(line.split("\t", 1) for line in result.stdout.splitlines() if "\t" in line)
 
 
@@ -135,17 +135,17 @@ def size(value):
 
 
 def lab_memory(memory, ssds, hdds):
-    """The memory of the lab's services and of the machine itself, in GiB, with
+    """The memory of the lab's services and of the lab host itself, in GiB, with
     every additional SSD accepted: one Ceph virtual machine per HDD."""
     ssd_disks = min(hdds, max(ssds, SSDS))
     return (sum(memory[name] for name in ("host", "controller", "monitoring", "identity"))
             + hdds * memory["ceph"] + ssd_disks * memory["ceph_ssd_disk"])
 
 
-def build(machine, facts, ssd_gb, min_ssd_gb, min_hdds):
+def build(lab_host, facts, ssd_gb, min_ssd_gb, min_hdds):
     """What the report says, whatever its layout."""
     disks = []
-    for disk in machine["disks"]:
+    for disk in lab_host["disks"]:
         if disk["usb"]:
             continue
         smart = json.loads(facts.get("smart " + disk["name"]) or "{}")
@@ -156,8 +156,8 @@ def build(machine, facts, ssd_gb, min_ssd_gb, min_hdds):
                           use="%.1f years" % (hours / HOURS_PER_YEAR) if hours is not None else "?"))
     ssds = [d for d in disks if d["kind"] == "SSD" and d["size_bytes"] >= min_ssd_gb * 1e9]
     hdds = [d for d in disks if d["kind"] == "HDD"]
-    cores = machine["cpu"]["cores"]
-    memory = int(machine["memory_bytes"] / 1024 ** 3)
+    cores = lab_host["cpu"]["cores"]
+    memory = int(lab_host["memory_bytes"] / 1024 ** 3)
     sizing = json.loads(SIZING.read_text())
     cpu, gib = sizing["cores"], sizing["memory_gib"]
     services = lab_memory(gib, len(ssds), max(len(hdds), min_hdds))
@@ -218,7 +218,7 @@ def build(machine, facts, ssd_gb, min_ssd_gb, min_hdds):
 def markdown(report):
     """The report, as saved."""
     _, title, rest = report["verdict"]
-    lines = ["# Host report", "", report["date"], "",
+    lines = ["# Lab host report", "", report["date"], "",
              "**%s**%s%s" % (title, "" if rest.startswith(",") or not rest else " ", rest), ""]
     lines += ["## Requirements", ""] + table(report["requirements"])
     lines += ["", "## Memory", ""] + table([["For", "Memory"]] + report["memory"])
@@ -262,7 +262,7 @@ def terminal(report, colors):
         return lines
 
     color, title, rest = report["verdict"]
-    lines = [style("HOST REPORT", BOLD) + "  " + report["date"], "",
+    lines = [style("LAB HOST REPORT", BOLD) + "  " + report["date"], "",
              style(title, BOLD, color) + ("" if rest.startswith(",") or not rest else " ") + rest]
     lines += section("Requirements") + requirements(report["requirements"])
     lines += section("Memory") + ["  " + line for line in aligned(report["memory"], "   ")[0]]
@@ -283,13 +283,13 @@ def terminal(report, colors):
 def main():
     if len(sys.argv) != 7:
         sys.exit(__doc__)
-    machine_file, ssh_config, path = sys.argv[1:4]
+    approved_file, ssh_config, path = sys.argv[1:4]
     ssd_gb, min_ssd_gb, min_hdds = (int(value) for value in sys.argv[4:])
-    record = json.loads(Path(machine_file).read_text())
-    machine = record["machine"]
-    names = [disk["name"] for disk in machine["disks"] if not disk["usb"]]
+    record = json.loads(Path(approved_file).read_text())
+    lab_host = record["machine"]
+    names = [disk["name"] for disk in lab_host["disks"] if not disk["usb"]]
     facts = probe(ssh_config, record["address"], names)
-    report = build(machine, facts, ssd_gb, min_ssd_gb, min_hdds)
+    report = build(lab_host, facts, ssd_gb, min_ssd_gb, min_hdds)
     Path(path).write_text(markdown(report), encoding="utf-8")
     colors = sys.stdout.isatty() and not os.environ.get("NO_COLOR")
     print("\n%s\n\nReport saved in %s" % (terminal(report, colors), path))

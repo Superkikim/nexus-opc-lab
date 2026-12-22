@@ -1,4 +1,4 @@
-# Create the account that administers the machine. Run once as root, right
+# Create the account that administers the lab host. Run once as root, right
 # after Debian is installed: deploy then checks that it can connect, and
 # hardening.yml closes SSH to root.
 #

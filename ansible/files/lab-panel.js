@@ -48,7 +48,7 @@ function size(bytes, base = 1024) {
   return `${bytes < 10 && unit > 1 ? bytes.toFixed(1) : Math.round(bytes)} ${units[unit]}`;
 }
 
-const machine = all('up', { role: 'machine' })[0]?.l.instance || 'machine';
+const labHost = all('up', { role: 'lab_host' })[0]?.l.instance || 'lab-host';
 
 function serverState(name) {
   if (one('up', { instance: name }) !== 1) return DOWN;
@@ -74,7 +74,7 @@ const inProxmox = (vm) =>
   link('Manage in Proxmox VE', `${CONFIG.pages.proxmox}/#v1:0:=qemu%2F${CONFIG.vms[vm].id}`);
 
 const menus = {
-  proxmox: [link('Manage in Proxmox VE', CONFIG.pages.proxmox), metrics(machine), logs('Its logs', `{host="${machine}"}`)],
+  proxmox: [link('Manage in Proxmox VE', CONFIG.pages.proxmox), metrics(labHost), logs('Its logs', `{host="${labHost}"}`)],
   ceph: [
     link('Manage in Ceph', CONFIG.pages.ceph),
     dashboard('The cluster', CONFIG.dashboards.ceph_cluster),
@@ -82,7 +82,7 @@ const menus = {
     dashboard('Its pools', CONFIG.dashboards.ceph_pools),
   ],
   openstack: [link('Manage in OpenStack', CONFIG.pages.openstack), logs('Its logs', '{source="openstack"}')],
-  machine: [metrics(machine, 'The machine’s metrics'), logs('The machine’s logs', `{host="${machine}"}`)],
+  labHost: [metrics(labHost, 'The lab host’s metrics'), logs('The lab host’s logs', `{host="${labHost}"}`)],
   logs: [logs('All the logs', '{host=~".+"}')],
   errors: [logs('The errors', '{host=~".+", source!="kubernetes"} | detected_level=~"error|critical|fatal"')],
   kubernetes: [
@@ -97,7 +97,7 @@ function problemUrl({ where, hostname, instance }) {
   if (where === 'Ceph') return dashboard('', CONFIG.dashboards.ceph_cluster).url;
   if (where === HYPERVISOR) return CONFIG.pages.proxmox;
   if (hostname) return logs('', `{host="${hostname}"}`).url;
-  if (instance === machine || instance in CONFIG.vms) return metrics(instance).url;
+  if (instance === labHost || instance in CONFIG.vms) return metrics(instance).url;
   return '/alerting/list';
 }
 
@@ -209,8 +209,8 @@ function diskTile(disk) {
   const rate = one('disk_rate', { device: disk.name });
   const foot = [temperature && `${Math.round(temperature)} °C`, rate !== undefined && `${size(rate, 1000)}/s`];
   const links = disk.vm
-    ? [inProxmox(disk.vm), dashboard('Its disks in Ceph', CONFIG.dashboards.ceph_disks), ...menus.machine]
-    : menus.machine;
+    ? [inProxmox(disk.vm), dashboard('Its disks in Ceph', CONFIG.dashboards.ceph_disks), ...menus.labHost]
+    : menus.labHost;
   return tank(disk.label, {
     sub: `${size(disk.bytes, 1000)} · ${disk.name}`,
     big: fill === undefined ? 'not used' : `${round(fill)} %`,
@@ -229,7 +229,7 @@ function segment(title, bytes, used) {
 
 // One framed line for each disk and each mirror: its state, its path, its parts.
 function storageRow(path, state, segments, note = '') {
-  return `<div class="disk-row"${clickable(`layout ${path}`, menus.machine)}>
+  return `<div class="disk-row"${clickable(`layout ${path}`, menus.labHost)}>
     <b>${dot(state)}${esc(`${path} ${note}`)}</b>${segments.join('')}</div>`;
 }
 
@@ -289,7 +289,7 @@ function storage() {
 }
 
 // The disks of a virtual machine, in the order of its slots: whole disks of the
-// machine, and volumes.
+// lab host, and volumes.
 function vmDisks(vm) {
   return [
     ...lab('disk_vm', { vm }).map((s) => ({
@@ -420,7 +420,7 @@ function openstack() {
 }
 
 function proxmox() {
-  const state = serverState(machine);
+  const state = serverState(labHost);
   const storageName = CONFIG.vms_storage;
   const chips = [
     ['Given to the virtual machines',
@@ -464,22 +464,22 @@ function network() {
       <span>${esc(card.l.kind === 'wifi' ? 'Wi-Fi' : card.l.driver)}</span><span>${esc(status)}</span>
       <span class="rate">${used ? `↓ ${rate('net_in')}/s ↑ ${rate('net_out')}/s` : ''}</span></div>`;
   });
-  return `<div class="box network"${clickable('network', menus.machine)}><div class="title">Network</div>${rows.join('')}</div>`;
+  return `<div class="box network"${clickable('network', menus.labHost)}><div class="title">Network</div>${rows.join('')}</div>`;
 }
 
 function hardware() {
-  const cpu = one('cpu', { instance: machine });
-  const total = one('memory_total', { instance: machine });
-  const used = total - one('memory_free', { instance: machine });
+  const cpu = one('cpu', { instance: labHost });
+  const total = one('memory_total', { instance: labHost });
+  const used = total - one('memory_free', { instance: labHost });
   const temperature = all('temperature').find((s) => !s.l.chip.startsWith('nvme'))?.v;
-  const state = serverState(machine);
+  const state = serverState(labHost);
   return `<div class="line">${disks.map(diskTile).join('')}</div><div class="line">
     ${tank('Processor', {
-      big: `${round(cpu)} %`, fill: cpu, state, key: 'processor', links: menus.machine, kind: 'wide',
+      big: `${round(cpu)} %`, fill: cpu, state, key: 'processor', links: menus.labHost, kind: 'wide',
       foot: `${one('cores') ?? '?'} threads${temperature ? ` · ${Math.round(temperature)} °C` : ''}`,
     })}
     ${tank('Memory', {
-      big: size(used), fill: percent(used, total), state, key: 'memory', links: menus.machine, kind: 'wide',
+      big: size(used), fill: percent(used, total), state, key: 'memory', links: menus.labHost, kind: 'wide',
       foot: `of ${size(total)}`,
     })}
     ${network()}</div>`;
@@ -501,11 +501,11 @@ root.innerHTML = `<style>${CONFIG.styles}</style>
       state: vms.running === Object.keys(CONFIG.vms).length ? OK : DOWN, links: menus.proxmox,
     })}
     ${layer(HYPERVISOR, '#d97706', { ...proxmox(), links: menus.proxmox })}
-    ${layer('Debian', '#c4527a', { sub: 'storage layout', state: serverState(machine), links: menus.machine, body: storage() })}
+    ${layer('Debian', '#c4527a', { sub: 'storage layout', state: serverState(labHost), links: menus.labHost, body: storage() })}
   </div>${monitoring()}</div>
   ${layer('Bare metal', '#9aa0aa', {
     sub: lab('cpu_info')[0]?.l.model.replace(/ \d+-Core Processor/, '') || '',
-    state: serverState(machine), links: menus.machine, body: hardware(),
+    state: serverState(labHost), links: menus.labHost, body: hardware(),
   })}
   <nav class="menu" hidden></nav>`;
 

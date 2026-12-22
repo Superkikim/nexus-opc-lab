@@ -42,7 +42,7 @@ PASSWORDS = [
     ("grafana_password", RESCUE, "Grafana", "{admin_user}"),
     ("ceph_password", RESCUE, "Ceph", "{admin_user}"),
     ("keycloak_password", RESCUE, "Keycloak, all realms", "admin"),
-    ("root_password", RESCUE, "The machine's console", "root"),
+    ("root_password", RESCUE, "The lab host's console", "root"),
     ("keycloak_database_password", INTERNAL, "Keycloak's database", "keycloak"),
     ("grafana_client_secret", INTERNAL, "Grafana to Keycloak", "grafana"),
     ("proxmox_client_secret", INTERNAL, "Proxmox VE to Keycloak", "proxmox"),
@@ -205,7 +205,7 @@ def collect(data, services_file, password_file):
         entry = found.get(page["password"])
         if entry is None:
             continue
-        url = "https://%s:%s%s" % (services["machine"], page["lan_port"], page.get("path", ""))
+        url = "https://%s:%s%s" % (services["lab_host"], page["lan_port"], page.get("path", ""))
         if page["password"] not in addressed and entry.url != url:
             entry.url = url
             changed = True

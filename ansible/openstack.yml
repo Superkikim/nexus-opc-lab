@@ -5,7 +5,7 @@
 #
 # Variables:
 #   vms_file            the virtual machines, as OpenTofu created them
-#   description_file    the description of the machine (its DNS servers)
+#   description_file    the description of the lab host (its DNS servers)
 #   openstack_dir       local folder where to save how to reach OpenStack
 #   log                 log of the long tasks
 #   openstack_password  password of admin
@@ -13,7 +13,7 @@
 #   compute_vm          name of the compute node
 #   identity_vm         name of the single sign-on virtual machine
 #   keystone_client_secret  what OpenStack shows to single sign-on
-#   machine_address     the machine's address on the local network
+#   lab_host_address     the lab host's address on the local network
 
 # --- The servers ---------------------------------------------------------------
 
@@ -259,8 +259,8 @@
       vars:
         certificate_dir: /etc/kolla/certificates
         certificate_name: OpenStack
-        # Its own address, and the machine's, where browsers reach Keystone.
-        certificate_addresses: ["{{ openstack_ips.api }}", "{{ machine_address }}"]
+        # Its own address, and the lab host's, where browsers reach Keystone.
+        certificate_addresses: ["{{ openstack_ips.api }}", "{{ lab_host_address }}"]
 
     - name: Give the certificate to Kolla-Ansible
       ansible.builtin.shell: |

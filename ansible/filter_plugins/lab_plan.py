@@ -25,25 +25,25 @@ OPENSTACK_PROBLEMS = (
 QUERIES = {
     "up": 'up{job="server"}',
     "alerts": 'ALERTS{alertstate="firing"}',
-    # What lab-inventory finds on the machine.
+    # What lab-inventory finds on the lab host.
     "inventory": '{__name__=~"lab_.+"}',
     "cpu": '100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[2m])))',
-    "cores": 'count(node_cpu_seconds_total{role="machine", mode="idle"})',
+    "cores": 'count(node_cpu_seconds_total{role="lab_host", mode="idle"})',
     "memory_total": "node_memory_MemTotal_bytes",
     "memory_free": "node_memory_MemAvailable_bytes",
     "temperature": (
-        'max by (chip) (node_hwmon_temp_celsius{role="machine"} * on (instance, chip) group_left (chip_name)'
+        'max by (chip) (node_hwmon_temp_celsius{role="lab_host"} * on (instance, chip) group_left (chip_name)'
         ' node_hwmon_chip_names{chip_name=~"k10temp|zenpower|coretemp|nvme"})'
     ),
     "disk_rate": (
-        'sum by (device) (rate(node_disk_read_bytes_total{role="machine"}[2m])'
-        ' + rate(node_disk_written_bytes_total{role="machine"}[2m]))'
+        'sum by (device) (rate(node_disk_read_bytes_total{role="lab_host"}[2m])'
+        ' + rate(node_disk_written_bytes_total{role="lab_host"}[2m]))'
     ),
-    "net_in": 'rate(node_network_receive_bytes_total{role="machine"}[2m])',
-    "net_out": 'rate(node_network_transmit_bytes_total{role="machine"}[2m])',
+    "net_in": 'rate(node_network_receive_bytes_total{role="lab_host"}[2m])',
+    "net_out": 'rate(node_network_transmit_bytes_total{role="lab_host"}[2m])',
     "mirror_missing": (
-        'node_md_disks_required{role="machine"} - ignoring (state)'
-        ' node_md_disks{role="machine", state="active"}'
+        'node_md_disks_required{role="lab_host"} - ignoring (state)'
+        ' node_md_disks{role="lab_host", state="active"}'
     ),
     "ceph_health": "max(ceph_health_status)",
     "osd_meta": "ceph_osd_metadata",
@@ -85,7 +85,7 @@ def target(name, expr, datasource):
     return query
 
 
-def lab_plan(vms, ceph_vms, controller_vm, compute_vm, monitoring_vm, web_pages, machine_address,
+def lab_plan(vms, ceph_vms, controller_vm, compute_vm, monitoring_vm, web_pages, lab_host_address,
              dashboards, classes, vms_storage, lan_bridge, internal_bridge, internal_network,
              floating_ips, sources, errors_window, errors_warning, kubernetes_nodes):
     """The panel. vms are the virtual machines as OpenTofu created them."""
@@ -94,7 +94,7 @@ def lab_plan(vms, ceph_vms, controller_vm, compute_vm, monitoring_vm, web_pages,
     config = {
         "vms": {name: {"id": vms[name]["id"]} for name in order},
         "ceph_vms": ceph_vms,
-        "pages": {page["id"]: f"https://{machine_address}:{page['lan_port']}{page.get('path', '')}" for page in web_pages},
+        "pages": {page["id"]: f"https://{lab_host_address}:{page['lan_port']}{page.get('path', '')}" for page in web_pages},
         "dashboards": dashboards,
         "classes": classes,
         "vms_storage": vms_storage,

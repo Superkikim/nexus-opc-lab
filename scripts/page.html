@@ -196,7 +196,7 @@ for (const [tab, title, what] of [["report", "Report", "How long each step took,
 }
 if (data.services) {
   for (const page of data.services.pages) {
-    const url = "https://" + data.services.machine + ":" + page.lan_port + (page.path || "");
+    const url = "https://" + data.services.lab_host + ":" + page.lan_port + (page.path || "");
     const card = el("a", "card", "", el("div", "icon", page.icon || ""), el("h3", "", page.title), el("p", "", page.what || ""),
       el("dl", "", "", el("dt", "", "Address"), el("dd", "", url), el("dt", "", "User"), el("dd", "", page.user), el("dt", "", "In the vault"), el("dd", "", page.entry || page.password)));
     card.href = url;

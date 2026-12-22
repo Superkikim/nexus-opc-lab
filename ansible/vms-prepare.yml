@@ -3,7 +3,7 @@
 #
 # Variables:
 #   token_file        local file where OpenTofu's token is saved
-#   description_file  local file where the description of the machine is saved
+#   description_file  local file where the description of the lab host is saved
 
 - name: Prepare Proxmox VE for the virtual machines
   hosts: all
@@ -82,7 +82,7 @@
         pveum acl modify / --users {{ tofu_user }} --roles {{ tofu_role }}
       changed_when: false
 
-    - name: Look for OpenTofu's token on the machine
+    - name: Look for OpenTofu's token on the lab host
       ansible.builtin.command: pveum user token list {{ tofu_user }} --output-format json
       register: tokens
       changed_when: false
@@ -116,12 +116,12 @@
       become: false
       when: token is changed
 
-    # --- The machine -------------------------------------------------------
+    # --- The lab host -------------------------------------------------------
 
     - name: Read the network configuration
       ansible.builtin.include_tasks: tasks/read-network.yml
 
-    - name: Look for the description of the machine
+    - name: Look for the description of the lab host
       ansible.builtin.stat:
         path: "{{ description_file }}"
       register: description
@@ -130,13 +130,13 @@
       become: false
 
     # Once: the virtual machines must not change if a disk fails later.
-    - name: Read the machine's hardware
-      ansible.builtin.script: files/describe-machine {{ system_group }}/{{ vms_storage }} {{ all_ssd_storages | join(' ') }}
+    - name: Read the lab host's hardware
+      ansible.builtin.script: files/describe-lab-host {{ system_group }}/{{ vms_storage }} {{ all_ssd_storages | join(' ') }}
       register: hardware
       changed_when: false
       when: not description.stat.exists
 
-    - name: Save the description of the machine
+    - name: Save the description of the lab host
       ansible.builtin.copy:
         content: "{{ known | from_json | combine(settings) | to_nice_json }}\n"
         dest: "{{ description_file }}"

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Show what the machine is doing during long tasks, until stopped.
+"""Show what the lab host is doing during long tasks, until stopped.
 
 Usage: progress SSH_CONFIG USER ADDRESS LOG_FILE
 
-Follows a log file of the machine over SSH, and shows its latest line from
+Follows a log file of the lab host over SSH, and shows its latest line from
 time to time. Python 3 standard library only.
 """
 

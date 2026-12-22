@@ -1,4 +1,4 @@
-- name: Remember the machine's address
+- name: Remember the lab host's address
   ansible.builtin.copy:
     content: "{{ net.address | split('/') | first }}\n"
     dest: "{{ address_file }}"

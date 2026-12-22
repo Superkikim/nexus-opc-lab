@@ -15,7 +15,7 @@
 #   controller_vm             name of OpenStack's controller
 #   monitoring_vm             name of the monitoring virtual machine
 #   identity_vm               name of the single sign-on virtual machine
-#   machine_address           the machine's address on the local network
+#   lab_host_address           the lab host's address on the local network
 #   log                       log of the long tasks
 #   kubernetes_client_secret  what Headlamp shows to single sign-on
 #   push_password             password of the monitoring entry that only receives
@@ -30,14 +30,14 @@
     node: "{{ cluster.nodes[inventory_hostname] }}"
 
   tasks:
-    # Seen from the machine, until their SSH server answers.
+    # Seen from the lab host, until their SSH server answers.
     - name: Wait until each node answers on the network
       block:
         - name: Wait until its SSH server answers
           ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
           args:
             executable: /bin/bash
-          delegate_to: "{{ machine_address }}"
+          delegate_to: "{{ lab_host_address }}"
           become: true
           changed_when: false
           vars:
@@ -365,7 +365,7 @@
     node: "{{ cluster.nodes[inventory_hostname] }}"
     access: "{{ lookup('file', kubernetes_dir ~ '/openstack.json') | from_json }}"
     work_dir: /opt/kubernetes
-    certificate_dir: "{{ work_dir }}/certificate/{{ machine_address }}"
+    certificate_dir: "{{ work_dir }}/certificate/{{ lab_host_address }}"
     kube_environment:
       KUBECONFIG: "{{ kubernetes_admin_conf }}"
 
@@ -548,7 +548,7 @@
       ansible.builtin.include_tasks: tasks/make-certificate.yml
       vars:
         certificate_name: Kubernetes
-        certificate_addresses: ["{{ machine_address }}"]
+        certificate_addresses: ["{{ lab_host_address }}"]
 
     - name: Give it to the front door
       ansible.builtin.shell: |
@@ -602,12 +602,12 @@
       register: front_door
       changed_when: false
 
-    # From the machine, as browsers come: through OpenStack's load balancer.
+    # From the lab host, as browsers come: through OpenStack's load balancer.
     - name: Wait until Headlamp answers through the front door
       ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
       args:
         executable: /bin/bash
-      delegate_to: "{{ machine_address }}"
+      delegate_to: "{{ lab_host_address }}"
       changed_when: false
       vars:
         watch_what: "Headlamp"

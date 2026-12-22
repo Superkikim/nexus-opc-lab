@@ -2,7 +2,7 @@
 # them), in containers. An agent on every server, Alloy, sends its metrics and logs.
 # See docs/steps/monitoring.md.
 #
-# Hosts: the virtual machines, and the machine itself.
+# Hosts: the virtual machines, and the lab host itself.
 #
 # Variables:
 #   vms_file          the virtual machines, as OpenTofu created them
@@ -69,7 +69,7 @@
         docker_tools: [nftables, unzip]
 
     # Prometheus and Loki have no password. Grafana has one: it is for people.
-    # The machine and the virtual machines send their metrics and logs, not
+    # The lab host and the virtual machines send their metrics and logs, not
     # OpenStack's instances.
     - name: Let only the lab's servers reach Prometheus and Loki
       ansible.builtin.include_tasks: tasks/firewall.yml
@@ -174,7 +174,7 @@
     - name: Install the dashboard of the lab
       vars:
         plan: >-
-          {{ vms | lab_plan(ceph_vms, controller_vm, compute_vm, monitoring_vm, web_pages, machine_address,
+          {{ vms | lab_plan(ceph_vms, controller_vm, compute_vm, monitoring_vm, web_pages, lab_host_address,
           plan_dashboards, ceph_classes, vms_storage, lan_bridge, internal_bridge, internal_network,
           floating_count | int, metric_sources | int, log_errors_window, log_errors_warning | int,
           kubernetes_nodes | list) }}
@@ -303,10 +303,10 @@
     - name: Install the agent
       ansible.builtin.include_tasks: tasks/agent.yml
 
-    # --- The description of the machine ------------------------------------
+    # --- The description of the lab host ------------------------------------
 
     # For the plan of the lab: every disk, volume and network card it finds.
-    - name: Describe the disks and network cards of the machine
+    - name: Describe the disks and network cards of the lab host
       when: inventory_hostname not in vms
       block:
         - name: Create the folder of the description

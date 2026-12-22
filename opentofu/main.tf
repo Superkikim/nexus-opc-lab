@@ -3,8 +3,8 @@
 # --- What to create ------------------------------------------------------------
 
 locals {
-  # Memory of the machine itself and of the virtual machines, in GiB: see
-  # sizing.json, which the host report reads too.
+  # Memory of the lab host itself and of the virtual machines, in GiB: see
+  # sizing.json, which the lab host report reads too.
   memory = jsondecode(file("${path.module}/sizing.json")).memory_gib
 
   # Size of an HDD's journal, in GiB.
@@ -99,7 +99,7 @@ resource "proxmox_virtual_environment_vm" "vm" {
     type = "l26"
   }
 
-  # The machine's own CPU: OpenStack runs virtual machines inside these.
+  # The lab host's own CPU: OpenStack runs virtual machines inside these.
   cpu {
     type  = "host"
     cores = each.value.cores
@@ -179,7 +179,7 @@ resource "proxmox_virtual_environment_vm" "vm" {
 
     precondition {
       condition     = each.value.memory >= 2 && each.value.disk >= 20
-      error_message = "The machine is too small: ${each.value.memory} GiB of memory and ${each.value.disk} GiB of disk left for ${each.key}."
+      error_message = "The lab host is too small: ${each.value.memory} GiB of memory and ${each.value.disk} GiB of disk left for ${each.key}."
     }
   }
 }

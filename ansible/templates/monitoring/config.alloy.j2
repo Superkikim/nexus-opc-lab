@@ -1,14 +1,14 @@
 {% set pushes = agent_pushes | default(false) %}
-{% set server_kind = 'instance' if pushes else 'vm' if inventory_hostname in vms else 'machine' %}
+{% set server_kind = 'instance' if pushes else 'vm' if inventory_hostname in vms else 'lab_host' %}
 // Written by nexus-opc-lab. Sends the metrics and the logs of this server to the
 // monitoring virtual machine.
 
 // --- Metrics ---
 
-{% if server_kind != 'machine' %}
+{% if server_kind != 'lab_host' %}
 prometheus.exporter.unix "server" { }
 {% else %}
-// The machine also sends the description of its disks and network cards, which
+// The lab host also sends the description of its disks and network cards, which
 // lab-inventory writes.
 prometheus.exporter.unix "server" {
 	textfile {

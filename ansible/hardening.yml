@@ -1,4 +1,4 @@
-# Secure the machine, once Proxmox VE is installed. See docs/security.md.
+# Secure the lab host, once Proxmox VE is installed. See docs/security.md.
 # Run as the administration account, which proves that it can connect before
 # root is kept out.
 #
@@ -6,7 +6,7 @@
 #   admin_user    the administration account
 #   proxmox_port  port of the web interface
 
-- name: Secure the machine
+- name: Secure the lab host
   hosts: all
   gather_facts: false
   become: true
@@ -15,7 +15,7 @@
   tasks:
     # --- SSH ---------------------------------------------------------------
 
-    # TCP forwarding stays allowed: the machine is the way to its virtual
+    # TCP forwarding stays allowed: the lab host is the way to its virtual
     # machines.
     - name: Let only the administration account in over SSH, with a key
       ansible.builtin.copy:
@@ -53,7 +53,7 @@
       changed_when: false
 
     # Proxmox VE has no reliable switch for root: refuse its password there.
-    # It still works on the machine's own console, as a last resort.
+    # It still works on the lab host's own console, as a last resort.
     - name: Keep root out of the web interface
       ansible.builtin.copy:
         dest: /etc/pam.d/proxmox-ve-auth
@@ -188,7 +188,7 @@
     - name: Close the connection
       ansible.builtin.meta: reset_connection
 
-    - name: Check that the machine still lets the administration account in
+    - name: Check that the lab host still lets the administration account in
       ansible.builtin.wait_for_connection:
         timeout: 30
 

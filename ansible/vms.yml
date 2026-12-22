@@ -1,4 +1,4 @@
-# Check the virtual machines, once created. Run on them, through the machine.
+# Check the virtual machines, once created. Run on them, through the lab host.
 #
 # Variables:
 #   vms_file  the virtual machines, as OpenTofu created them

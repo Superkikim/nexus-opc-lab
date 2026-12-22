@@ -1,11 +1,11 @@
 # Shared by the playbooks, and by OpenTofu: see vms-prepare.yml.
 
-# The machine's network card, under a fixed name, and its bridge to the local
+# The lab host's network card, under a fixed name, and its bridge to the local
 # network.
 lan_card: nic0
 lan_bridge: vmbr0
 
-# The internal network: the same in every lab. The machine itself is its gateway.
+# The internal network: the same in every lab. The lab host itself is its gateway.
 internal_prefix: 10.77.0
 internal_network: "{{ internal_prefix }}.0/24"
 internal_gateway: "{{ internal_prefix }}.1"
@@ -14,10 +14,10 @@ internal_bridge: vmbr1
 # The network card of the virtual machines, on the internal network.
 vm_interface: eth0
 
-# The lab's own firewall table, on the machine and on the monitoring VM.
+# The lab's own firewall table, on the lab host and on the monitoring VM.
 firewall_table: inet lab
 
-# The lab's SSH settings on the machine: debian.yml writes them, and
+# The lab's SSH settings on the lab host: debian.yml writes them, and
 # hardening.yml replaces them.
 ssh_settings: /etc/ssh/sshd_config.d/lab.conf
 
@@ -25,7 +25,7 @@ ssh_settings: /etc/ssh/sshd_config.d/lab.conf
 system_group: system
 ceph_partition: ceph
 
-# On the machine: the serial numbers of the disks the lab leaves untouched.
+# On the lab host: the serial numbers of the disks the lab leaves untouched.
 ignored_disks_file: /etc/lab-ignored-disks
 
 # The storages of the virtual machines in Proxmox VE: their system disks, on the
@@ -179,7 +179,7 @@ horizon_port: 443
 
 # Where Keycloak's certificate is, on its virtual machine: the services trust it.
 identity_dir: /opt/identity
-sso_certificate_file: "{{ identity_dir }}/certificate/{{ machine_address }}/cert.pem"
+sso_certificate_file: "{{ identity_dir }}/certificate/{{ lab_host_address }}/cert.pem"
 # The folder of the monitoring's containers, on its virtual machine.
 monitoring_dir: /opt/monitoring
 
@@ -191,20 +191,20 @@ postgres_version: 18.7-alpine
 sso_realm: lab
 sso_groups: { admins: lab-admins, viewers: lab-viewers }
 sso_email: "{{ sso_user }}@lab.internal"
-# Its port on its virtual machine, and on the machine.
+# Its port on its virtual machine, and on the lab host.
 sso_port: 443
 sso_lan_port: 7143
 # Where browsers and services reach it: the same address for all, which is the
-# machine's own. Keycloak accepts no other.
-sso_url: "https://{{ machine_address }}:{{ sso_lan_port }}"
+# lab host's own. Keycloak accepts no other.
+sso_url: "https://{{ lab_host_address }}:{{ sso_lan_port }}"
 sso_issuer: "{{ sso_url }}/realms/{{ sso_realm }}"
 # Where the lab's own servers reach it, without leaving the lab: Keycloak answers
 # them with its endpoints on this address (hostname-backchannel-dynamic), and its
-# certificate covers it. Only browsers use the machine's address.
+# certificate covers it. Only browsers use the lab host's address.
 # Written as a client sends it: the default port of HTTPS is not part of the address.
 sso_internal_url: "https://{{ vms[identity_vm].address }}{{ '' if sso_port == 443 else ':' ~ sso_port }}"
 sso_internal_issuer: "{{ sso_internal_url }}/realms/{{ sso_realm }}"
-# Where browsers find the pages that use it, on the machine (machine_address, given
+# Where browsers find the pages that use it, on the lab host (lab_host_address, given
 # by deploy). Ceph keeps its own port: otherwise it refuses what Keycloak sends.
 grafana_lan_port: 7140
 horizon_lan_port: 7141
@@ -212,15 +212,15 @@ horizon_lan_port: 7141
 keystone_lan_port: 7144
 # Kubernetes' web pages: they all pass through its front door, the Gateway.
 kubernetes_lan_port: 7145
-grafana_url: "https://{{ machine_address }}:{{ grafana_lan_port }}"
-horizon_url: "https://{{ machine_address }}:{{ horizon_lan_port }}"
-keystone_url: "https://{{ machine_address }}:{{ keystone_lan_port }}"
-ceph_url: "https://{{ machine_address }}:{{ ceph_port }}"
-kubernetes_url: "https://{{ machine_address }}:{{ kubernetes_lan_port }}"
+grafana_url: "https://{{ lab_host_address }}:{{ grafana_lan_port }}"
+horizon_url: "https://{{ lab_host_address }}:{{ horizon_lan_port }}"
+keystone_url: "https://{{ lab_host_address }}:{{ keystone_lan_port }}"
+ceph_url: "https://{{ lab_host_address }}:{{ ceph_port }}"
+kubernetes_url: "https://{{ lab_host_address }}:{{ kubernetes_lan_port }}"
 # Where Keycloak sends browsers back to Headlamp, and Kubernetes' client there.
 kubernetes_callback_url: "{{ kubernetes_url }}/oidc-callback"
 kubernetes_client: kubernetes
-proxmox_url: "https://{{ machine_address }}:{{ proxmox_port }}"
+proxmox_url: "https://{{ lab_host_address }}:{{ proxmox_port }}"
 # The name of single sign-on in the services: Proxmox VE's realm, which ends the
 # names of its groups there, and OpenStack's domain.
 sso_id: sso
@@ -287,16 +287,16 @@ kubernetes_charts:
     url: https://github.com/kubernetes-sigs/headlamp/releases/download/headlamp-helm-0.46.0/headlamp-0.46.0.tgz
     sha256: faa471a8c5c55125b3dceed1cf73000e1ced18f07e2088e5e12e75292fb9ae62
 
-# The machine's address of the cluster's front door, once it exists: deploy gives
+# The lab host's address of the cluster's front door, once it exists: deploy gives
 # the file that holds it.
 kubernetes_gateway: "{{ lookup('file', kubernetes_gateway_file, errors='ignore') | default('', true) }}"
 
 # The web pages of the lab, for people. The local network reaches each one on the
-# machine's own address, on its own port: the machine passes the connection on.
+# lab host's own address, on its own port: the lab host passes the connection on.
 # Nothing is added on the computer that runs deploy. See docs/security.md.
 #   address, port  where the page is, on the internal network: none for a page
-#                  of the machine itself
-#   lan_port       its port on the machine. 7140 to 7149 are not assigned by
+#                  of the lab host itself
+#   lan_port       its port on the lab host. 7140 to 7149 are not assigned by
 #                  IANA, and no common software uses them. Ceph's is its own:
 #                  see above.
 #   user, password the account, and the name of its password: see scripts/vault
@@ -342,7 +342,7 @@ web_pages:
     password: ceph_password
   - id: proxmox
     title: Proxmox VE
-    what: The machine and its virtual machines
+    what: The lab host and its virtual machines
     icon: "\U0001F5A5\uFE0F"
     lan_port: "{{ proxmox_port }}"
     user: "{{ admin_user }}"
@@ -399,7 +399,7 @@ servers_dashboard:
   revision: 46
   sha256: e58ddc5dc535d4c901f94da9648bc3e3d5ae7b6f78e98e185bce8b289961cea3
 
-# The description of the machine's disks, volumes and network cards, for the plan
+# The description of the lab host's disks, volumes and network cards, for the plan
 # of the lab: where the collector writes it for the agent, and how often.
 inventory_dir: /var/lib/lab-inventory
 inventory_seconds: 30

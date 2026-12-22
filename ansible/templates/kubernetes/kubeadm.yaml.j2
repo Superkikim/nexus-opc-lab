@@ -15,7 +15,7 @@ networking:
   podSubnet: {{ kubernetes_pod_network }}
   serviceSubnet: {{ kubernetes_service_network }}
 apiServer:
-  # Also reached on its address in the lab, through the machine.
+  # Also reached on its address in the lab, through the lab host.
   certSANs: ["{{ node.internal }}", "{{ node.address }}"]
   extraArgs:
     - name: authentication-config
