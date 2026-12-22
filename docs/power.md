@@ -14,6 +14,24 @@ It takes a few minutes. The machine turns off by itself. A screen plugged into i
 
 Press the power button. Everything starts by itself. Allow about ten minutes before using OpenStack.
 
+### From another computer
+
+Once the machine's firmware has *Wake on LAN* enabled, a computer on the same network can turn the lab on, and `ssh` can turn it off:
+
+```sh
+ssh -F local_resources/data/ssh/config <machine address> sudo systemctl poweroff
+```
+
+To turn it on, send a *magic packet* to the MAC address of the network card that has the cable. Read it while the machine is on: `ssh -F local_resources/data/ssh/config <machine address> ip -br link`. For example, with the address `aa:bb:cc:dd:ee:ff`:
+
+```sh
+python3 -c 'import socket as s; m=bytes.fromhex("aabbccddeeff"); k=s.socket(s.AF_INET, s.SOCK_DGRAM); k.setsockopt(s.SOL_SOCKET, s.SO_BROADCAST, 1); k.sendto(b"\xff"*6 + m*16, ("255.255.255.255", 9))'
+```
+
+The machine answers `ping` after about a minute, and the lab starts as above. The packet is a broadcast: it does not cross a router. To turn the lab on from elsewhere, send it from a computer that stays on, inside the network.
+
+[Reinstalling](workflow.md) still needs someone at the machine, to boot it from the USB key.
+
 ## The order
 
 Each level needs those under it. The lab starts from the bottom, and stops from the top.
