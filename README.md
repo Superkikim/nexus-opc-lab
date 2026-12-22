@@ -1,6 +1,6 @@
 # nexus-opc-lab
 
-**Nexus Open Private Cloud lab**: a private cloud on a single physical machine, built only with open source software.
+**Nexus Open Private Cloud lab**: a private cloud on a single physical lab host, built only with open source software.
 
 One command, `./deploy`, goes from bare metal to a Kubernetes cluster ready to run applications.
 
@@ -10,9 +10,9 @@ One command, `./deploy`, goes from bare metal to a Kubernetes cluster ready to r
 
 ### What you need
 
-**A machine dedicated to the lab. The disks it uses are erased.**
+**A lab host dedicated to the lab. The disks it uses are erased.**
 
-| The machine | Minimum | Recommended |
+| The lab host | Minimum | Recommended |
 |---|---|---|
 | CPU | 8 cores, x86-64-v3 (most CPUs since 2015), with virtualization | 16 cores |
 | Memory | 96 GB | 128 GB |
@@ -45,7 +45,7 @@ cd nexus-opc-lab
 
 The first time, `./deploy` downloads its tools into the project.
 
-The machine takes the address your DHCP server gives it: reserve it there. To set a fixed one instead, run `./deploy --ip <free address>`.
+The lab host takes the address your DHCP server gives it: reserve it there. To set a fixed one instead, run `./deploy --ip <free address>`.
 
 ### 2. Make the USB key
 
@@ -56,27 +56,27 @@ The machine takes the address your DHCP server gives it: reserve it there. To se
 3. When the key is written, press **Enter** to eject it.
 4. It shows a QR code: scan it with your authenticator app, then answer `y`. It is shown only once.
 
-It then waits for the machine: leave it running.
+It then waits for the lab host: leave it running.
 
 On macOS, allow `python3` to accept incoming connections.
 
-### 3. Boot the machine
+### 3. Boot the lab host
 
-1. Plug the USB key into the machine and turn it on.
+1. Plug the USB key into the lab host and turn it on.
 2. Choose the key in the firmware's boot menu (often F11 or F12).
 3. At `Approval code:`, type the code of your app.
 
-The machine shows `APPROVED`. Leave the key plugged in until Debian is installed.
+The lab host shows `APPROVED`. Leave the key plugged in until Debian is installed.
 
 ### 4. Confirm
 
 On your computer:
 
-1. Read the **host report**: it says whether the machine meets the requirements.
+1. Read the **lab host report**: it says whether the lab host meets the requirements.
 2. Press **Enter** to install Debian.
 3. If the disks hold data, type `ERASE`.
 
-Nothing else is asked. A first run takes a bit over an hour, depending on the machine and the Internet connection.
+Nothing else is asked. A first run takes a bit over an hour, depending on the lab host and the Internet connection.
 
 **If it stops, run `./deploy` again:** it continues where it stopped. See [If it stops](docs/workflow.md#if-it-stops).
 
@@ -90,20 +90,20 @@ The run ends with `nexus-opc-lab: SUCCESS`, the addresses of the web pages, and 
 
 | Page | Address | To sign in |
 |---|---|---|
-| Grafana | `https://<machine address>:7140` | **Sign in with single sign-on** |
-| Kubernetes (Headlamp) | `https://<machine address>:7145` | **Sign in** |
-| OpenStack | `https://<machine address>:7141` | Choose **Single sign-on** |
-| Ceph | `https://<machine address>:8443` | Automatic |
-| Proxmox VE | `https://<machine address>:8006` | Choose the realm **sso** |
-| Keycloak (accounts) | `https://<machine address>:7143/admin/lab/console/` | `labadmin` |
+| Grafana | `https://<lab host address>:7140` | **Sign in with single sign-on** |
+| Kubernetes (Headlamp) | `https://<lab host address>:7145` | **Sign in** |
+| OpenStack | `https://<lab host address>:7141` | Choose **Single sign-on** |
+| Ceph | `https://<lab host address>:8443` | Automatic |
+| Proxmox VE | `https://<lab host address>:8006` | Choose the realm **sso** |
+| Keycloak (accounts) | `https://<lab host address>:7143/admin/lab/console/` | `labadmin` |
 
 ### 6. Check
 
-Open Grafana, `https://<machine address>:7140`. The lab is fine when no dot on the **Lab** dashboard is orange or red. Right after a start, give it ten minutes.
+Open Grafana, `https://<lab host address>:7140`. The lab is fine when no dot on the **Lab** dashboard is orange or red. Right after a start, give it ten minutes.
 
 ### 7. Turn it off and on
 
-Press the machine's power button **once**: the lab shuts down in order. Press it again to start it: everything comes back by itself. See [Power off and on](docs/power.md).
+Press the lab host's power button **once**: the lab shuts down in order. Press it again to start it: everything comes back by itself. See [Power off and on](docs/power.md).
 
 **Keep `local_resources/data` as long as the lab exists:** it holds its passwords, its keys and its state.
 
@@ -116,7 +116,7 @@ Press the machine's power button **once**: the lab shuts down in order. Press it
 | [Workflow](docs/workflow.md) | The deployment step by step, logs, passwords, troubleshooting |
 | [Architecture](docs/architecture.md) | Layers, hardware, storage, network |
 | [Power off and on](docs/power.md) | Start and stop order |
-| [Security](docs/security.md) | How the machine is protected |
+| [Security](docs/security.md) | How the lab host is protected |
 | [Decisions](docs/decisions.md) | Why the lab is built this way |
 
 The steps: [0. Boot](docs/steps/boot.md) · [1. Debian and Proxmox VE](docs/steps/debian-proxmox.md) · [2. Virtual machines](docs/steps/virtual-machines.md) · [3. Single sign-on](docs/steps/identity.md) · [4. Ceph](docs/steps/ceph.md) · [5. OpenStack](docs/steps/openstack.md) · [6. Monitoring](docs/steps/monitoring.md) · [7. Kubernetes](docs/steps/kubernetes.md)

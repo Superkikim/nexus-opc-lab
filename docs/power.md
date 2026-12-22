@@ -4,9 +4,9 @@ One button turns the whole lab off, or on. Each part waits for what it needs.
 
 ## Turn it off
 
-Press the machine's power button, **once**. Or, in the Proxmox VE web interface, choose *Shutdown* on the node.
+Press the lab host's power button, **once**. Or, in the Proxmox VE web interface, choose *Shutdown* on the node.
 
-It takes a few minutes. The machine turns off by itself. A screen plugged into it shows what is being stopped.
+It takes a few minutes. The lab host turns off by itself. A screen plugged into it shows what is being stopped.
 
 **Do not hold the button:** that cuts the power, and nothing shuts down properly.
 
@@ -16,21 +16,21 @@ Press the power button. Everything starts by itself. Allow about ten minutes bef
 
 ### From another computer
 
-Once the machine's firmware has *Wake on LAN* enabled, a computer on the same network can turn the lab on, and `ssh` can turn it off:
+Once the lab host's firmware has *Wake on LAN* enabled, a computer on the same network can turn the lab on, and `ssh` can turn it off:
 
 ```sh
-ssh -F local_resources/data/ssh/config <machine address> sudo systemctl poweroff
+ssh -F local_resources/data/ssh/config <lab host address> sudo systemctl poweroff
 ```
 
-To turn it on, send a *magic packet* to the MAC address of the network card that has the cable. Read it while the machine is on: `ssh -F local_resources/data/ssh/config <machine address> ip -br link`. For example, with the address `aa:bb:cc:dd:ee:ff`:
+To turn it on, send a *magic packet* to the MAC address of the network card that has the cable. Read it while the lab host is on: `ssh -F local_resources/data/ssh/config <lab host address> ip -br link`. For example, with the address `aa:bb:cc:dd:ee:ff`:
 
 ```sh
 python3 -c 'import socket as s; m=bytes.fromhex("aabbccddeeff"); k=s.socket(s.AF_INET, s.SOCK_DGRAM); k.setsockopt(s.SOL_SOCKET, s.SO_BROADCAST, 1); k.sendto(b"\xff"*6 + m*16, ("255.255.255.255", 9))'
 ```
 
-The machine answers `ping` after about a minute, and the lab starts as above. The packet is a broadcast: it does not cross a router. To turn the lab on from elsewhere, send it from a computer that stays on, inside the network.
+The lab host answers `ping` after about a minute, and the lab starts as above. The packet is a broadcast: it does not cross a router. To turn the lab on from elsewhere, send it from a computer that stays on, inside the network.
 
-[Reinstalling](workflow.md) still needs someone at the machine, to boot it from the USB key.
+[Reinstalling](workflow.md) still needs someone at the lab host, to boot it from the USB key.
 
 ## The order
 
@@ -38,9 +38,9 @@ Each level needs those under it. The lab starts from the bottom, and stops from 
 
 | Starts | Stops | What | Needs |
 |---|---|---|---|
-| 1 | 6 | The machine: Proxmox VE and the network | Power |
-| 2 | 5 | `monitoring`, `identity` | The machine. They start first: one watches the others, the other lets you in. |
-| 3 | 4 | Ceph: `ceph1` to `ceph5` | The machine |
+| 1 | 6 | The lab host: Proxmox VE and the network | Power |
+| 2 | 5 | `monitoring`, `identity` | The lab host. They start first: one watches the others, the other lets you in. |
+| 3 | 4 | Ceph: `ceph1` to `ceph5` | The lab host |
 | 4 | 3 | `controller`: OpenStack's services | Ceph, which holds the images and volumes |
 | 5 | 2 | `compute` | The controller, and Ceph |
 | 6 | 1 | OpenStack's instances | `compute`, and their disks in Ceph |
@@ -65,11 +65,11 @@ The waits of OpenStack's containers are `openstack_start`, in [`ansible/vars.yml
 
 ## How the signal travels
 
-1. **The button** asks Debian, on the machine, to shut down.
+1. **The button** asks Debian, on the lab host, to shut down.
 2. **Proxmox VE** asks the virtual machines to shut down, group by group, and waits for each group.
 3. **`compute`** first shuts down the instances, and waits for them.
 4. **In each virtual machine**, systemd stops the containers: OpenStack's, in the reverse order of its start, Ceph's, or those of monitoring and Keycloak.
-5. **The machine** turns off.
+5. **The lab host** turns off.
 
 At start, the same path in reverse. The instances that were running start again.
 
@@ -95,8 +95,8 @@ After a start, the ended pods stay listed, and a volume can take a few minutes t
 After a start:
 
 - [Grafana](steps/monitoring.md#check) shows no problem. Give it ten minutes.
-- To see what happened during the last shutdown, on the machine:
+- To see what happened during the last shutdown, on the lab host:
 
   ```sh
-  ssh -F local_resources/data/ssh/config <machine address> sudo journalctl -b -1 -u pve-guests
+  ssh -F local_resources/data/ssh/config <lab host address> sudo journalctl -b -1 -u pve-guests
   ```

@@ -8,8 +8,8 @@ Applications run on top of the stack, and rely on the same automation and monito
 
 | Layer | Role |
 |---|---|
-| Bare metal | A single physical machine |
-| Debian | Operating system of the machine |
+| Bare metal | A single physical server, the lab host |
+| Debian | Operating system of the lab host |
 | Proxmox VE | Hypervisor: runs the virtual machines, with KVM |
 | Virtual machines | Stand in for the physical servers of a larger deployment: Ceph nodes, OpenStack controller and compute nodes, single sign-on, monitoring |
 | Ceph | Distributed storage for OpenStack: images, volumes and instance disks |
@@ -24,9 +24,9 @@ Three sets of tools serve all the layers:
 
 ## Hardware
 
-> **The machine is dedicated to the lab: the disks it uses are erased.**
+> **The lab host is dedicated to the lab: the disks it uses are erased.**
 
-| Component | Minimum | Recommended | If the machine has more |
+| Component | Minimum | Recommended | If the lab host has more |
 |---|---|---|---|
 | CPU | x86-64-v3 (most CPUs since 2015) with nested virtualization, 8 cores | 16 cores | Shared between the virtual machines |
 | Memory | 96 GB | 128 GB | Goes to the applications (OpenStack compute node). [Kubernetes](steps/kubernetes.md)' instances take 28 GiB there |
@@ -34,9 +34,9 @@ Three sets of tools serve all the layers:
 | HDDs | Three or more | | All used: one Ceph node per HDD, about 4 GB of memory each |
 | Network card | One | | Not used |
 
-The [host report](steps/boot.md#check) checks them before anything is installed. It gives the memory your disks need.
+The [lab host report](steps/boot.md#check) checks them before anything is installed. It gives the memory your disks need.
 
-The virtual machines are sized for a lab with a few accounts, from what they use at rest: see [`opentofu/sizing.json`](../opentofu/sizing.json). The minimum has not been tested on a real machine yet.
+The virtual machines are sized for a lab with a few accounts, from what they use at rest: see [`opentofu/sizing.json`](../opentofu/sizing.json). The minimum has not been tested on a real lab host yet.
 
 Your computer, a separate one, runs nexus-seed, Ansible and OpenTofu: see [what it needs](../README.md#what-you-need).
 
@@ -77,18 +77,18 @@ The lab connects to an ordinary local network (LAN) through one network card. Th
 
 | Network | Connection | Use |
 |---|---|---|
-| LAN | Bridge on the network card | Access to the machine and to Proxmox VE |
-| Internal, `10.77.0.0/24` | Inside the machine only | Everything else: virtual machines, Ceph, OpenStack and its instances |
+| LAN | Bridge on the network card | Access to the lab host and to Proxmox VE |
+| Internal, `10.77.0.0/24` | Inside the lab host only | Everything else: virtual machines, Ceph, OpenStack and its instances |
 
-The machine is the router between the two:
+The lab host is the router between the two:
 
 - It gives the internal network access to the Internet, through NAT.
-- Your computer reaches the lab's web pages through the machine's own address, each on its own port. Nothing is added on your computer. See [Reach the lab](workflow.md#reach-the-lab).
+- Your computer reaches the lab's web pages through the lab host's own address, each on its own port. Nothing is added on your computer. See [Reach the lab](workflow.md#reach-the-lab).
 - From the local network, it lets through only OpenStack's public address, the floating IPs, Grafana and Keycloak (port 443), Ceph's web interface (port 8443) and ping. See [Security](security.md#access).
 
 | Addresses | Use |
 |---|---|
-| `10.77.0.1` | The machine |
+| `10.77.0.1` | The lab host |
 | `10.77.0.9`, `10.77.0.10` | OpenStack: for itself, and to reach it |
 | `10.77.0.11` to `10.77.0.99` | Virtual machines |
 | `10.77.0.100` to `10.77.0.199` | OpenStack instances (floating IPs) |
@@ -96,5 +96,5 @@ The machine is the router between the two:
 ## Going further
 
 - [Workflow](workflow.md): how the lab is deployed
-- [Security](security.md): how the machine is protected
+- [Security](security.md): how the lab host is protected
 - [Decisions](decisions.md): why it is built this way

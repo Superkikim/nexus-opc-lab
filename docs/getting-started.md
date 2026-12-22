@@ -2,7 +2,7 @@
 
 ## Requirements
 
-**The host** (the disks the lab uses are erased):
+**The lab host** (the disks the lab uses are erased):
 
 - 8 cores or more, x86-64-v3, with virtualization (16 recommended)
 - 96 GB of memory or more (128 GB recommended)
@@ -24,7 +24,7 @@
 - An authenticator (TOTP) app on your phone
 
 > [!IMPORTANT]
-> During the installation, the host connects back to your computer: your firewall must accept incoming TCP connections on ports 49152 to 65535 (on macOS, allow `python3` when asked). Turn sleep off too.
+> During the installation, the lab host connects back to your computer: your firewall must accept incoming TCP connections on ports 49152 to 65535 (on macOS, allow `python3` when asked). Turn sleep off too.
 
 ## Install and run
 
@@ -44,19 +44,19 @@ If tools are missing, `./deploy` offers to install them: answer `y`.
 
 Leave `./deploy` running.
 
-### 2. Boot the host
+### 2. Boot the lab host
 
-1. Plug the key into the host and turn it on.
+1. Plug the key into the lab host and turn it on.
 2. In the boot menu (often F8, F11 or F12), select the key.
 3. When asked, type the code from your authenticator app.
 
-The host shows `APPROVED`. Leave the key plugged in until Debian is installed.
+The lab host shows `APPROVED`. Leave the key plugged in until Debian is installed.
 
 ### 3. Confirm
 
 Back on your computer:
 
-1. Read the host report. It should say **Good to go**.
+1. Read the lab host report. It should say **Good to go**.
 2. Press **Enter** to install.
 3. If there are additional SSDs, answer `y` to use them: they are erased. Otherwise they are not touched.
 4. If the disks hold data, type `ERASE`.
@@ -81,7 +81,7 @@ Grafana shows the whole lab, and links to the other consoles.
 
 > Keep `local_resources/data` as long as the lab exists: it holds its passwords, keys and state.
 
-- [Turn the lab off and on](power.md): press the host's power button once
+- [Turn the lab off and on](power.md): press the lab host's power button once
 - [If something fails](workflow.md#if-it-stops)
 - [Update the lab](workflow.md#update-an-installed-lab)
 - [How it is built](architecture.md)

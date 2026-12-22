@@ -14,7 +14,7 @@ If it stops, run it again: it continues where it stopped.
 
 ## Check
 
-`./deploy` shows Grafana's address when it ends: `https://<machine address>:7140`. Open it in a browser, and accept its certificate.
+`./deploy` shows Grafana's address when it ends: `https://<lab host address>:7140`. Open it in a browser, and accept its certificate.
 
 Click **Sign in with single sign-on**, as [`labadmin`](identity.md). If Keycloak is down, Grafana's own account still works: the user is `opc`, and its password is the entry **Grafana** of [the vault](../workflow.md#passwords-and-keys).
 
@@ -45,11 +45,11 @@ The plan draws the lab as the [layers of its architecture](../architecture.md), 
 | Debian | The storage as Debian holds it, one line for each disk and each mirror, by path: partitions, mirror, filesystems. What Proxmox VE or a virtual machine takes is only named |
 | Bare metal | Every disk (space used, temperature of the SSDs, activity), the processor, the memory, and every network card |
 
-Click a layer or a box: a menu opens, to manage it in Proxmox VE, Ceph or OpenStack, or to see its metrics and logs. The web interfaces open on the machine's address, and each asks you to sign in: see [Security](../security.md#access).
+Click a layer or a box: a menu opens, to manage it in Proxmox VE, Ceph or OpenStack, or to see its metrics and logs. The web interfaces open on the lab host's address, and each asks you to sign in: see [Security](../security.md#access).
 
 The plan takes the height it needs: only the page scrolls.
 
-Disks and network cards are not written down anywhere: a collector on the machine, [`lab-inventory`](../../ansible/files/lab-inventory), finds them every 30 seconds. A machine with 20 disks shows 20 disks.
+Disks and network cards are not written down anywhere: a collector on the lab host, [`lab-inventory`](../../ansible/files/lab-inventory), finds them every 30 seconds. A lab host with 20 disks shows 20 disks.
 
 The plan is drawn by [`lab-panel.js`](../../ansible/files/lab-panel.js), in Grafana's [Business Text](https://grafana.com/grafana/plugins/marcusolsson-dynamictext-panel/) plugin, which `./deploy` installs. Grafana's own panels cannot draw it.
 
@@ -69,7 +69,7 @@ Everything runs in containers, in the `monitoring` virtual machine:
 2. It installs an agent, Alloy, on every server. Alloy sends the server's metrics and logs.
 3. Proxmox VE sends its own metrics. Prometheus collects those of Ceph and OpenStack.
 
-Prometheus and Loki have no password: they accept data only from the machine and the virtual machines, not from OpenStack's instances.
+Prometheus and Loki have no password: they accept data only from the lab host and the virtual machines, not from OpenStack's instances.
 
 [Kubernetes](kubernetes.md)' nodes are instances. They send theirs to another entry, which only receives them, with a password: see [Security](../security.md). Their metrics have the job `kubernetes`, and the logs of their pods the source `kubernetes`.
 

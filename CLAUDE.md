@@ -1,6 +1,6 @@
 # Instructions for AI assistants
 
-nexus-opc-lab deploys a private cloud on one machine. Start with [docs/workflow.md](docs/workflow.md).
+nexus-opc-lab deploys a private cloud on one lab host. Start with [docs/workflow.md](docs/workflow.md).
 
 ## Every service uses single sign-on
 

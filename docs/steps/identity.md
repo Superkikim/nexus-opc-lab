@@ -18,12 +18,12 @@ The password of `labadmin` is the first entry of [the vault](../workflow.md#pass
 
 | Page | How to sign in |
 |---|---|
-| Grafana, `https://<machine address>:7140` | **Sign in with single sign-on** |
-| Headlamp (Kubernetes), `https://<machine address>:7145` | **Sign in** |
-| OpenStack, `https://<machine address>:7141` | Choose **Single sign-on** |
-| Ceph, `https://<machine address>:8443` | It sends you to Keycloak by itself |
-| Proxmox VE, `https://<machine address>:8006` | Choose the realm **sso**, then log in |
-| Keycloak, `https://<machine address>:7143/admin/lab/console/` | To manage the accounts |
+| Grafana, `https://<lab host address>:7140` | **Sign in with single sign-on** |
+| Headlamp (Kubernetes), `https://<lab host address>:7145` | **Sign in** |
+| OpenStack, `https://<lab host address>:7141` | Choose **Single sign-on** |
+| Ceph, `https://<lab host address>:8443` | It sends you to Keycloak by itself |
+| Proxmox VE, `https://<lab host address>:8006` | Choose the realm **sso**, then log in |
+| Keycloak, `https://<lab host address>:7143/admin/lab/console/` | To manage the accounts |
 
 The browser warns about each certificate: accept it. OpenStack also sends you through port 7144, with a certificate to accept.
 
@@ -73,14 +73,14 @@ Two sets of addresses:
 
 | Who | Where it reaches Keycloak |
 |---|---|
-| Your browser | The machine's address, port 7143 |
+| Your browser | The lab host's address, port 7143 |
 | The lab's servers (Grafana, Keystone, Kubernetes) | Keycloak's own address inside the lab: nothing leaves the lab |
 
-Keycloak gives each its own endpoints (`hostname-backchannel-dynamic`). Ceph needs no direct call: its sign-in goes through your browser only. Proxmox VE, which runs on the machine, is the exception: it accepts one address only, so the machine passes its own address on to Keycloak.
+Keycloak gives each its own endpoints (`hostname-backchannel-dynamic`). Ceph needs no direct call: its sign-in goes through your browser only. Proxmox VE, which runs on the lab host, is the exception: it accepts one address only, so the lab host passes its own address on to Keycloak.
 
 The password of `labadmin` is set once: change it in Keycloak if you wish, then change it in the vault too.
 
-Keycloak is reached at the machine's address. If you change it with `--ip`, run `./deploy`: certificates are made again, and the services follow.
+Keycloak is reached at the lab host's address. If you change it with `--ip`, run `./deploy`: certificates are made again, and the services follow.
 
 ---
 

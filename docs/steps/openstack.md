@@ -14,7 +14,7 @@ If it stops, run it again: it continues where it stopped.
 
 ## Check
 
-`./deploy` shows OpenStack's address when it ends: `https://<machine address>:7141`. Open it in a browser, and accept its certificate: the login page appears.
+`./deploy` shows OpenStack's address when it ends: `https://<lab host address>:7141`. Open it in a browser, and accept its certificate: the login page appears.
 
 Choose **Single sign-on**, and sign in as [`labadmin`](identity.md). OpenStack also keeps its own account: choose **Keystone Credentials**, the user is `admin`, and its password is the entry **OpenStack** of [the vault](../workflow.md#passwords-and-keys).
 
@@ -71,7 +71,7 @@ In the web interface, or with the `openstack` command:
 
 3. Ansible creates what the instances need, and the [groups of single sign-on](identity.md#add-a-person), with their roles in the `admin` project.
 
-When the machine shuts down, the instances shut down first. They start again with it: see [Power off and on](../power.md).
+When the lab host shuts down, the instances shut down first. They start again with it: see [Power off and on](../power.md).
 
 If you [rebuild](virtual-machines.md#how-it-works) `compute`, the next `./deploy` installs OpenStack's services again: a full Kolla-Ansible run. Only the images of `compute` are downloaded again.
 

@@ -1,11 +1,11 @@
 # Workflow
 
-One command, `./deploy`, builds the lab on one machine, from bare metal to Kubernetes. To start, follow the [quickstart](../README.md#quickstart); this page has the details.
+One command, `./deploy`, builds the lab on one lab host, from bare metal to Kubernetes. To start, follow the [quickstart](../README.md#quickstart); this page has the details.
 
 ```mermaid
 flowchart TD
     subgraph you [You]
-        A["Run ./deploy"] --> B["Boot the machine on the USB key"]
+        A["Run ./deploy"] --> B["Boot the lab host on the USB key"]
         B --> C["Type the approval code"]
         C --> C2["Confirm the installation"]
     end
@@ -24,7 +24,7 @@ flowchart TD
 
 | Step | What happens | Result |
 |---|---|---|
-| 0 | [Boot the machine](steps/boot.md) | The machine is reachable over SSH |
+| 0 | [Boot the lab host](steps/boot.md) | The lab host is reachable over SSH |
 | 1 | [Install Debian and Proxmox VE](steps/debian-proxmox.md) | The Proxmox VE web interface answers |
 | 2 | [Create the virtual machines](steps/virtual-machines.md) | Servers for Ceph and OpenStack |
 | 3 | [Install single sign-on](steps/identity.md) | One account for every web interface |
@@ -36,8 +36,8 @@ flowchart TD
 ## What it asks you
 
 1. The first time only: which USB key to erase, then to scan a QR code with your authenticator app. See [step 0](steps/boot.md).
-2. On the machine: the code from your app.
-3. After the host report: Enter to install Debian.
+2. On the lab host: the code from your app.
+3. After the lab host report: Enter to install Debian.
 4. Only if there are additional SSDs: whether Ceph should use them. Then, only if the disks to use hold data: it lists them, then you type `ERASE`. A question is framed, in color, and waits after `>`. Your answers are written in the log.
 
 After the confirmation, nothing is asked until the end. A first run takes a bit over an hour, mostly for OpenStack, Ceph and Kubernetes.
@@ -60,7 +60,7 @@ When it ends, `./deploy` shows a report:
 - when it started and ended, and how long each step took
 - the number of errors and of warnings, and the warnings themselves
 - where the log and the page of the run are
-- after a success, the lab's web pages, and how to reach the machine
+- after a success, the lab's web pages, and how to reach the lab host
 
 It then opens the **page of the run** in your browser. To open the page of a run later, whatever its result:
 
@@ -92,9 +92,9 @@ The page is one file: it has its data inside, needs no server, and works offline
 |---|---|
 | Lab | **Start here**: where [the vault](#passwords-and-keys) and its password are, and the account to sign in with. Then a card for each of the lab's web pages: click to open one. |
 | Report | What failed, on top: a run that stopped opens here. Duration, errors, warnings and changes; each step with its duration, and what failed or warned. |
-| Log | Two views: the events, in a table that scrolls, filtered by step, machine or status and searched; or the console text, searched. |
+| Log | Two views: the events, in a table that scrolls, filtered by step, lab host or status and searched; or the console text, searched. |
 
-`console.log` starts with the commit of the code that ran. `events.jsonl` has everything, `--verbose` or not: each step, each task, and its result on each machine.
+`console.log` starts with the commit of the code that ran. `events.jsonl` has everything, `--verbose` or not: each step, each task, and its result on each lab host.
 
 None of these files holds a password, but they hold your network's addresses: they stay in the data directory, which Git ignores.
 
@@ -102,32 +102,32 @@ The USB key's step is not in them: it shows a QR code. Neither is what you are a
 
 ## Reach the lab
 
-The lab's web pages are on the machine's own address, each on its own port. **Nothing is added on your computer:** open them in a browser, and accept their certificates, which are the lab's own.
+The lab's web pages are on the lab host's own address, each on its own port. **Nothing is added on your computer:** open them in a browser, and accept their certificates, which are the lab's own.
 
 | Page | Address | Account |
 |---|---|---|
-| Grafana | `https://<machine address>:7140` | `opc` |
-| Kubernetes (Headlamp) | `https://<machine address>:7145` | `labadmin` |
-| OpenStack | `https://<machine address>:7141` | `admin` |
-| Ceph | `https://<machine address>:8443` | `opc` |
-| Proxmox VE | `https://<machine address>:8006` | `opc` |
-| Keycloak | `https://<machine address>:7143/admin/lab/console/` | `labadmin` |
+| Grafana | `https://<lab host address>:7140` | `opc` |
+| Kubernetes (Headlamp) | `https://<lab host address>:7145` | `labadmin` |
+| OpenStack | `https://<lab host address>:7141` | `admin` |
+| Ceph | `https://<lab host address>:8443` | `opc` |
+| Proxmox VE | `https://<lab host address>:8006` | `opc` |
+| Keycloak | `https://<lab host address>:7143/admin/lab/console/` | `labadmin` |
 
 Every page accepts `labadmin`, through [single sign-on](steps/identity.md). The other accounts above are for the day it is down.
 
-The report gives these addresses, with the machine's own, and the entry of [the vault](#passwords-and-keys) that holds each password. SSH to the virtual machines goes through the machine: see [Security](security.md#access).
+The report gives these addresses, with the lab host's own, and the entry of [the vault](#passwords-and-keys) that holds each password. SSH to the virtual machines goes through the lab host: see [Security](security.md#access).
 
-Some things are not reachable this way: the command lines and APIs of OpenStack and Kubernetes from your computer, the console of an instance, and what runs in the instances. For these, open a tunnel through the machine, which only lasts as long as the command runs:
+Some things are not reachable this way: the command lines and APIs of OpenStack and Kubernetes from your computer, the console of an instance, and what runs in the instances. For these, open a tunnel through the lab host, which only lasts as long as the command runs:
 
 ```sh
-ssh -F local_resources/data/ssh/config -D 1080 -N <machine address>
+ssh -F local_resources/data/ssh/config -D 1080 -N <lab host address>
 ```
 
 Then tell the application to use `localhost:1080` as a SOCKS proxy: a browser, or `https_proxy=socks5h://localhost:1080` for a command.
 
 ## Turn it off and on
 
-Press the machine's power button, once. The lab shuts down in order. Press it again to start it: everything comes back by itself. See [Power off and on](power.md).
+Press the lab host's power button, once. The lab shuts down in order. Press it again to start it: everything comes back by itself. See [Power off and on](power.md).
 
 ## Waits and downloads
 
@@ -145,7 +145,7 @@ To find out why it stopped:
 
 - The [report](#what-it-shows) names the step and the task that failed.
 - Ansible shows the error, above the report. It is also in the [log](#the-log-and-the-page). For a long task, `./deploy` also shows the last lines of its log.
-- The full log of the long tasks is `/var/log/lab-install.log`, on the server that ran the task: the machine or a virtual machine. Only root reads it. For example, on `ceph1`:
+- The full log of the long tasks is `/var/log/lab-install.log`, on the server that ran the task: the lab host or a virtual machine. Only root reads it. For example, on `ceph1`:
 
   ```sh
   ssh -F local_resources/data/ssh/config ceph1 sudo tail -n 50 /var/log/lab-install.log
@@ -163,9 +163,9 @@ To start from scratch, with the USB key:
 ./deploy --reinstall
 ```
 
-**This erases everything on the machine.**
+**This erases everything on the lab host.**
 
-Then boot the machine on the USB key again: choose it in the firmware's boot menu, as the machine now starts on its SSDs first. The same USB key and app code work again.
+Then boot the lab host on the USB key again: choose it in the firmware's boot menu, as the lab host now starts on its SSDs first. The same USB key and app code work again.
 
 ## Update an installed lab
 
@@ -174,7 +174,7 @@ git pull --recurse-submodules
 ./deploy
 ```
 
-It adds what is new, and keeps the machine and its data. On a lab installed before:
+It adds what is new, and keeps the lab host and its data. On a lab installed before:
 
 - **[Single sign-on](steps/identity.md) (step 3):** `./deploy` creates the `identity` virtual machine with memory taken from `compute`, and installs OpenStack's services again. `compute` only gives that memory back once it is shut down: when the run ends, [turn the lab off and on](power.md).
 - **[Kubernetes](steps/kubernetes.md) (step 7):** `./deploy` installs OpenStack's services again, to add its load balancers (Octavia).
@@ -212,10 +212,10 @@ DATA_DIR=/path/to/my-lab
 
 In the commands of this documentation, `local_resources/data` stands for your data directory: if you moved it, use its path instead.
 
-**Keep this directory as long as the machine runs:** it holds its vault and SSH keys, and what OpenTofu knows of its virtual machines. Its `logs` are the history of your runs.
+**Keep this directory as long as the lab host runs:** it holds its vault and SSH keys, and what OpenTofu knows of its virtual machines. Its `logs` are the history of your runs.
 
-For a second machine, use another data directory.
+For a second lab host, use another data directory.
 
 ---
 
-Next: [Boot the machine](steps/boot.md)
+Next: [Boot the lab host](steps/boot.md)

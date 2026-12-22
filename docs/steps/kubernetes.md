@@ -14,7 +14,7 @@ If it stops, run it again: it continues where it stopped.
 
 ## Check
 
-Open `https://<machine address>:7145`, accept the certificate, and sign in: this is [Headlamp](https://headlamp.dev), the web interface of the cluster. [`labadmin`](identity.md) may do everything.
+Open `https://<lab host address>:7145`, accept the certificate, and sign in: this is [Headlamp](https://headlamp.dev), the web interface of the cluster. [`labadmin`](identity.md) may do everything.
 
 From the command line, on the control plane:
 
@@ -52,7 +52,7 @@ Their names, sizes and number are `kubernetes_nodes`, in [`ansible/vars.yml`](..
 
 **A disk:** ask for a volume with the storage class `standard` (the default) or `fast`: see [Ceph](ceph.md#what-is-created).
 
-**A web application:** add an `HTTPRoute` to the Gateway `lab`, in the namespace `gateway`. The machine's port 7145 leads to that Gateway: Headlamp answers at its root, so give your application a path or a host name of its own.
+**A web application:** add an `HTTPRoute` to the Gateway `lab`, in the namespace `gateway`. The lab host's port 7145 leads to that Gateway: Headlamp answers at its root, so give your application a path or a host name of its own.
 
 **Another service (TCP or UDP):** a `Service` of type `LoadBalancer` gets an address of the `external` network. It is reached through the [tunnel](../workflow.md#reach-the-lab), not directly from your computer.
 
@@ -62,7 +62,7 @@ Their names, sizes and number are `kubernetes_nodes`, in [`ansible/vars.yml`](..
 2. OpenTofu creates the network, the security rules and the instances.
 3. Ansible installs containerd and kubeadm, makes the control plane, and joins the workers.
 4. It installs, with [Helm](https://helm.sh), Cilium, the OpenStack controller, Cinder CSI and Headlamp.
-5. It passes the front door to the machine's port 7145, and saves the administrator's file.
+5. It passes the front door to the lab host's port 7145, and saves the administrator's file.
 
 **Single sign-on:** Headlamp sends your browser to Keycloak, and Kubernetes believes the answer. Your group gives your rights: see [single sign-on](identity.md#add-a-person). Headlamp itself has none.
 

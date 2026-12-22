@@ -20,13 +20,13 @@ ssh -F local_resources/data/ssh/config ceph1 sudo ceph -s
 
 Look for `HEALTH_OK`.
 
-Ceph also has a web interface, the dashboard. `./deploy` shows its address when it ends: `https://<machine address>:8443`, which leads to `ceph1`. Accept its certificate. If `ceph1` is not the active manager, the dashboard redirects to `ceph2`, which your computer cannot reach: use `ssh -D`, see [Reach the lab](../workflow.md#reach-the-lab).
+Ceph also has a web interface, the dashboard. `./deploy` shows its address when it ends: `https://<lab host address>:8443`, which leads to `ceph1`. Accept its certificate. If `ceph1` is not the active manager, the dashboard redirects to `ceph2`, which your computer cannot reach: use `ssh -D`, see [Reach the lab](../workflow.md#reach-the-lab).
 
 It sends you to [single sign-on](identity.md): sign in as `labadmin`.
 
 Ceph also keeps its own account, for the day Keycloak is down: see [Get in without single sign-on](identity.md#get-in-without-single-sign-on). Its user is `opc`. Its password is the entry **Ceph** of [the vault](../workflow.md#passwords-and-keys). It is set when the cluster is created.
 
-If the page does not load, use `ceph2`'s address: `https://10.77.0.42:8443`, through `ssh -D`: single sign-on only works through the machine's address. The dashboard runs on `ceph1` or `ceph2`, and moves to the other if one stops.
+If the page does not load, use `ceph2`'s address: `https://10.77.0.42:8443`, through `ssh -D`: single sign-on only works through the lab host's address. The dashboard runs on `ceph1` or `ceph2`, and moves to the other if one stops.
 
 ## Single sign-on in Ceph
 
