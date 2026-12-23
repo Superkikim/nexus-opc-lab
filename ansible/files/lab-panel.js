@@ -495,7 +495,9 @@ function hardware() {
   const used = total - one('memory_free', { instance: labHost });
   const temperature = all('temperature').find((s) => !s.l.chip.startsWith('nvme'))?.v;
   const state = serverState(labHost);
-  return `<div class="line">${disks.map(diskTile).join('')}</div><div class="line">
+  // A line for each kind of disk: the SSDs, then the HDDs.
+  const lines = Object.keys(count).map((kind) => `<div class="line">${disks.filter((d) => d.kind === kind).map(diskTile).join('')}</div>`);
+  return `${lines.join('')}<div class="line">
     ${tank('Processor', {
       big: `${round(cpu)} %`, fill: cpu, state, key: 'processor', links: menus.labHost, kind: 'wide',
       foot: `${one('cores') ?? '?'} threads${temperature ? ` · ${Math.round(temperature)} °C` : ''}`,
