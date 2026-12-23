@@ -50,7 +50,7 @@ If `./deploy` stops, run it again: see [If it stops](../workflow.md#if-it-stops)
 
 `./deploy` remembers them: give them only once.
 
-`--name` only works before Debian is installed, or when you choose to [reinstall or start over](../workflow.md#run-it-again).
+`--name` only works before Debian is installed, or when you choose to [redeploy from scratch](../workflow.md#run-it-again).
 
 ## How it works
 

@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Ask what deploy needs to know before installing, so that a question is seen.
 
-Usage: ask lab ADDRESS STATE ANSWER
+Usage: ask lab ADDRESS STATE ANSWER [KEY...]
        ask install
        ask disks SURVEY ANSWERS [previous-lab]
 
 lab: what to do with the lab already installed at ADDRESS. STATE is installed or
-unreachable. Writes continue, reinstall or new-key in ANSWER.
+unreachable. KEY is the name of a USB key made before. Writes continue,
+reinstall or new-key in ANSWER.
 install: press Enter to install Debian.
 disks: whether to use the additional SSDs, then to type ERASE. SURVEY is the file
 ansible/confirm.yml wrote about the disks. ANSWERS is written for the
@@ -56,20 +57,27 @@ def listed(disks):
             for d in disks]
 
 
-def about_lab(address, reachable):
+def about_lab(address, reachable, keys):
     """Ask what to do with the lab already installed, and return the choice."""
     if reachable:
         title = "❓ A LAB IS ALREADY INSTALLED, AT %s" % address
-        first = ("Continue", "finish the installation, or apply your changes. Nothing is erased.")
+        first = "Continue: finish the installation, or apply your changes"
     else:
         title = "❓ THE LAB INSTALLED AT %s DOES NOT ANSWER" % address
-        first = ("Try again", "turn the lab host on first, and wait until it has started.")
-    choices = [first,
-               ("Reinstall", "erase it, and install a new lab with the same USB key."),
-               ("Start over", "the same, with a new USB key: the current one stops working at once.")]
-    lines = ["%s. %s %s" % (style(str(number), BOLD), style("%-11s" % name, BOLD), text)
-             for number, (name, text) in enumerate(choices, 1)]
-    lines += ["", "2 and 3 also erase its passwords and keys. You confirm before anything is erased."]
+        first = "Try again: turn the lab host on, and wait until it has started"
+    def number(text):
+        return style(text, BOLD)
+
+    lines = ["%s. %s" % (number("1"), first),
+             "%s. Redeploy from scratch, with the same USB key" % number("2"),
+             "%s. Redeploy from scratch, with a new USB key. The current one stops" % number("3"),
+             "   working."]
+    if keys:
+        entries = ", ".join('"nexus-seed: %s"' % key for key in keys)
+        lines[-1] = "   working: remove %s from your authenticator app" % entries
+        if len(lines[-1]) > WIDTH:
+            lines[-1:] = ["   working: remove from your authenticator app", "   %s" % entries]
+    lines += ["", "2 and 3 erase the lab and its passwords.", "You confirm before the disks are erased."]
     answers = {"": "continue", "1": "continue", "2": "reinstall", "3": "new-key"}
     while True:
         answer = ask(CYAN, title, lines, "1, 2 or 3, Enter for %s" % style("1", BOLD)).strip()
@@ -108,8 +116,8 @@ def about_disks(survey, previous_lab):
 def main():
     # Ctrl-C ends the script by its signal, so that deploy stops too.
     signal.signal(signal.SIGINT, signal.SIG_DFL)
-    if len(sys.argv) == 5 and sys.argv[1] == "lab":
-        Path(sys.argv[4]).write_text(about_lab(sys.argv[2], sys.argv[3] == "installed") + "\n")
+    if len(sys.argv) >= 5 and sys.argv[1] == "lab":
+        Path(sys.argv[4]).write_text(about_lab(sys.argv[2], sys.argv[3] == "installed", sys.argv[5:]) + "\n")
     elif sys.argv[1:] == ["install"]:
         ask(CYAN, "❓ THE MACHINE IS READY. INSTALL DEBIAN?", ["Read the report above first."],
             "%s to continue, Ctrl-C to stop" % style("Enter", BOLD))

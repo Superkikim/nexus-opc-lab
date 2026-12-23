@@ -163,11 +163,11 @@ To find out why it stopped:
 
 Before Debian is installed, it starts or continues, without asking. Once a lab is installed, finished or not, it asks what to do. Press Enter for the first choice:
 
-| Choice | What it does | USB key |
-|---|---|---|
-| 1. Continue | Finishes the installation, or applies your changes, to the Ansible files for example. Nothing is erased. If the lab host does not answer, this choice is **Try again**: turn it on first | Not needed |
-| 2. Reinstall | Erases the lab, and installs a new one | The same |
-| 3. Start over | Erases the lab, and installs a new one | A new one. The current one stops working at once |
+| Choice | What it does |
+|---|---|
+| 1. Continue | Finishes the installation, or applies your changes, to the Ansible files for example. Nothing is erased. If the lab host does not answer, this choice is **Try again** |
+| 2. Redeploy from scratch, same USB key | Erases the lab, and installs a new one |
+| 3. Redeploy from scratch, new USB key | The same. The current key stops working at once: remove its entry from your authenticator app |
 
 With 2 and 3, the lab is erased once you confirm: Enter, then `ERASE`. Its passwords, keys and state go with it, and the new lab has its own. The options and the logs stay.
 
@@ -200,7 +200,7 @@ Its password is `vault_password` in `secrets.json`, next to it. It is the only p
 | Internal, never typed | What the services use between themselves |
 | Keys and files | The lab's SSH key, OpenStack's and OpenTofu's access, the keys of the USB key |
 
-**Change the vault's password** in KeePassXC if you wish: `./deploy` then asks for it, and `secrets.json` no longer keeps it. If you lose it, you lose the lab's passwords: run `./deploy`, and choose to [reinstall](#run-it-again).
+**Change the vault's password** in KeePassXC if you wish: `./deploy` then asks for it, and `secrets.json` no longer keeps it. If you lose it, you lose the lab's passwords: run `./deploy`, and choose to [redeploy from scratch](#run-it-again).
 
 Changing a password in the vault does not change it in the service. You can add your own entries: `./deploy` leaves them alone, unless you erase the lab.
 

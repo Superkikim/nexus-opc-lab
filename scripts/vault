@@ -138,7 +138,7 @@ def open_vault(data, out, password_file, admin_user, sso_user):
     else:
         if (data / "address").exists() and not any(name in kept for name, *_ in PASSWORDS):
             die("%s is missing, and with it the passwords of this lab. Restore it, "
-                "or run ./deploy again and choose to reinstall." % path)
+                "or run ./deploy again and choose to redeploy from scratch." % path)
         password = password or secrets.token_urlsafe(18)
         # Before the vault: a crash must not lose its password.
         kept["vault_password"] = password

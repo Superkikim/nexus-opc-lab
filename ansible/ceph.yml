@@ -83,7 +83,7 @@
     - name: Stop if the first virtual machine was rebuilt alone
       ansible.builtin.assert:
         that: ansible_play_hosts_all[1:] | map('extract', hostvars) | map(attribute='traces.stdout') | join == ''
-        fail_msg: "{{ inventory_hostname }} lost the Ceph cluster, which the other virtual machines still belong to. Run ./deploy again and choose to reinstall."
+        fail_msg: "{{ inventory_hostname }} lost the Ceph cluster, which the other virtual machines still belong to. Run ./deploy again and choose to redeploy from scratch."
         quiet: true
       run_once: true
       when: not cluster.stat.exists

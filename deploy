@@ -562,7 +562,10 @@ while true; do
     fi
     choice=continue
     if [ -t 0 ]; then
-        scripts/ask lab "$(cat "$address_file")" "${state:-unreachable}" "$sockets/choice" || die "no choice made."
+        # The names of the USB keys, as your authenticator app shows them.
+        keys="$(for file in "$DATA_DIR"/receiver/keys/*.json; do [ ! -f "$file" ] || basename "$file" .json; done)"
+        # shellcheck disable=SC2086 # one argument for each key
+        scripts/ask lab "$(cat "$address_file")" "${state:-unreachable}" "$sockets/choice" $keys || die "no choice made."
         choice="$(cat "$sockets/choice")"
     fi
     case "$choice" in
