@@ -26,7 +26,11 @@
 
 ## Check
 
-The lab host's screen shows `APPROVED`. Your computer then shows the **lab host report**:
+The lab host's screen shows `APPROVED`. Your computer then shows the **lab host report**. Here, for an example machine:
+
+![The lab host report: a verdict, the requirements with what was found on a colored background, the memory, the disks and their health, then recommendations](../images/lab-host-report.svg)
+
+It says:
 
 - Whether the lab host meets the [requirements](../architecture.md#hardware): CPU cores and level, memory, SSDs, HDDs, virtualization, UEFI and Internet access.
 - The health of its disks, from SMART. A disk with many replaced or any unreadable sectors is to be watched. One that reports itself as failing is shown in red: replace it.
