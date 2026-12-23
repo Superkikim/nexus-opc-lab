@@ -7,7 +7,7 @@
 - [ ] Your computer is ready, with the lab's code: see [What you need](../../README.md#what-you-need)
 - [ ] **A lab host dedicated to the lab: the next steps erase the disks it uses**
 - [ ] A USB key that can be erased
-- [ ] An authenticator app on your phone
+- [ ] An [authenticator app](../getting-started.md#requirements) on your phone
 - [ ] A screen and a keyboard on the lab host
 - [ ] The lab host and your computer on the same network, with a cable on the lab host
 - [ ] In the lab host's firmware (BIOS/UEFI): UEFI boot on, Secure Boot off, virtualization on

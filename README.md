@@ -33,7 +33,7 @@ One command, `./deploy`, goes from bare metal to a Kubernetes cluster ready to r
 - A firewall that accepts incoming TCP connections on ports 49152 to 65535
 - Sleep turned off during the installation
 
-**And:** a USB key that can be erased, and an authenticator app on your phone.
+**And:** a USB key that can be erased, and an [authenticator app](docs/getting-started.md#requirements) on your phone.
 
 ### 1. Get the lab
 

@@ -21,7 +21,7 @@
 **Also:**
 
 - A USB key (it is erased)
-- An authenticator (TOTP) app on your phone
+- An authenticator app on your phone, for 6-digit codes (TOTP). Open source and working offline: [Aegis](https://getaegis.app) on Android, [Tofu 2](https://www.tofuauth.com) on iPhone. Any other one works too.
 
 > [!IMPORTANT]
 > During the installation, the lab host connects back to your computer: your firewall must accept incoming TCP connections on ports 49152 to 65535 (on macOS, allow `python3` when asked). Turn sleep off too.
