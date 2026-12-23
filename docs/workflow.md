@@ -218,7 +218,7 @@ Before Debian is installed, it starts or continues, without asking. Once a lab i
 
 With 2 and 3, the lab is erased once you confirm: Enter, then `ERASE`. Its passwords, keys and state go with it, and the new lab has its own. The options and the logs stay.
 
-Boot the lab host on the USB key: choose it in the firmware's boot menu, as an installed lab host starts on its SSDs first. Then type the code from your app. With 3, `./deploy` first [makes the new key](steps/boot.md), with a new QR code to scan.
+An installed lab host starts on its SSDs first. If it answers, `./deploy` offers to restart it on the USB key, for this time only; with a new key, it does so as soon as you put the key in it. Otherwise, choose the key in the firmware's boot menu. Then type the code from your app: `./deploy` says when. With 3, `./deploy` first [makes the new key](steps/boot.md), with a new QR code to scan.
 
 ## Update an installed lab
 

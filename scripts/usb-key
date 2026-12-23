@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""Find the lab's USB key in the installed lab host, and restart it on that key.
+
+Usage: usb-key find SSH_CONFIG USER ADDRESS KEYS_DIR
+       usb-key restart SSH_CONFIG USER ADDRESS DEVICE
+
+find prints the device, size and name of the USB disk that holds one of the keys
+of KEYS_DIR (nexus-seed's), or exits with status 1. restart makes the lab host
+start on DEVICE, the next time only, and restarts it. Python 3 standard library
+only.
+"""
+
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+# Run as root on the lab host. $1: the key's disk. The firmware's own entry for
+# it is used; without exactly one, an entry is added.
+RESTART = r"""
+set -e
+entries() { efibootmgr -v | sed -n "s/^Boot\([0-9A-F]\{4\}\)\*\{0,1\} $1.*/\1/p"; }
+entry="$(entries 'UEFI:.*Partition 2.*USB(')"
+if [ "$(printf '%s\n' "$entry" | grep -c .)" != 1 ]; then
+    for old in $(entries nexus-seed); do efibootmgr -q -b "$old" -B; done
+    efibootmgr -q -C -d "/dev/$1" -p 2 -L nexus-seed -l '\EFI\BOOT\BOOTX64.EFI'
+    entry="$(entries nexus-seed)"
+fi
+efibootmgr -q -n "$entry"
+systemctl reboot --no-block
+"""
+
+
+def on_lab_host(config, user, address, command, script=None):
+    return subprocess.run(["ssh", "-F", config, "-l", user, "-o", "BatchMode=yes", "-o", "ConnectTimeout=5",
+                           address, command], input=script, stdout=subprocess.PIPE, universal_newlines=True)
+
+
+def find(config, user, address, keys_dir):
+    # The name of each key is in the name of its volume.
+    labels = {"NEXUS_" + json.loads(path.read_text())["name"] for path in Path(keys_dir).glob("*.json")}
+    if not labels:
+        sys.exit(1)
+    result = on_lab_host(config, user, address, "lsblk -dP -o NAME,TRAN,SIZE,LABEL")
+    for line in result.stdout.splitlines():
+        disk = dict(re.findall(r'(\w+)="([^"]*)"', line))
+        if disk.get("TRAN") == "usb" and disk.get("LABEL") in labels:
+            print(disk["NAME"], disk["SIZE"], disk["LABEL"])
+            return
+    sys.exit(1)
+
+
+def main():
+    if len(sys.argv) != 6 or sys.argv[1] not in ("find", "restart"):
+        sys.exit(__doc__)
+    command, config, user, address, last = sys.argv[1:]
+    if command == "find":
+        find(config, user, address, last)
+    elif on_lab_host(config, user, address, "sudo -n sh -s -- " + last, RESTART).returncode != 0:
+        sys.exit("usb-key: error: cannot restart the lab host.")
+
+
+if __name__ == "__main__":
+    main()

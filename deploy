@@ -281,6 +281,45 @@ export ANSIBLE_HOME="$PWD/$tools/ansible"
 export ANSIBLE_SSH_CONTROL_PATH_DIR="$sockets"
 export PYTHONWARNINGS=ignore
 
+# Restart the installed lab host on the lab's USB key, to redeploy it: at once
+# if the key is in it, and you agree; as soon as you put it in otherwise.
+key_watcher=""
+restart_on_key() {
+    local found device size label
+    if found="$(scripts/usb-key find "$lab_ssh" "$ADMIN_USER" "$installed_address" "$DATA_DIR/receiver/keys")"; then
+        read -r device size label <<<"$found"
+        scripts/ask restart "$device" "$size" "$label" "$sockets/restart" || die "no choice made."
+        if [ "$(cat "$sockets/restart")" = yes ]; then
+            restart_lab_host "$device"
+        fi
+        return 0
+    fi
+    printf '\nPut the USB key in the lab host: it then restarts on it by itself.\n'
+    (
+        until found="$(scripts/usb-key find "$lab_ssh" "$ADMIN_USER" "$installed_address" "$DATA_DIR/receiver/keys" 2>/dev/null)"; do
+            sleep 5
+        done
+        restart_lab_host "${found%% *}"
+    ) &
+    key_watcher=$!
+}
+
+restart_lab_host() {
+    if scripts/usb-key restart "$lab_ssh" "$ADMIN_USER" "$installed_address" "$1"; then
+        printf '\nThe lab host restarts on the USB key. If it does not, choose the key in its boot menu.\n'
+    else
+        printf '\nChoose the USB key in the boot menu of the lab host.\n'
+    fi
+}
+
+stop_key_watcher() {
+    if [ -n "$key_watcher" ]; then
+        kill "$key_watcher" 2>/dev/null || true
+        wait "$key_watcher" 2>/dev/null || true
+        key_watcher=""
+    fi
+}
+
 stop_progress() {
     if [ -n "$progress" ]; then
         kill "$progress" 2>/dev/null || true
@@ -398,6 +437,7 @@ report() {
 # When deploy ends, however it ends. Argument: its exit status.
 finish() {
     local result=SUCCESS
+    stop_key_watcher
     stop_progress
     if [ -z "$succeeded" ]; then
         # 130: stopped with Ctrl-C.
@@ -553,6 +593,9 @@ find_state() {
     fi
 }
 
+# Set to restart the installed lab host on the USB key, to redeploy it.
+installed_address=""
+
 # Never install again by surprise: a lab that is installed is only erased if you
 # choose it. Without a terminal, deploy continues.
 while true; do
@@ -580,10 +623,12 @@ while true; do
             fi
             ;;
         reinstall)
+            [ "$state" != installed ] || installed_address="$(cat "$address_file")"
             state=""
             break
             ;;
         new-key)
+            [ "$state" != installed ] || installed_address="$(cat "$address_file")"
             # The USB keys made before are no longer accepted.
             rm -rf "$DATA_DIR/receiver" "$DATA_DIR/controller" "$DATA_DIR/checksums"
             state=""
@@ -607,7 +652,11 @@ if [ "$state" != installed ]; then
         if ls "$DATA_DIR"/receiver/keys/*.json >/dev/null 2>&1; then
             command=receiver
         fi
+        if [ -n "$installed_address" ]; then
+            restart_on_key
+        fi
         nexus-seed/nexus-seed "$command" --once --data-dir "$DATA_DIR"
+        stop_key_watcher
     fi
     address="$(approved_address)"
 
