@@ -84,4 +84,4 @@ Problems are shown, not sent: the lab sends no mail. They cover the servers, Cep
 
 ---
 
-Back to the [workflow](../workflow.md)
+Next: [Install Kubernetes](kubernetes.md)
