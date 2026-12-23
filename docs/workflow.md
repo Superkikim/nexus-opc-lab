@@ -64,6 +64,32 @@ When it ends, `./deploy` shows a report:
 - where the log and the page of the run are
 - after a success, the lab's web pages, and how to reach the lab host
 
+For example, its beginning:
+
+```
+==============================================================================
+  nexus-opc-lab: SUCCESS
+==============================================================================
+
+  Started    2026-01-15 18:30:00
+  Finished   2026-01-15 19:35:00
+  Duration   1 h 05 min
+  Errors     0
+  Warnings   0
+  Log        …/deploy_data/lab/logs/2026-01-15_18-30-00_SUCCESS/console.log
+  Page       …/deploy_data/lab/logs/2026-01-15_18-30-00_SUCCESS/report.html
+
+  Step                           Duration   Changes   Status
+  Boot on the USB key             6 min         1   ok
+  Debian and Proxmox VE          10 min        45   ok
+  Virtual machines                3 min        21   ok
+  Single sign-on                  2 min        13   ok
+  Ceph                            7 min        21   ok
+  OpenStack                      25 min        27   ok
+  Monitoring                      3 min        86   ok
+  Kubernetes                      9 min       102   ok
+```
+
 It then opens the **page of the run** in your browser. To open the page of a run later, whatever its result:
 
 ```sh
@@ -162,6 +188,21 @@ To find out why it stopped:
 ```
 
 Before Debian is installed, it starts or continues, without asking. Once a lab is installed, finished or not, it asks what to do. Press Enter for the first choice:
+
+```
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ❓ A LAB IS ALREADY INSTALLED, AT <lab host address>
+
+ 1. Continue: finish the installation, or apply your changes
+ 2. Redeploy from scratch, with the same USB key
+ 3. Redeploy from scratch, with a new USB key. The current one stops
+    working: remove "nexus-seed: K7MQ2X" from your authenticator app
+
+ 2 and 3 erase the lab and its passwords.
+ You confirm before the disks are erased.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ 1, 2 or 3, Enter for 1 >
+```
 
 | Choice | What it does |
 |---|---|

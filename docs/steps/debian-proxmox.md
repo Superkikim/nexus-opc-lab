@@ -17,6 +17,21 @@ It asks you to confirm, twice:
 1. After the lab host report: press Enter to install Debian, or Ctrl-C to stop.
 2. Only if the disks hold data: it lists them, then you type `ERASE`. The questions are asked by `scripts/ask`, once `confirm.yml` has looked at the disks. They are not recorded: deploy writes your answers in the log instead.
 
+The first question:
+
+```
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ❓ THE MACHINE IS READY. INSTALL DEBIAN?
+
+ Read the report above first.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ Enter to continue, Ctrl-C to stop >
+```
+
+The second one, here for an example machine:
+
+![The question before the disks are erased: a red frame lists each disk with its size, model and serial number, and waits for ERASE](../images/erase-question.svg)
+
 ## Check
 
 Open `https://<lab host address>:8006` in a browser, and accept its certificate: the Proxmox VE login page appears.
