@@ -44,6 +44,30 @@ enable_octavia: true
 octavia_provider_drivers: "ovn:OVN provider"
 octavia_provider_agents: "ovn"
 
+# The metrics of the database and of the queue, on the controller's own address,
+# for the lab's Prometheus: see ansible/templates/monitoring/prometheus.yml.
+# Kolla-Ansible only installs its exporters with "enable_prometheus", which also
+# turns on RabbitMQ's own metrics. Its server and everything else stay off.
+enable_prometheus: true
+enable_prometheus_server: false
+enable_prometheus_alertmanager: false
+enable_prometheus_openstack_exporter: false
+enable_prometheus_node_exporter: false
+enable_prometheus_cadvisor: false
+enable_prometheus_blackbox_exporter: false
+enable_prometheus_libvirt_exporter: false
+enable_prometheus_openstack_network_exporter: false
+enable_prometheus_haproxy_exporter: false
+enable_prometheus_memcached_exporter: false
+enable_prometheus_proxysql_exporter: false
+enable_prometheus_mysqld_exporter: true
+prometheus_mysqld_exporter_port: {{ openstack_ports.database_metrics }}
+rabbitmq_prometheus_port: {{ openstack_ports.queue_metrics }}
+# Each queue with its name: the messages of the fanout queues, which are streams
+# that keep them, must not count as waiting.
+rabbitmq_extra_config:
+  prometheus.return_per_object_metrics: "true"
+
 # Not needed here.
 enable_heat: false
 enable_fluentd: false

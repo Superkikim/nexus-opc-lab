@@ -47,6 +47,7 @@ Their names, sizes and number are `kubernetes_nodes`, in [`ansible/vars.yml`](..
 | [OpenStack controller](https://github.com/kubernetes/cloud-provider-openstack) | Asks OpenStack for a load balancer when an application needs one |
 | [Cinder CSI](https://github.com/kubernetes/cloud-provider-openstack/blob/master/docs/cinder-csi-plugin/using-cinder-csi-plugin.md) | Gives an application a disk: a volume in Ceph |
 | [Headlamp](https://headlamp.dev) | The web interface |
+| [kube-state-metrics](https://github.com/kubernetes/kube-state-metrics) | Describes the cluster's objects as metrics, for the monitoring |
 
 ## Use it
 
@@ -61,12 +62,12 @@ Their names, sizes and number are `kubernetes_nodes`, in [`ansible/vars.yml`](..
 1. Ansible gives Kubernetes its project in OpenStack, with a credential that only manages that project.
 2. OpenTofu creates the network, the security rules and the instances.
 3. Ansible installs containerd and kubeadm, makes the control plane, and joins the workers.
-4. It installs, with [Helm](https://helm.sh), Cilium, the OpenStack controller, Cinder CSI and Headlamp.
+4. It installs, with [Helm](https://helm.sh), Cilium, the OpenStack controller, Cinder CSI, Headlamp and kube-state-metrics.
 5. It passes the front door to the lab host's port 7145, and saves the administrator's file.
 
 **Single sign-on:** Headlamp sends your browser to Keycloak, and Kubernetes believes the answer. Your group gives your rights: see [single sign-on](identity.md#add-a-person). Headlamp itself has none.
 
-**Monitoring:** the nodes send their metrics and logs, and the logs of the applications, to an entry that only receives: see [Security](../security.md). In Grafana, filter on the job `kubernetes` or the source `kubernetes`. The Lab dashboard shows each node.
+**Monitoring:** the nodes send their metrics and logs, and the logs of the applications, to an entry that only receives: see [Security](../security.md). In Grafana, the **Kubernetes** folder shows the cluster and its pods, and the Lab dashboard shows each node. To read the cluster's metrics, the agents use an account of Kubernetes, `lab-monitoring`, which may read metrics and nothing else.
 
 ## Stops and restarts
 

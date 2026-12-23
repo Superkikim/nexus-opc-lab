@@ -61,6 +61,8 @@ If Keycloak is down, every service keeps its own account. Their passwords are in
 
 ## How it works
 
+Keycloak gives its metrics, and counts the logins and their failures, on port 9000 of its virtual machine, which only the monitoring can read.
+
 Keycloak and its database, PostgreSQL, run in containers in the `identity` virtual machine.
 
 1. Ansible installs them.

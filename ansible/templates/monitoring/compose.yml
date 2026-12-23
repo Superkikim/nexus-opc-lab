@@ -19,6 +19,7 @@ services:
     volumes:
       - ./prometheus:/etc/prometheus:ro
       - prometheus:/prometheus
+      - ./certificate/sso.pem:/etc/sso.pem:ro
     restart: always
 
   # The logs.
@@ -46,6 +47,8 @@ services:
     command:
       - --endpoint-type=internal
       - --disable-deprecated-metrics
+      # Its value changes at every read: new series each time.
+      - --disable-cinder-agent-uuid
       - --disable-metric=nova-security_groups
       - --disable-metric=neutron-vpn_endpoint_groups
       - --disable-metric=neutron-vpn_ike_policies
@@ -67,6 +70,12 @@ services:
       - ./certificate:/etc/nginx/certificate:ro
     restart: always
 
+  # Asks the pages and the APIs of the lab whether they answer.
+  blackbox:
+    image: docker.io/prom/blackbox-exporter:v[[ blackbox_version ]]
+    volumes: ["./blackbox/blackbox.yml:/etc/blackbox_exporter/config.yml:ro"]
+    restart: always
+
   # To see them.
   grafana:
     image: docker.io/grafana/grafana:[[ grafana_version ]]
@@ -77,6 +86,8 @@ services:
       # As browsers see it, on the lab host: single sign-on sends them back there.
       GF_SERVER_ROOT_URL: "[[ grafana_url ]]/"
       GF_SECURITY_ADMIN_USER: [[ admin_user ]]
+      # Its own metrics, with a password: the local network reaches this port.
+      GF_METRICS_BASIC_AUTH_USERNAME: prometheus
       GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/lab.json
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
@@ -101,7 +112,7 @@ services:
       GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_STRICT: "true"
       GF_AUTH_GENERIC_OAUTH_ALLOW_ASSIGN_GRAFANA_ADMIN: "true"
       GF_AUTH_SIGNOUT_REDIRECT_URL: [[ sso_issuer ]]/protocol/openid-connect/logout?post_logout_redirect_uri=[[ (grafana_url ~ '/login') | urlencode ]]
-    # The password, and the secret of single sign-on.
+    # The passwords, and the secret of single sign-on.
     env_file: grafana.env
     ports: ["[[ grafana_port ]]:3000"]
     volumes:

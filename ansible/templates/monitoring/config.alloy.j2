@@ -128,6 +128,137 @@ loki.relabel "openstack" {
 	}
 }
 
+{% if agent_cluster | default(false) %}
+{% set node = cluster.nodes[inventory_hostname] %}
+{% set api_server = cluster.nodes[kubernetes_control_vm].internal ~ ':' ~ kubernetes_api_port %}
+// --- Kubernetes' metrics, once the cluster exists ---
+//
+// Each node reads its own kubelet. The control plane also reads what concerns the
+// whole cluster. Only the metrics that the lab uses are kept.
+
+// Its certificate is its own, and this is on the node itself.
+{% for job, path in [('kubelet', '/metrics'), ('cadvisor', '/metrics/cadvisor')] %}
+prometheus.scrape "{{ job }}" {
+	targets           = [{ "__address__" = "localhost:10250", "instance" = constants.hostname, "node" = constants.hostname, "cluster" = "kubernetes" }]
+	job_name          = "{{ job }}"
+	scheme            = "https"
+	metrics_path      = "{{ path }}"
+	bearer_token_file = "{{ kubernetes_token_file }}"
+	scrape_interval   = "{{ kubernetes_metrics_interval }}"
+	forward_to        = [prometheus.relabel.{{ job }}.receiver]
+
+	tls_config {
+		insecure_skip_verify = true
+	}
+}
+
+{% endfor %}
+prometheus.relabel "kubelet" {
+	forward_to = [prometheus.remote_write.monitoring.receiver]
+
+	rule {
+		source_labels = ["__name__"]
+		regex         = "up|scrape_.+|kubelet_running_(pods|containers)|kubelet_volume_stats_(available_bytes|capacity_bytes|inodes|inodes_free)"
+		action        = "keep"
+	}
+}
+
+prometheus.relabel "cadvisor" {
+	forward_to = [prometheus.remote_write.monitoring.receiver]
+
+	rule {
+		source_labels = ["__name__"]
+		regex         = "up|scrape_.+|container_cpu_usage_seconds_total|container_cpu_cfs_(periods|throttled_periods)_total|container_memory_working_set_bytes|container_oom_events_total|container_network_(receive|transmit)_bytes_total"
+		action        = "keep"
+	}
+
+	// The totals of the groups that hold the containers: they would count twice.
+	rule {
+		source_labels = ["__name__", "container"]
+		regex         = "container_(cpu|memory|oom)_.+;"
+		action        = "drop"
+	}
+
+	// The network is that of a pod. Of a pod on the node's own network, not the
+	// interfaces of the other pods.
+	rule {
+		source_labels = ["__name__", "pod"]
+		regex         = "container_network_.+;"
+		action        = "drop"
+	}
+
+	rule {
+		source_labels = ["__name__", "interface"]
+		regex         = "container_network_.+;(lxc|cilium).*"
+		action        = "drop"
+	}
+
+	rule {
+		regex  = "image"
+		action = "labeldrop"
+	}
+}
+
+{% if node.role == 'control' %}
+prometheus.scrape "apiserver" {
+	targets           = [{ "__address__" = "{{ api_server }}", "instance" = constants.hostname, "cluster" = "kubernetes" }]
+	job_name          = "apiserver"
+	scheme            = "https"
+	bearer_token_file = "{{ kubernetes_token_file }}"
+	scrape_interval   = "{{ kubernetes_metrics_interval }}"
+	forward_to        = [prometheus.relabel.apiserver.receiver]
+
+	tls_config {
+		ca_file = "{{ kubernetes_ca }}"
+	}
+}
+
+// It exposes many thousands of series: these are enough.
+prometheus.relabel "apiserver" {
+	forward_to = [prometheus.remote_write.monitoring.receiver]
+
+	rule {
+		source_labels = ["__name__"]
+		regex         = "up|scrape_.+|apiserver_request_total|apiserver_current_inflight_requests"
+		action        = "keep"
+	}
+}
+
+// Through the API server, the only way in from outside the cluster.
+prometheus.scrape "kube_state_metrics" {
+	targets           = [{ "__address__" = "{{ api_server }}", "instance" = "kube-state-metrics", "cluster" = "kubernetes" }]
+	job_name          = "kube-state-metrics"
+	scheme            = "https"
+	metrics_path      = "/api/v1/namespaces/{{ kubernetes_charts['kube-state-metrics'].namespace }}/services/kube-state-metrics:http/proxy/metrics"
+	bearer_token_file = "{{ kubernetes_token_file }}"
+	scrape_interval   = "{{ kubernetes_metrics_interval }}"
+	forward_to        = [prometheus.remote_write.monitoring.receiver]
+
+	tls_config {
+		ca_file = "{{ kubernetes_ca }}"
+	}
+}
+
+// The database of the cluster: kubeadm serves its metrics to the node only.
+prometheus.scrape "etcd" {
+	targets         = [{ "__address__" = "127.0.0.1:2381", "instance" = constants.hostname, "cluster" = "kubernetes" }]
+	job_name        = "etcd"
+	scrape_interval = "{{ kubernetes_metrics_interval }}"
+	forward_to      = [prometheus.relabel.etcd.receiver]
+}
+
+prometheus.relabel "etcd" {
+	forward_to = [prometheus.remote_write.monitoring.receiver]
+
+	rule {
+		source_labels = ["__name__"]
+		regex         = "up|scrape_.+|etcd_server_has_leader|etcd_server_quota_backend_bytes|etcd_mvcc_db_total_size_in_bytes|etcd_disk_(wal_fsync|backend_commit)_duration_seconds_bucket"
+		action        = "keep"
+	}
+}
+
+{% endif %}
+{% endif %}
 {% if pushes %}
 // The logs of the pods, as the kubelet keeps them: their names are in their path.
 local.file_match "pods" {

@@ -1,0 +1,71 @@
+# Written by nexus-opc-lab: what the agents of the nodes may read to send the
+# cluster's metrics, and nothing else: see templates/monitoring/config.alloy.j2.
+{% set namespace = kubernetes_charts['kube-state-metrics'].namespace %}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ kubernetes_monitoring_account }}
+  namespace: {{ namespace }}
+automountServiceAccountToken: false
+---
+# Its token, which does not expire: the agents are outside the cluster.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ kubernetes_monitoring_account }}
+  namespace: {{ namespace }}
+  annotations:
+    kubernetes.io/service-account.name: {{ kubernetes_monitoring_account }}
+type: kubernetes.io/service-account-token
+---
+# The metrics of the kubelets, and of the API server.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ kubernetes_monitoring_account }}
+rules:
+  - apiGroups: [""]
+    resources: [nodes/metrics]
+    verbs: [get]
+  - nonResourceURLs: [/metrics]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ kubernetes_monitoring_account }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ kubernetes_monitoring_account }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ kubernetes_monitoring_account }}
+    namespace: {{ namespace }}
+---
+# kube-state-metrics, through the API server.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ kubernetes_monitoring_account }}
+  namespace: {{ namespace }}
+rules:
+  - apiGroups: [""]
+    resources: [services/proxy]
+    resourceNames: ["kube-state-metrics:http"]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ kubernetes_monitoring_account }}
+  namespace: {{ namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ kubernetes_monitoring_account }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ kubernetes_monitoring_account }}
+    namespace: {{ namespace }}

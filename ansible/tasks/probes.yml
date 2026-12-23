@@ -1,0 +1,13 @@
+# Write what the blackbox exporter probes, on the monitoring virtual machine:
+# Prometheus reads it again by itself. Run again once Kubernetes exists, for its
+# web page.
+#
+# Variables:
+#   vms_file          the virtual machines, as OpenTofu created them
+#   lab_host_address  the lab host's address on the local network
+
+- name: Write what the monitoring probes
+  ansible.builtin.template:
+    src: monitoring/probes.yml.j2
+    dest: "{{ monitoring_dir }}/prometheus/probes.yml"
+    mode: "0644"

@@ -32,6 +32,19 @@
   tasks:
     - name: Install Docker
       ansible.builtin.include_tasks: tasks/docker.yml
+      vars:
+        docker_tools: [nftables]
+
+    # Keycloak's metrics have no password.
+    - name: Let only the monitoring read Keycloak's metrics
+      ansible.builtin.include_tasks: tasks/firewall.yml
+      vars:
+        firewall_rules: |
+          chain input {
+              type filter hook prerouting priority -150;
+              iifname "{{ vm_interface }}" tcp dport {{ keycloak_management_port }} ip saddr {{ vms[monitoring_vm].address }} accept
+              iifname "{{ vm_interface }}" tcp dport {{ keycloak_management_port }} drop
+          }
 
     - name: Create the folder of the certificate
       ansible.builtin.file:
@@ -113,6 +126,14 @@
               curl -ksf --max-time 10 -o /dev/null https://localhost:{{ sso_port }}/realms/master
             diagnose: |
               cd {{ compose_dir }} && docker compose logs --no-color --tail 40 keycloak
+          - name: it gives its metrics
+            check: |
+              code=$(curl -ks --max-time 10 -o /dev/null -w '%{http_code}' https://localhost:{{ keycloak_management_port }}/metrics)
+              echo "HTTP $code"
+              [ "$code" = 200 ]
+            diagnose: |
+              cd {{ compose_dir }} && docker compose logs --no-color --tail 40 keycloak
+              curl -ksi --max-time 10 https://localhost:{{ keycloak_management_port }}/metrics | head -n 20
         watch_stall: 180
         watch_limit: 900
 

@@ -50,6 +50,7 @@ PASSWORDS = [
     ("kubernetes_client_secret", INTERNAL, "Kubernetes to Keycloak", "kubernetes"),
     ("kubernetes_openstack_password", INTERNAL, "Kubernetes' account in OpenStack", "kubernetes"),
     ("push_password", INTERNAL, "Metrics and logs that are only received", "kubernetes"),
+    ("grafana_metrics_password", INTERNAL, "Grafana's own metrics", "prometheus"),
 ]
 # Names used before, in secrets.json.
 FORMER_NAMES = {"proxmox_password": "opc_password"}

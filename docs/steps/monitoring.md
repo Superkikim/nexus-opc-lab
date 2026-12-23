@@ -27,6 +27,10 @@ The first page is the **Lab** dashboard. If no dot on it is orange or red, every
 | **Lab** | How the whole lab is doing: see below |
 | **Node Exporter Full** | Everything about one server: the community's [Node Exporter Full](https://grafana.com/grafana/dashboards/1860) dashboard |
 | **Ceph** (folder) | Ceph's own dashboards, with [one of their bugs](https://bugzilla.redhat.com/show_bug.cgi?id=2380071) corrected |
+| **OpenStack** (folder) | Instances, the hypervisor's capacity, volumes, networks, floating IPs, images and agents; then its database (MariaDB) and its queue (RabbitMQ) |
+| **Kubernetes** (folder) | The cluster: nodes, volumes, API server and etcd; and its pods, with their logs. Empty until [step 7](kubernetes.md) is done |
+| **Identity** (folder) | Keycloak, with its logins and failures |
+| **Monitoring** (folder) | Which pages and APIs answer and when their certificates expire; how Prometheus, Loki and Grafana are doing |
 | *Drilldown > Logs* | The logs of all the servers, in one place |
 
 The **Lab** dashboard is the plan of the lab, and nothing else: its boxes lead to the metrics, the problems and the errors.
@@ -45,7 +49,7 @@ The plan draws the lab as the [layers of its architecture](../architecture.md), 
 | Debian | The storage as Debian holds it, one line for each disk and each mirror, by path: partitions, mirror, filesystems. What Proxmox VE or a virtual machine takes is only named |
 | Bare metal | Every disk (space used, temperature of the SSDs, activity), the processor, the memory, and every network card |
 
-Click a layer or a box: a menu opens, to manage it in Proxmox VE, Ceph or OpenStack, or to see its metrics and logs. The web interfaces open on the lab host's address, and each asks you to sign in: see [Security](../security.md#access).
+Click a layer or a box: a menu opens, to manage it in its web interface, or to open its dashboards and logs. On the side, **Keycloak** and **Pages and APIs** say whether single sign-on and the lab's pages answer. The web interfaces open on the lab host's address, and each asks you to sign in: see [Security](../security.md#access).
 
 The plan takes the height it needs: only the page scrolls.
 
@@ -67,13 +71,16 @@ Everything runs in containers, in the `monitoring` virtual machine:
 
 1. Ansible installs them.
 2. It installs an agent, Alloy, on every server. Alloy sends the server's metrics and logs.
-3. Proxmox VE sends its own metrics. Prometheus collects those of Ceph and OpenStack.
+3. Proxmox VE sends its own metrics. Prometheus collects those of Ceph, OpenStack, Keycloak and the monitoring itself.
+4. A fourth container, the Blackbox exporter, asks every page and API of the lab whether it answers.
+
+OpenStack's database and queue give their metrics on the controller, ports 9104 and 15692: an exporter that Kolla-Ansible installs, and RabbitMQ itself. Kolla-Ansible's own Prometheus server is not installed.
 
 Prometheus and Loki have no password: they accept data only from the lab host and the virtual machines, not from OpenStack's instances.
 
-[Kubernetes](kubernetes.md)' nodes are instances. They send theirs to another entry, which only receives them, with a password: see [Security](../security.md). Their metrics have the job `kubernetes`, and the logs of their pods the source `kubernetes`.
+[Kubernetes](kubernetes.md)' nodes are instances. They send theirs to another entry, which only receives them, with a password: see [Security](../security.md). Their metrics have the job `kubernetes`, and the logs of their pods the source `kubernetes`. Once the cluster exists, they also send what Kubernetes says of itself: its objects ([kube-state-metrics](https://github.com/kubernetes/kube-state-metrics)), its containers, its volumes, its API server and etcd. Only the metrics that the dashboards and the problems use are kept, every 30 seconds.
 
-Problems are shown, not sent: the lab sends no mail. **Problems**, on the Lab dashboard, counts them: click it to see each one, with a link to where to look.
+Problems are shown, not sent: the lab sends no mail. They cover the servers, Ceph, OpenStack and its database and queue, Kubernetes, single sign-on, the pages and APIs (with their certificates, 14 days before they expire) and the monitoring itself. **Problems**, on the Lab dashboard, counts them: click it to see each one, with a link to where to look.
 
 ---
 

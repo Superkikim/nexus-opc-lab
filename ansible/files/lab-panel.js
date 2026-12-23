@@ -81,19 +81,37 @@ const menus = {
     dashboard('Its disks', CONFIG.dashboards.ceph_disks),
     dashboard('Its pools', CONFIG.dashboards.ceph_pools),
   ],
-  openstack: [link('Manage in OpenStack', CONFIG.pages.openstack), logs('Its logs', '{source="openstack"}')],
+  openstack: [
+    link('Manage in OpenStack', CONFIG.pages.openstack),
+    dashboard('The cloud', CONFIG.dashboards.openstack),
+    dashboard('Its database and queue', CONFIG.dashboards.openstack_services),
+    logs('Its logs', '{source="openstack"}'),
+  ],
   labHost: [metrics(labHost, 'The lab host’s metrics'), logs('The lab host’s logs', `{host="${labHost}"}`)],
   logs: [logs('All the logs', '{host=~".+"}')],
   errors: [logs('The errors', '{host=~".+", source!="kubernetes"} | detected_level=~"error|critical|fatal"')],
   kubernetes: [
     link('Manage in Headlamp', CONFIG.pages.kubernetes),
+    dashboard('The cluster', CONFIG.dashboards.kubernetes_cluster),
+    dashboard('Its applications', CONFIG.dashboards.kubernetes_workloads),
     logs('Its applications’ logs', '{source="kubernetes"}'),
   ],
-  servers: [dashboard('All the servers', CONFIG.dashboards.server)],
+  prometheus: [
+    dashboard('The monitoring itself', CONFIG.dashboards.monitoring),
+    dashboard('All the servers', CONFIG.dashboards.server),
+  ],
+  loki: [dashboard('The monitoring itself', CONFIG.dashboards.monitoring), logs('All the logs', '{host=~".+"}')],
+  grafana: [dashboard('The monitoring itself', CONFIG.dashboards.monitoring)],
+  keycloak: [
+    link('Manage in Keycloak', CONFIG.pages.keycloak),
+    dashboard('Its logins and health', CONFIG.dashboards.keycloak),
+  ],
+  endpoints: [dashboard('Pages, APIs and certificates', CONFIG.dashboards.endpoints)],
 };
 
 // Where to look at a problem, from the labels of its alert.
-function problemUrl({ where, hostname, instance }) {
+function problemUrl({ where, hostname, instance, dashboard: uid }) {
+  if (uid) return dashboard('', uid).url;
   if (where === 'Ceph') return dashboard('', CONFIG.dashboards.ceph_cluster).url;
   if (where === HYPERVISOR) return CONFIG.pages.proxmox;
   if (hostname) return logs('', `{host="${hostname}"}`).url;
@@ -103,7 +121,7 @@ function problemUrl({ where, hostname, instance }) {
 
 const active = all('alerts').map((s) => link(`${s.l.alertname} · ${s.l.where}`, problemUrl(s.l)));
 menus.problems = [
-  ...(active.length ? active : [{ title: `Nothing wrong. Watched: ${CONFIG.watched.join(', ').toLowerCase()}.` }]),
+  ...(active.length ? active : [{ title: `Nothing wrong. ${CONFIG.watched.length} rules are watched.` }]),
   link('All the rules', '/alerting/list'),
 ];
 
@@ -440,10 +458,14 @@ function monitoring() {
   const problems = all('alerts').length;
   const errors = one('log_errors') ?? 0;
   const down = one('monitoring_state') ?? DOWN;
+  const probes = all('probes');
   return `<aside style="--c:#8593a8"><div class="title">${dot(down ? WARNING : OK)}Monitoring</div>
-    ${chip('Prometheus', `${up} of ${CONFIG.sources} sources`, up >= CONFIG.sources ? OK : WARNING, 'prometheus', menus.servers)}
-    ${chip('Loki', hosts === undefined ? 'no logs' : `${hosts} hosts`, hosts === undefined ? DOWN : OK, 'loki', menus.logs)}
-    ${chip('Grafana', 'you are here', OK, 'grafana')}
+    ${chip('Prometheus', `${up} of ${CONFIG.sources} sources`, up >= CONFIG.sources ? OK : WARNING, 'prometheus', menus.prometheus)}
+    ${chip('Loki', hosts === undefined ? 'no logs' : `${hosts} hosts`, hosts === undefined ? DOWN : OK, 'loki', menus.loki)}
+    ${chip('Grafana', 'you are here', OK, 'grafana', menus.grafana)}
+    ${chip('Keycloak', one('keycloak') === 1 ? 'single sign-on' : 'does not answer', one('keycloak') === 1 ? OK : DOWN, 'keycloak', menus.keycloak)}
+    ${chip('Pages and APIs', `${probes.filter((s) => s.v === 1).length} of ${probes.length} answer`,
+      probes.length && probes.every((s) => s.v === 1) ? OK : WARNING, 'endpoints', menus.endpoints)}
     ${chip('Problems', problems || 'none', problems ? DOWN : OK, 'problems', menus.problems)}
     ${chip(`Errors in the logs, ${CONFIG.errors.window}`, errors,
       errors > CONFIG.errors.warning ? WARNING : OK, 'errors', menus.errors)}</aside>`;

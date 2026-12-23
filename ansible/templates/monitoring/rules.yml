@@ -49,6 +49,176 @@ groups:
         labels: { where: "{{ $labels.service }} on {{ $labels.hostname }}" }
 
       - alert: No metrics
-        expr: max by (job) (up{job!~"server|kubernetes"}) == 0
+        expr: up{job!~"server|kubernetes"} == 0
         for: 5m
-        labels: { where: "{{ $labels.job }}" }
+        labels: { where: "{{ $labels.job }} {{ $labels.instance }}" }
+
+      # --- OpenStack ---
+
+      - alert: OpenStack API not answering
+        expr: label_replace({__name__=~"openstack_(nova|neutron|cinder|glance|identity|placement|loadbalancer)_up"}, "api", "$1", "__name__", "openstack_(.+)_up") == 0
+        for: 5m
+        labels: { where: "OpenStack, {{ $labels.api }}", dashboard: lab-openstack }
+
+      - alert: OpenStack capacity almost full
+        expr: max by (hostname, resourcetype) (openstack_placement_resource_usage / ((openstack_placement_resource_total - openstack_placement_resource_reserved) * openstack_placement_resource_allocation_ratio)) > 0.9
+        for: 10m
+        labels: { where: "{{ $labels.resourcetype }} of {{ $labels.hostname }}", dashboard: lab-openstack }
+
+      - alert: Floating IPs almost used up
+        expr: sum(openstack_neutron_network_ip_availabilities_used{network_name="[[ instances_network ]]"}) / sum(openstack_neutron_network_ip_availabilities_total{network_name="[[ instances_network ]]"}) > 0.9
+        for: 10m
+        labels: { where: "OpenStack", dashboard: lab-openstack }
+
+      - alert: Instance in error
+        expr: openstack_nova_server_status{status="ERROR"}
+        for: 5m
+        labels: { where: "instance {{ $labels.name }}", dashboard: lab-openstack }
+
+      - alert: Volume in error
+        expr: openstack_cinder_volume_gb{status=~"error.*"}
+        for: 5m
+        labels: { where: "volume {{ or $labels.name $labels.id }}", dashboard: lab-openstack }
+
+      - alert: Load balancer in error
+        expr: openstack_loadbalancer_loadbalancer_status{provisioning_status="ERROR"} or openstack_loadbalancer_loadbalancer_status{operating_status="ERROR"}
+        for: 5m
+        labels: { where: "load balancer {{ $labels.name }}", dashboard: lab-openstack }
+
+      - alert: Floating IP or router not working
+        expr: max(openstack_neutron_floating_ips_associated_not_active) > 0 or max(openstack_neutron_routers_not_active) > 0
+        for: 10m
+        labels: { where: "OpenStack", dashboard: lab-openstack }
+
+      # --- OpenStack's database and queue ---
+
+      - alert: Database down
+        expr: mysql_up == 0 or mysql_global_status_wsrep_ready == 0
+        for: 2m
+        labels: { where: "MariaDB", dashboard: lab-openstack-services }
+
+      - alert: Database connections almost used up
+        expr: mysql_global_status_threads_connected / mysql_global_variables_max_connections > 0.8
+        for: 10m
+        labels: { where: "MariaDB", dashboard: lab-openstack-services }
+
+      - alert: Queue out of memory or disk
+        expr: max(rabbitmq_alarms_memory_used_watermark) == 1 or max(rabbitmq_alarms_free_disk_space_watermark) == 1
+        for: 1m
+        labels: { where: "RabbitMQ", dashboard: lab-openstack-services }
+
+      - alert: Messages piling up
+        expr: max by (queue) (rabbitmq_queue_messages_ready{queue!~".*_fanout.*"}) > 100
+        for: 15m
+        labels: { where: "RabbitMQ, {{ $labels.queue }}", dashboard: lab-openstack-services }
+
+      # --- Kubernetes ---
+
+      - alert: Kubernetes node not ready
+        expr: max by (node) (kube_node_status_condition{condition="Ready", status="true"}) == 0
+        for: 5m
+        labels: { where: "{{ $labels.node }}", dashboard: lab-kubernetes-cluster }
+
+      - alert: Kubernetes node under pressure
+        expr: max by (node, condition) (kube_node_status_condition{condition!="Ready", status="true"}) == 1
+        for: 5m
+        labels: { where: "{{ $labels.node }}, {{ $labels.condition }}", dashboard: lab-kubernetes-cluster }
+
+      - alert: Pod failing to start
+        expr: max by (namespace, pod) (max_over_time(kube_pod_container_status_waiting_reason{reason=~"CrashLoopBackOff|ImagePullBackOff|ErrImagePull|CreateContainerConfigError"}[5m])) == 1
+        for: 5m
+        labels: { where: "{{ $labels.namespace }}/{{ $labels.pod }}", dashboard: lab-kubernetes-workloads }
+
+      - alert: Pod not ready
+        expr: max by (namespace, pod) (kube_pod_status_ready{condition!="true"} == 1) and on (namespace, pod) (kube_pod_status_phase{phase=~"Pending|Running|Unknown"} == 1)
+        for: 15m
+        labels: { where: "{{ $labels.namespace }}/{{ $labels.pod }}", dashboard: lab-kubernetes-workloads }
+
+      - alert: Deployment replicas missing
+        expr: kube_deployment_spec_replicas - kube_deployment_status_replicas_available > 0
+        for: 10m
+        labels: { where: "{{ $labels.namespace }}/{{ $labels.deployment }}", dashboard: lab-kubernetes-workloads }
+
+      - alert: StatefulSet replicas missing
+        expr: kube_statefulset_replicas - kube_statefulset_status_replicas_ready > 0
+        for: 10m
+        labels: { where: "{{ $labels.namespace }}/{{ $labels.statefulset }}", dashboard: lab-kubernetes-workloads }
+
+      - alert: DaemonSet pods missing
+        expr: kube_daemonset_status_desired_number_scheduled - kube_daemonset_status_number_ready > 0
+        for: 10m
+        labels: { where: "{{ $labels.namespace }}/{{ $labels.daemonset }}", dashboard: lab-kubernetes-workloads }
+
+      - alert: Application volume almost full
+        expr: max by (namespace, persistentvolumeclaim) (1 - kubelet_volume_stats_available_bytes / kubelet_volume_stats_capacity_bytes) > 0.9
+        for: 10m
+        labels: { where: "{{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }}", dashboard: lab-kubernetes-cluster }
+
+      - alert: etcd has no leader
+        expr: max(etcd_server_has_leader) == 0
+        for: 1m
+        labels: { where: "Kubernetes", dashboard: lab-kubernetes-cluster }
+
+      # --- Single sign-on ---
+
+      - alert: Many failed logins
+        expr: sum by (realm) (increase(keycloak_user_events_total{event="login", error!=""}[5m])) > 20
+        labels: { where: "Keycloak, realm {{ $labels.realm }}", dashboard: lab-keycloak }
+
+      - alert: Keycloak errors
+        expr: sum(rate(http_server_requests_seconds_count{job="keycloak", status=~"5.."}[5m])) > 0.1
+        for: 5m
+        labels: { where: "Keycloak", dashboard: lab-keycloak }
+
+      - alert: Keycloak waits for its database
+        expr: max(agroal_awaiting_count{job="keycloak"}) > 0
+        for: 5m
+        labels: { where: "Keycloak", dashboard: lab-keycloak }
+
+      # --- Pages and APIs ---
+
+      - alert: Page not answering
+        expr: probe_success{job="probe", group="web"} == 0
+        for: 5m
+        labels: { where: "{{ $labels.service }}", dashboard: lab-endpoints }
+
+      - alert: API not answering
+        expr: probe_success{job="probe", group="openstack"} == 0
+        for: 15m
+        labels: { where: "{{ $labels.service }}", dashboard: lab-endpoints }
+
+      - alert: Certificate expires soon
+        expr: probe_ssl_earliest_cert_expiry{job="probe"} - time() < 14 * 86400
+        for: 10m
+        labels: { where: "{{ $labels.service }}", dashboard: lab-endpoints }
+
+      # --- The monitoring itself ---
+
+      - alert: Rules failing
+        expr: increase(prometheus_rule_evaluation_failures_total[5m]) > 0
+        labels: { where: "Prometheus", dashboard: lab-monitoring }
+
+      - alert: Configuration refused
+        expr: prometheus_config_last_reload_successful == 0
+        for: 5m
+        labels: { where: "Prometheus", dashboard: lab-monitoring }
+
+      - alert: Metrics storage almost full
+        expr: (prometheus_tsdb_storage_blocks_bytes + prometheus_tsdb_wal_storage_size_bytes + prometheus_tsdb_head_chunks_storage_size_bytes) / prometheus_tsdb_retention_limit_bytes > 0.9
+        for: 10m
+        labels: { where: "Prometheus", dashboard: lab-monitoring }
+
+      - alert: Loki errors
+        expr: sum(rate(loki_request_duration_seconds_count{status_code=~"5.."}[5m])) > 0.1 or sum(increase(loki_ingester_chunks_flush_failures_total[10m])) > 0 or sum(increase(loki_panic_total[10m])) > 0
+        for: 5m
+        labels: { where: "Loki", dashboard: lab-monitoring }
+
+      - alert: Logs refused
+        expr: sum by (reason) (rate(loki_discarded_samples_total[5m])) > 0
+        for: 15m
+        labels: { where: "Loki, {{ $labels.reason }}", dashboard: lab-monitoring }
+
+      - alert: Old logs not removed
+        expr: time() - (loki_boltdb_shipper_compact_tables_operation_last_successful_run_timestamp_seconds > 0) > 3 * 3600
+        for: 1h
+        labels: { where: "Loki", dashboard: lab-monitoring }

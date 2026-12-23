@@ -1,0 +1,23 @@
+# Written by nexus-opc-lab. What the blackbox exporter probes: see
+# tasks/probes.yml.
+{% for page in web_pages %}
+{# Keycloak: what the services read. A page without address is the lab host's own. #}
+{% if page.id == 'keycloak' %}
+{% set url = sso_internal_issuer ~ '/.well-known/openid-configuration' %}
+{% elif 'address' not in page %}
+{% set url = 'https://' ~ internal_gateway ~ ':' ~ page.lan_port ~ '/' %}
+{# Kubernetes' front door has no address before the cluster is made. #}
+{% elif page.address %}
+{% set url = 'https://' ~ page.address ~ ':' ~ page.port ~ '/' %}
+{% else %}
+{% set url = '' %}
+{% endif %}
+{% if url %}
+- targets: ["{{ url }}"]
+  labels: { service: "{{ page.title }}", group: web{{ ', cluster: kubernetes' if page.id == 'kubernetes' else '' }} }
+{% endif %}
+{% endfor %}
+{% for name, api in openstack_apis.items() %}
+- targets: ["{{ openstack_api }}:{{ api.port }}{{ api.path }}"]
+  labels: { service: "OpenStack {{ name }}", group: openstack }
+{% endfor %}

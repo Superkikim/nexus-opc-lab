@@ -14,6 +14,8 @@
 #   sso_user          the administrator of single sign-on
 #   grafana_client_secret  what Grafana shows to single sign-on
 #   push_password     password of the entry that only receives
+#   grafana_metrics_password  password of Grafana's metrics
+#   lab_host_address  the lab host's address on the local network
 
 - name: Install Prometheus, Loki and Grafana
   hosts: "{{ monitoring_vm }}"
@@ -54,6 +56,7 @@
         - "{{ monitoring_dir }}/loki"
         - "{{ monitoring_dir }}/openstack"
         - "{{ monitoring_dir }}/push"
+        - "{{ monitoring_dir }}/blackbox"
         # Grafana complains if one is missing.
         - "{{ monitoring_dir }}/grafana/provisioning/alerting"
         - "{{ monitoring_dir }}/grafana/provisioning/dashboards"
@@ -99,6 +102,7 @@
         - { src: rules.yml, dest: prometheus/rules.yml }
         - { src: loki.yml, dest: loki/loki.yml }
         - { src: push.conf, dest: push/push.conf }
+        - { src: blackbox.yml, dest: blackbox/blackbox.yml }
         - { src: datasources.yml, dest: grafana/provisioning/datasources/lab.yml }
         - { src: dashboards.yml, dest: grafana/provisioning/dashboards/lab.yml }
       register: configuration
@@ -126,7 +130,9 @@
         - { dest: openstack/clouds.yaml, content: "{{ clouds | to_nice_yaml }}", owner: "{{ exporter_uid }}" }
         - { dest: openstack/ca.pem, content: "{{ lookup('file', openstack_ca) }}\n", owner: "{{ exporter_uid }}" }
         - { dest: push/users, content: "{{ push_user }}:{PLAIN}{{ push_password }}\n", owner: "{{ nginx_uid }}" }
-        - { dest: grafana.env, content: "GF_SECURITY_ADMIN_PASSWORD={{ grafana_password }}\nGF_AUTH_GENERIC_OAUTH_CLIENT_SECRET={{ grafana_client_secret }}\n", owner: root }
+        - { dest: grafana.env, content: "GF_SECURITY_ADMIN_PASSWORD={{ grafana_password }}\nGF_AUTH_GENERIC_OAUTH_CLIENT_SECRET={{ grafana_client_secret }}\nGF_METRICS_BASIC_AUTH_PASSWORD={{ grafana_metrics_password }}\n", owner: root }
+        # What Prometheus shows to read them. It runs as the same user as the exporter.
+        - { dest: prometheus/grafana-password, content: "{{ grafana_metrics_password }}", owner: "{{ exporter_uid }}" }
       vars:
         clouds: "{{ lookup('file', openstack_clouds) | from_yaml | combine({'clouds': {cloud_name: {'cacert': exporter_ca}}}, recursive=true) }}"
       register: access
@@ -219,7 +225,17 @@
         msg: Ceph fixed its dashboard. Remove ceph_bug and ceph_fix from ansible/monitoring.yml.
       when: ceph_dashboards.results | map(attribute='stdout') | select('search', ceph_bug) | length == 0
 
+    # As they are: their legends use {{ }}.
+    - name: Install the lab's own dashboards
+      ansible.builtin.copy:
+        src: templates/monitoring/dashboards/
+        dest: "{{ dashboards_dir }}/"
+        mode: "0644"
+
     # --- Start -------------------------------------------------------------
+
+    - name: Choose what the monitoring probes
+      ansible.builtin.include_tasks: tasks/probes.yml
 
     - name: Start the containers (a few minutes)
       ansible.builtin.shell: |
@@ -351,6 +367,20 @@
 
     # --- Proxmox VE --------------------------------------------------------
 
+    # Its firewall only lets the local network reach its web page.
+    - name: Let the monitoring probe Proxmox VE's web page
+      ansible.builtin.shell: |
+        set -e
+        file=/etc/pve/local/host.fw
+        wanted='[RULES]
+
+        IN ACCEPT -source {{ vms[monitoring_vm].address }} -p tcp -dport {{ proxmox_port }}'
+        [ "$(cat "$file" 2>/dev/null)" = "$wanted" ] && exit 0
+        printf '%s\n' "$wanted" >"$file" && echo changed
+      register: probe_rule
+      changed_when: "'changed' in probe_rule.stdout"
+      when: inventory_hostname not in vms
+
     # It sends its own metrics: no need to open its firewall.
     - name: Make Proxmox VE send its metrics
       ansible.builtin.shell: |
@@ -385,7 +415,7 @@
               python3 - <<'EOF'
               import collections, json, sys, urllib.request
               # "up" also holds the sources that the agents push, unlike the targets of Prometheus.
-              url = "http://localhost:{{ prometheus_port }}/api/v1/query?query=up%7Bjob%21%3D%22kubernetes%22%7D"  # not Kubernetes: step 7
+              url = "http://localhost:{{ prometheus_port }}/api/v1/query?query=up%7Bcluster%21%3D%22kubernetes%22%7D"  # not Kubernetes: step 7
               result = json.load(urllib.request.urlopen(url, timeout=10))["data"]["result"]
               def name(r):
                   return r["metric"].get("job", "") + " " + r["metric"].get("instance", "")
@@ -398,7 +428,7 @@
               python3 - <<'EOF'
               import collections, json, sys, urllib.request
               # "up" also holds the sources that the agents push, unlike the targets of Prometheus.
-              url = "http://localhost:{{ prometheus_port }}/api/v1/query?query=up%7Bjob%21%3D%22kubernetes%22%7D"  # not Kubernetes: step 7
+              url = "http://localhost:{{ prometheus_port }}/api/v1/query?query=up%7Bcluster%21%3D%22kubernetes%22%7D"  # not Kubernetes: step 7
               result = json.load(urllib.request.urlopen(url, timeout=10))["data"]["result"]
               def name(r):
                   return r["metric"].get("job", "") + " " + r["metric"].get("instance", "")
@@ -417,7 +447,7 @@
               python3 - <<'EOF'
               import collections, json, sys, urllib.request
               # "up" also holds the sources that the agents push, unlike the targets of Prometheus.
-              url = "http://localhost:{{ prometheus_port }}/api/v1/query?query=up%7Bjob%21%3D%22kubernetes%22%7D"  # not Kubernetes: step 7
+              url = "http://localhost:{{ prometheus_port }}/api/v1/query?query=up%7Bcluster%21%3D%22kubernetes%22%7D"  # not Kubernetes: step 7
               result = json.load(urllib.request.urlopen(url, timeout=10))["data"]["result"]
               def name(r):
                   return r["metric"].get("job", "") + " " + r["metric"].get("instance", "")
@@ -432,5 +462,17 @@
                   python3 -c 'import json, sys; [print(r["metric"].get("job"), r["metric"].get("instance"), r["value"][1]) for r in json.load(sys.stdin)["data"]["result"]]'
               curl -s --max-time 10 'http://localhost:{{ prometheus_port }}/api/v1/targets?state=active' |
                   python3 -c 'import json, sys; [print(t["scrapeUrl"], t["lastError"]) for t in json.load(sys.stdin)["data"]["activeTargets"] if t["lastError"]]'
+          - name: every page and API answers
+            check: |
+              python3 - <<'EOF'
+              import json, sys, urllib.request
+              url = "http://localhost:{{ prometheus_port }}/api/v1/query?query=probe_success"
+              result = json.load(urllib.request.urlopen(url, timeout=10))["data"]["result"]
+              down = sorted(r["metric"]["service"] for r in result if r["value"][1] != "1")
+              print("%d of %d answer%s" % (len(result) - len(down), len(result), "; not: " + ", ".join(down) if down else ""))
+              sys.exit(bool(down) or not result)
+              EOF
+            diagnose: |
+              cd {{ monitoring_dir }} && docker compose logs --no-color --tail 40 blackbox prometheus
         watch_stall: 300
         watch_limit: 900

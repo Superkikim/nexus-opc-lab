@@ -35,3 +35,39 @@ scrape_configs:
     scrape_timeout: 30s
     static_configs:
       - targets: [openstack-exporter:9180]
+
+  # OpenStack's database and queue: Kolla-Ansible's exporter, and RabbitMQ itself.
+  - job_name: mariadb
+    static_configs:
+      - targets: ["[[ vms[controller_vm].address ]]:[[ openstack_ports.database_metrics ]]"]
+  - job_name: rabbitmq
+    static_configs:
+      - targets: ["[[ vms[controller_vm].address ]]:[[ openstack_ports.queue_metrics ]]"]
+
+  # The monitoring watches itself.
+  - job_name: prometheus
+    static_configs: [{ targets: ["localhost:[[ prometheus_port ]]"] }]
+  - job_name: loki
+    static_configs: [{ targets: ["loki:[[ loki_port ]]"] }]
+  # Inside the containers' network: its certificate is for the lab's address.
+  - job_name: grafana
+    scheme: https
+    tls_config: { insecure_skip_verify: true }
+    basic_auth: { username: prometheus, password_file: grafana-password }
+    static_configs: [{ targets: ["grafana:3000"] }]
+
+  - job_name: keycloak
+    scheme: https
+    tls_config: { ca_file: /etc/sso.pem }
+    static_configs: [{ targets: ["[[ vms[identity_vm].address ]]:[[ keycloak_management_port ]]"] }]
+
+  # The pages and APIs: see tasks/probes.yml.
+  - job_name: probe
+    scrape_interval: 1m
+    metrics_path: /probe
+    params: { module: [https] }
+    file_sd_configs: [{ files: [probes.yml] }]
+    relabel_configs:
+      - { source_labels: [__address__], target_label: __param_target }
+      - { source_labels: [__param_target], target_label: instance }
+      - { target_label: __address__, replacement: "blackbox:9115" }

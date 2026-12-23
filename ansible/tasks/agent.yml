@@ -5,6 +5,8 @@
 #   agent_pushes  true on a server that may not read the lab's metrics and logs:
 #                 it sends them with a password, to the entry that only receives.
 #                 Then also: push_certificate (that entry's) and push_password
+#   kubernetes_token  on a node of Kubernetes, once its cluster exists: what the
+#                 agent shows to read the cluster's metrics. Then it stays
 
 - name: Look for the agent
   ansible.builtin.command:
@@ -52,6 +54,24 @@
   register: agent_access
   no_log: true
 
+- name: Give the agent its access to the cluster's metrics
+  when: kubernetes_token is defined
+  ansible.builtin.copy:
+    dest: "{{ kubernetes_token_file }}"
+    content: "{{ kubernetes_token }}"
+    owner: alloy
+    mode: "0600"
+  register: agent_cluster_access
+  no_log: true
+
+# Run again, the playbook installs the agent before it reaches the cluster: the
+# node keeps sending what it sent.
+- name: Look for this access
+  ansible.builtin.stat:
+    path: "{{ kubernetes_token_file }}"
+  register: cluster_token_file
+  when: agent_pushes | default(false)
+
 - name: Create the folder of the agent's service
   ansible.builtin.file:
     path: /etc/systemd/system/alloy.service.d
@@ -70,11 +90,14 @@
     - { dest: /etc/systemd/system/alloy.service.d/lab.conf, content: "[Service]\nAmbientCapabilities=CAP_DAC_READ_SEARCH\n" }
   loop_control:
     label: "{{ item.dest }}"
+  vars:
+    agent_cluster: "{{ cluster_token_file.stat.exists | default(false) }}"
   register: agent_configuration
 
 - name: Start the agent
   ansible.builtin.systemd_service:
     name: alloy
-    state: "{{ 'restarted' if agent_configuration is changed or agent_access is changed else 'started' }}"
+    state: "{{ 'restarted' if agent_configuration is changed or agent_access is changed
+      or agent_cluster_access | default({}) is changed else 'started' }}"
     enabled: true
     daemon_reload: true

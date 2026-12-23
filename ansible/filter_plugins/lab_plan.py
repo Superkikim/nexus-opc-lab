@@ -64,9 +64,11 @@ QUERIES = {
         'nova_memory_available_bytes|nova_running_vms|cinder_volumes|neutron_floating_ips|glance_images)"}'
     ),
     "openstack_state": f"2 * ({OPENSTACK_PROBLEMS}) or vector(0)",
-    # Kubernetes' nodes send theirs: they are not among the sources expected.
-    "sources": 'count(up{job!="kubernetes"} == 1)',
+    # Kubernetes' are not among the sources expected.
+    "sources": 'count(up{cluster!="kubernetes"} == 1)',
     "kubernetes": 'up{job="kubernetes"}',
+    "keycloak": 'up{job="keycloak"}',
+    "probes": "probe_success",
     "monitoring_state": 'count(up{job!="server"} == 0) > bool 0 or vector(0)',
 }
 

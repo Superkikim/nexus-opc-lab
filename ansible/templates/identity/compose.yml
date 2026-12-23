@@ -36,9 +36,13 @@ services:
       # Only inside the container, for the setup: this port is not published.
       KC_HTTP_ENABLED: "true"
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      # For the monitoring, on the management port, with the same certificate:
+      # the metrics, and the counts of the logins and their failures.
+      KC_METRICS_ENABLED: "true"
+      KC_EVENT_METRICS_USER_ENABLED: "true"
     # The passwords.
     env_file: keycloak.env
-    ports: ["[[ sso_port ]]:8443"]
+    ports: ["[[ sso_port ]]:8443", "[[ keycloak_management_port ]]:9000"]
     volumes:
       - ./certificate/[[ lab_host_address ]]:/etc/keycloak/certificate:ro
     depends_on:

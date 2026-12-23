@@ -1,0 +1,15 @@
+# Written by nexus-opc-lab. How the pages and the APIs of the lab are probed.
+
+modules:
+  # It answers, whatever it asks next: a sign-in, a redirection, a list of
+  # versions. The certificates are the lab's own: only their end is watched. A
+  # redirection is not followed: it may lead to a name only browsers know.
+  https:
+    prober: http
+    timeout: 10s
+    http:
+      preferred_ip_protocol: ip4
+      follow_redirects: false
+      valid_status_codes: [200, 300, 301, 302, 303, 307, 308, 401]
+      tls_config:
+        insecure_skip_verify: true
