@@ -92,13 +92,13 @@ retry() {
 
 usage() {
     cat <<EOF
-Usage: ./deploy [--ip ADDRESS] [--name NAME] [--reinstall] [--verbose]
+Usage: ./deploy [--ip ADDRESS] [--name NAME] [--verbose]
        ./deploy --report
 
 Deploy the lab on one lab host. See docs/workflow.md.
 
-If it stops before the end, run it again: it continues where it stopped, and
-remembers --ip and --name.
+Run it again to continue where it stopped, to apply your changes, or to install
+the lab again: it asks. It remembers --ip and --name.
 
 Options:
   --ip ADDRESS  Fixed address of the lab host: a free one of the local network,
@@ -106,7 +106,6 @@ Options:
                 received from DHCP, to reserve on the DHCP server)
   --name NAME   Name of the lab host, set when it is installed
                 (default: $DEFAULT_NAME)
-  --reinstall   Start again from the USB key: everything on the lab host is erased
   --verbose     Show the result of every task, not only what changed, failed or warns
   --report      Only open the report of a run, in the browser: it asks which one
   -h, --help    Show this help
@@ -121,7 +120,6 @@ usage_error() {
 
 ip=""
 name=""
-reinstall=""
 verbose=""
 show_report=""
 while [ "$#" -gt 0 ]; do
@@ -140,7 +138,6 @@ while [ "$#" -gt 0 ]; do
             name="$2"
             shift
             ;;
-        --reinstall) reinstall=1 ;;
         --verbose) verbose=1 ;;
         --report) show_report=1 ;;
         -h | --help)
@@ -534,33 +531,63 @@ remember() {
     fi
 }
 
-# Where did the previous run stop? Never install again by surprise: an installed
-# lab host that does not answer may only be off.
-state=""
-if [ -z "$reinstall" ]; then
+# Where the lab host stands. Sets state: installed, booted (on the USB key) or
+# empty, and address.
+find_state() {
+    state=""
     if [ -f "$address_file" ]; then
         address="$(cat "$address_file")"
         # If Debian was just installed, only root can connect.
         if current="$(on_lab_host "$lab_ssh" "$ADMIN_USER" hostname 2>/dev/null ||
             on_lab_host "$lab_ssh" root hostname 2>/dev/null)"; then
             state=installed
-            printf 'Debian is already installed at %s.\n' "$address"
-            if [ -n "$name" ] && [ "$name" != "$current" ]; then
-                die "the lab host is already installed as $current: --name only works with a new installation."
-            fi
+            return 0
         fi
     fi
-    if [ -z "$state" ] && [ -f "$approved_file" ]; then
+    if [ -f "$approved_file" ]; then
         address="$(approved_address)"
         if on_lab_host "$seed_ssh" "$SEED_USER" sudo -n true 2>/dev/null; then
             state=booted
             printf 'The lab host is already booted on the USB key.\n'
         fi
     fi
-    if [ -z "$state" ] && [ -f "$address_file" ]; then
-        die "the lab host installed at $(cat "$address_file") does not answer. Check that it is on, then run ./deploy again. To install it again, which erases everything: ./deploy --reinstall"
+}
+
+# Never install again by surprise: a lab that is installed is only erased if you
+# choose it. Without a terminal, deploy continues.
+while true; do
+    find_state
+    if [ "$state" = booted ] || [ ! -f "$address_file" ]; then
+        break
     fi
-fi
+    choice=continue
+    if [ -t 0 ]; then
+        scripts/ask lab "$(cat "$address_file")" "${state:-unreachable}" "$sockets/choice" || die "no choice made."
+        choice="$(cat "$sockets/choice")"
+    fi
+    case "$choice" in
+        continue)
+            if [ "$state" = installed ]; then
+                if [ -n "$name" ] && [ "$name" != "$current" ]; then
+                    die "the lab host is already installed as $current: --name only works with a new installation."
+                fi
+                break
+            elif [ ! -t 0 ]; then
+                die "the lab host installed at $(cat "$address_file") does not answer. Check that it is on, then run ./deploy again."
+            fi
+            ;;
+        reinstall)
+            state=""
+            break
+            ;;
+        new-key)
+            # The USB keys made before are no longer accepted.
+            rm -rf "$DATA_DIR/receiver" "$DATA_DIR/controller" "$DATA_DIR/checksums"
+            state=""
+            break
+            ;;
+    esac
+done
 
 ip="$(remember ip "$ip")"
 name="$(remember name "$name")"

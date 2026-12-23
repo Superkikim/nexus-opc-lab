@@ -30,7 +30,7 @@ python3 -c 'import socket as s; m=bytes.fromhex("aabbccddeeff"); k=s.socket(s.AF
 
 The lab host answers `ping` after about a minute, and the lab starts as above. The packet is a broadcast: it does not cross a router. To turn the lab on from elsewhere, send it from a computer that stays on, inside the network.
 
-[Reinstalling](workflow.md) still needs someone at the lab host, to boot it from the USB key.
+[Reinstalling](workflow.md#run-it-again) still needs someone at the lab host, to boot it from the USB key.
 
 ## The order
 

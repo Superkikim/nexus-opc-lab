@@ -35,6 +35,8 @@ flowchart TD
 
 ## What it asks you
 
+If a lab is already installed, it first asks [what to do with it](#run-it-again).
+
 1. The first time only: which USB key to erase, then to scan a QR code with your authenticator app. See [step 0](steps/boot.md).
 2. On the lab host: the code from your app.
 3. After the lab host report: Enter to install Debian.
@@ -135,11 +137,7 @@ A wait shows the stage it is at, such as `Keycloak 2/3`. If it fails, the messag
 
 ## If it stops
 
-Run it again. It continues where it stopped:
-
-```sh
-./deploy
-```
+[Run it again](#run-it-again): it continues where it stopped.
 
 To find out why it stopped:
 
@@ -157,15 +155,23 @@ To find out why it stopped:
   ssh -F deploy_data/lab/ssh/config controller sudo tail -n 50 /var/log/kolla-ansible.log
   ```
 
-To start from scratch, with the USB key:
+## Run it again
 
 ```sh
-./deploy --reinstall
+./deploy
 ```
 
-**This erases everything on the lab host.** Once you confirm it, the passwords, keys and state of the previous lab are erased too: the new lab has its own. The USB key, the options and the logs stay.
+Before Debian is installed, it starts or continues, without asking. Once a lab is installed, finished or not, it asks what to do. Press Enter for the first choice:
 
-Then boot the lab host on the USB key again: choose it in the firmware's boot menu, as the lab host now starts on its SSDs first. The same USB key and app code work again.
+| Choice | What it does | USB key |
+|---|---|---|
+| 1. Continue | Finishes the installation, or applies your changes, to the Ansible files for example. Nothing is erased. If the lab host does not answer, this choice is **Try again**: turn it on first | Not needed |
+| 2. Reinstall | Erases the lab, and installs a new one | The same |
+| 3. Start over | Erases the lab, and installs a new one | A new one. The current one stops working at once |
+
+With 2 and 3, the lab is erased once you confirm: Enter, then `ERASE`. Its passwords, keys and state go with it, and the new lab has its own. The options and the logs stay.
+
+Boot the lab host on the USB key: choose it in the firmware's boot menu, as an installed lab host starts on its SSDs first. Then type the code from your app. With 3, `./deploy` first [makes the new key](steps/boot.md), with a new QR code to scan.
 
 ## Update an installed lab
 
@@ -174,7 +180,7 @@ git pull --recurse-submodules
 ./deploy
 ```
 
-It adds what is new, and keeps the lab host and its data. On a lab installed before:
+Choose [Continue](#run-it-again). It adds what is new, and keeps the lab host and its data. On a lab installed before:
 
 - **[Single sign-on](steps/identity.md) (step 3):** `./deploy` creates the `identity` virtual machine with memory taken from `compute`, and installs OpenStack's services again. `compute` only gives that memory back once it is shut down: when the run ends, [turn the lab off and on](power.md).
 - **[Kubernetes](steps/kubernetes.md) (step 7):** `./deploy` installs OpenStack's services again, to add its load balancers (Octavia).
@@ -194,9 +200,9 @@ Its password is `vault_password` in `secrets.json`, next to it. It is the only p
 | Internal, never typed | What the services use between themselves |
 | Keys and files | The lab's SSH key, OpenStack's and OpenTofu's access, the keys of the USB key |
 
-**Change the vault's password** in KeePassXC if you wish: `./deploy` then asks for it, and `secrets.json` no longer keeps it. If you lose it, you lose the lab's passwords: install it again, with another data directory.
+**Change the vault's password** in KeePassXC if you wish: `./deploy` then asks for it, and `secrets.json` no longer keeps it. If you lose it, you lose the lab's passwords: run `./deploy`, and choose to [reinstall](#run-it-again).
 
-Changing a password in the vault does not change it in the service. You can add your own entries: `./deploy` leaves them alone.
+Changing a password in the vault does not change it in the service. You can add your own entries: `./deploy` leaves them alone, unless you erase the lab.
 
 **A limit of the lab:** the vault does not protect the whole data directory. The SSH key, `clouds.yaml` and OpenTofu's token are still there as plain files, as `ssh`, `openstack` and `./deploy` use them.
 
