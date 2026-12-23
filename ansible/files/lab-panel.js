@@ -472,14 +472,14 @@ function monitoring() {
 }
 
 function network() {
-  const cards = lab('nic_up').sort((a, b) => Number(!a.l.bridge) - Number(!b.l.bridge) || natural(a.l.nic, b.l.nic));
+  const cards = lab('nic_up').sort((a, b) => Number(a.l.used !== 'yes') - Number(b.l.used !== 'yes') || natural(a.l.nic, b.l.nic));
   const rows = cards.map((card) => {
-    const used = card.l.bridge !== '';
+    const used = card.l.used === 'yes';
     const speed = lab('nic_speed_bytes', { nic: card.l.nic })[0]?.v;
     let state = UNUSED, status = 'not used';
     if (used) {
       state = card.v ? OK : DOWN;
-      status = card.v ? `link up${speed ? ` · ${(speed * 8) / 1e9} Gb/s` : ''}` : 'no link';
+      status = card.v ? `link up${speed ? ` · ${(speed * 8) / 1e9} Gb/s` : ''}` : 'no link: check the cable';
     }
     const rate = (query) => size(one(query, { device: card.l.nic }) ?? 0, 1000);
     return `<div class="card s${state}">${dot(state)}<b>${esc(card.l.nic)}</b>

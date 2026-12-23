@@ -55,6 +55,8 @@ The plan takes the height it needs: only the page scrolls.
 
 Disks and network cards are not written down anywhere: a collector on the lab host, [`lab-inventory`](../../ansible/files/lab-inventory), finds them every 30 seconds. A lab host with 20 disks shows 20 disks.
 
+The lab uses one network card. Another one shows in grey, as not used. A card becomes used once you give it something to do (a bridge, a bond or an address): it is then green, or red if its cable is out.
+
 The plan is drawn by [`lab-panel.js`](../../ansible/files/lab-panel.js), in Grafana's [Business Text](https://grafana.com/grafana/plugins/marcusolsson-dynamictext-panel/) plugin, which `./deploy` installs. Grafana's own panels cannot draw it.
 
 Metrics are kept for 30 days, up to 10 GB. Logs are kept for two weeks.

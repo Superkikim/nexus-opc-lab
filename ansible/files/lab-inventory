@@ -23,6 +23,12 @@ def run_json(*command):
     return json.loads(subprocess.run(command, check=True, capture_output=True, text=True).stdout)
 
 
+def master_of(interface):
+    """The bridge or bond an interface is part of, if any."""
+    master = os.path.join(interface, "master")
+    return os.path.basename(os.path.realpath(master)) if os.path.exists(master) else ""
+
+
 def volume_groups():
     """The volume group behind each storage of Proxmox VE."""
     groups, storage = {}, ""
@@ -152,9 +158,11 @@ def inventory():
             except OSError:  # A card that is down has no carrier nor speed.
                 return ""
 
-        master = os.path.join(interface, "master")
-        bridge = os.path.basename(os.path.realpath(master)) if os.path.exists(master) else ""
-        metric("nic_up", 1 if read("carrier") == "1" else 0, nic=card, bridge=bridge,
+        bridge = master_of(interface)
+        # Used: part of a bridge or a bond, or with an address of its own.
+        addresses = run_json("ip", "-j", "address", "show", "dev", card)[0].get("addr_info", [])
+        used = bridge or any(address.get("scope") == "global" for address in addresses)
+        metric("nic_up", 1 if read("carrier") == "1" else 0, nic=card, bridge=bridge, used="yes" if used else "no",
                driver=os.path.basename(os.path.realpath(os.path.join(path, "driver"))),
                kind="wifi" if os.path.isdir(os.path.join(interface, "wireless")) else "ethernet")
         speed = read("speed")
