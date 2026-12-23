@@ -156,6 +156,16 @@ def build(lab_host, facts, ssd_gb, min_ssd_gb, min_hdds):
                           use="%.1f years" % (hours / HOURS_PER_YEAR) if hours is not None else "?"))
     ssds = [d for d in disks if d["kind"] == "SSD" and d["size_bytes"] >= min_ssd_gb * 1e9]
     hdds = [d for d in disks if d["kind"] == "HDD"]
+    # The two the installation takes: NVMe first, then the smallest. See
+    # ansible/tasks/live-system.yml.
+    system = sorted(ssds, key=lambda d: (not d["name"].startswith("nvme"), d["size_bytes"], d["name"]))[:SSDS]
+    sizes = [size(d["size_bytes"]) for d in system]
+    if not sizes:
+        system_found = "0"
+    elif len(set(sizes)) == 1:
+        system_found = "%d × %s" % (len(sizes), sizes[0])
+    else:
+        system_found = " + ".join(sizes)
     cores = lab_host["cpu"]["cores"]
     memory = int(lab_host["memory_bytes"] / 1024 ** 3)
     sizing = json.loads(SIZING.read_text())
@@ -170,7 +180,8 @@ def build(lab_host, facts, ssd_gb, min_ssd_gb, min_hdds):
          facts["x86-64-v3"] == "yes"),
         ("Memory", "%d GiB" % memory, "%d GiB" % needed, "%d GiB" % (needed + gib["recommended_margin"]),
          memory >= needed),
-        ("SSDs", "%d of %d GB or more" % (len(ssds), ssd_gb), "%d or more" % SSDS, "", len(ssds) >= SSDS),
+        ("System SSDs", system_found, "%d × %d GB" % (SSDS, ssd_gb), "", len(system) == SSDS),
+        ("Other SSDs", "%d" % (len(ssds) - len(system)), "0", "", True),
         ("HDDs", "%d" % len(hdds), "%d or more" % min_hdds, "", len(hdds) >= min_hdds),
         ("Virtualization", facts["virtualization"], "yes", "", facts["virtualization"] == "yes"),
         ("Firmware", facts["firmware"], "UEFI", "", facts["firmware"] == "UEFI"),

@@ -1,135 +1,148 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="720" height="849" viewBox="0 0 720 849" role="img" aria-label="The lab host report">
-<rect width="720" height="849" rx="8" fill="#161b22"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="887" viewBox="0 0 720 887" role="img" aria-label="The lab host report">
+<rect width="720" height="887" rx="8" fill="#161b22"/>
 <g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="14" fill="#d7dde5" xml:space="preserve">
 <text x="16.0" y="30" font-weight="bold" textLength="126.0" lengthAdjust="spacingAndGlyphs">LAB HOST REPORT</text>
 <text x="158.8" y="30" textLength="134.4" lengthAdjust="spacingAndGlyphs">2026-01-15 18:30</text>
-<text x="16.0" y="68" font-weight="bold" textLength="84.0" lengthAdjust="spacingAndGlyphs">Good to go</text>
+<text x="16.0" y="68" fill="#ff9d3c" font-weight="bold" textLength="84.0" lengthAdjust="spacingAndGlyphs">Good to go</text>
 <text x="100.0" y="68" textLength="319.2" lengthAdjust="spacingAndGlyphs">, with 1 tired disk to keep an eye on.</text>
 <text x="16.0" y="106" font-weight="bold" textLength="100.8" lengthAdjust="spacingAndGlyphs">REQUIREMENTS</text>
 <text x="16.0" y="125" font-weight="bold" textLength="688.8" lengthAdjust="spacingAndGlyphs">──────────────────────────────────────────────────────────────────────────────────</text>
 <text x="175.6" y="144" font-weight="bold" textLength="58.8" lengthAdjust="spacingAndGlyphs">Minimum</text>
-<text x="276.4" y="144" font-weight="bold" textLength="92.4" lengthAdjust="spacingAndGlyphs">Recommended</text>
-<text x="394.0" y="144" font-weight="bold" textLength="42.0" lengthAdjust="spacingAndGlyphs">Found</text>
-<text x="578.8" y="144" font-weight="bold" textLength="16.8" lengthAdjust="spacingAndGlyphs">OK</text>
+<text x="284.8" y="144" font-weight="bold" textLength="92.4" lengthAdjust="spacingAndGlyphs">Recommended</text>
+<text x="402.4" y="144" font-weight="bold" textLength="42.0" lengthAdjust="spacingAndGlyphs">Found</text>
+<text x="511.6" y="144" font-weight="bold" textLength="16.8" lengthAdjust="spacingAndGlyphs">OK</text>
 <text x="32.8" y="163" textLength="25.2" lengthAdjust="spacingAndGlyphs">CPU</text>
 <text x="175.6" y="163" textLength="58.8" lengthAdjust="spacingAndGlyphs">8 cores</text>
-<text x="276.4" y="163" textLength="67.2" lengthAdjust="spacingAndGlyphs">16 cores</text>
-<rect x="385.6" y="149" width="176.4" height="18" fill="#5fd068"/>
-<text x="394.0" y="163" fill="#10141a" textLength="67.2" lengthAdjust="spacingAndGlyphs">16 cores</text>
-<text x="578.8" y="163">✅</text>
+<text x="284.8" y="163" textLength="67.2" lengthAdjust="spacingAndGlyphs">16 cores</text>
+<rect x="394.0" y="149" width="100.8" height="18" fill="#5fd068"/>
+<text x="402.4" y="163" fill="#10141a" textLength="67.2" lengthAdjust="spacingAndGlyphs">16 cores</text>
+<text x="511.6" y="163">✅</text>
 <text x="32.8" y="182" textLength="75.6" lengthAdjust="spacingAndGlyphs">CPU level</text>
 <text x="175.6" y="182" textLength="75.6" lengthAdjust="spacingAndGlyphs">x86-64-v3</text>
-<rect x="385.6" y="168" width="176.4" height="18" fill="#5fd068"/>
-<text x="394.0" y="182" fill="#10141a" textLength="75.6" lengthAdjust="spacingAndGlyphs">x86-64-v3</text>
-<text x="578.8" y="182">✅</text>
+<rect x="394.0" y="168" width="100.8" height="18" fill="#5fd068"/>
+<text x="402.4" y="182" fill="#10141a" textLength="75.6" lengthAdjust="spacingAndGlyphs">x86-64-v3</text>
+<text x="511.6" y="182">✅</text>
 <text x="32.8" y="201" textLength="50.4" lengthAdjust="spacingAndGlyphs">Memory</text>
-<text x="175.6" y="201" textLength="50.4" lengthAdjust="spacingAndGlyphs">77 GiB</text>
-<text x="276.4" y="201" textLength="50.4" lengthAdjust="spacingAndGlyphs">93 GiB</text>
-<rect x="385.6" y="187" width="176.4" height="18" fill="#5fd068"/>
-<text x="394.0" y="201" fill="#10141a" textLength="58.8" lengthAdjust="spacingAndGlyphs">128 GiB</text>
-<text x="578.8" y="201">✅</text>
-<text x="32.8" y="220" textLength="33.6" lengthAdjust="spacingAndGlyphs">SSDs</text>
-<text x="175.6" y="220" textLength="75.6" lengthAdjust="spacingAndGlyphs">2 or more</text>
-<rect x="385.6" y="206" width="176.4" height="18" fill="#5fd068"/>
-<text x="394.0" y="220" fill="#10141a" textLength="159.6" lengthAdjust="spacingAndGlyphs">2 of 500 GB or more</text>
-<text x="578.8" y="220">✅</text>
-<text x="32.8" y="239" textLength="33.6" lengthAdjust="spacingAndGlyphs">HDDs</text>
-<text x="175.6" y="239" textLength="75.6" lengthAdjust="spacingAndGlyphs">3 or more</text>
-<rect x="385.6" y="225" width="176.4" height="18" fill="#5fd068"/>
-<text x="394.0" y="239" fill="#10141a" textLength="8.4" lengthAdjust="spacingAndGlyphs">4</text>
-<text x="578.8" y="239">✅</text>
-<text x="32.8" y="258" textLength="117.6" lengthAdjust="spacingAndGlyphs">Virtualization</text>
-<text x="175.6" y="258" textLength="25.2" lengthAdjust="spacingAndGlyphs">yes</text>
-<rect x="385.6" y="244" width="176.4" height="18" fill="#5fd068"/>
-<text x="394.0" y="258" fill="#10141a" textLength="25.2" lengthAdjust="spacingAndGlyphs">yes</text>
-<text x="578.8" y="258">✅</text>
-<text x="32.8" y="277" textLength="67.2" lengthAdjust="spacingAndGlyphs">Firmware</text>
-<text x="175.6" y="277" textLength="33.6" lengthAdjust="spacingAndGlyphs">UEFI</text>
-<rect x="385.6" y="263" width="176.4" height="18" fill="#5fd068"/>
-<text x="394.0" y="277" fill="#10141a" textLength="33.6" lengthAdjust="spacingAndGlyphs">UEFI</text>
-<text x="578.8" y="277">✅</text>
-<text x="32.8" y="296" textLength="67.2" lengthAdjust="spacingAndGlyphs">Internet</text>
-<text x="175.6" y="296" textLength="25.2" lengthAdjust="spacingAndGlyphs">yes</text>
-<rect x="385.6" y="282" width="176.4" height="18" fill="#5fd068"/>
-<text x="394.0" y="296" fill="#10141a" textLength="25.2" lengthAdjust="spacingAndGlyphs">yes</text>
-<text x="578.8" y="296">✅</text>
-<text x="16.0" y="334" font-weight="bold" textLength="50.4" lengthAdjust="spacingAndGlyphs">MEMORY</text>
-<text x="16.0" y="353" font-weight="bold" textLength="688.8" lengthAdjust="spacingAndGlyphs">──────────────────────────────────────────────────────────────────────────────────</text>
-<text x="32.8" y="372" textLength="277.2" lengthAdjust="spacingAndGlyphs">The lab&#x27;s services and Proxmox VE</text>
-<text x="427.6" y="372" textLength="50.4" lengthAdjust="spacingAndGlyphs">45 GiB</text>
-<text x="32.8" y="391" textLength="369.6" lengthAdjust="spacingAndGlyphs">OpenStack&#x27;s instances, Kubernetes among them</text>
-<text x="427.6" y="391" textLength="50.4" lengthAdjust="spacingAndGlyphs">80 GiB</text>
-<text x="16.0" y="429" font-weight="bold" textLength="42.0" lengthAdjust="spacingAndGlyphs">DISKS</text>
-<text x="16.0" y="448" font-weight="bold" textLength="688.8" lengthAdjust="spacingAndGlyphs">──────────────────────────────────────────────────────────────────────────────────</text>
-<text x="32.8" y="467" font-weight="bold" textLength="33.6" lengthAdjust="spacingAndGlyphs">Disk</text>
-<text x="116.8" y="467" font-weight="bold" textLength="33.6" lengthAdjust="spacingAndGlyphs">Type</text>
-<text x="175.6" y="467" font-weight="bold" textLength="33.6" lengthAdjust="spacingAndGlyphs">Size</text>
-<text x="251.2" y="467" font-weight="bold" textLength="84.0" lengthAdjust="spacingAndGlyphs">In use for</text>
-<text x="360.4" y="467" font-weight="bold" textLength="42.0" lengthAdjust="spacingAndGlyphs">Model</text>
-<text x="520.0" y="467" font-weight="bold" textLength="50.4" lengthAdjust="spacingAndGlyphs">Serial</text>
-<text x="637.6" y="467" font-weight="bold" textLength="50.4" lengthAdjust="spacingAndGlyphs">Health</text>
-<text x="32.8" y="486" textLength="58.8" lengthAdjust="spacingAndGlyphs">nvme0n1</text>
-<text x="116.8" y="486" textLength="25.2" lengthAdjust="spacingAndGlyphs">SSD</text>
-<text x="175.6" y="486" textLength="50.4" lengthAdjust="spacingAndGlyphs">1.0 TB</text>
-<text x="251.2" y="486" textLength="75.6" lengthAdjust="spacingAndGlyphs">1.0 years</text>
-<text x="360.4" y="486" textLength="134.4" lengthAdjust="spacingAndGlyphs">Example NVMe 1TB</text>
-<text x="520.0" y="486" textLength="92.4" lengthAdjust="spacingAndGlyphs">EXAMPLE0001</text>
-<text x="637.6" y="486">🟢</text>
-<text x="662.8" y="486" textLength="33.6" lengthAdjust="spacingAndGlyphs">Good</text>
-<text x="32.8" y="505" textLength="58.8" lengthAdjust="spacingAndGlyphs">nvme1n1</text>
+<text x="175.6" y="201" textLength="50.4" lengthAdjust="spacingAndGlyphs">79 GiB</text>
+<text x="284.8" y="201" textLength="50.4" lengthAdjust="spacingAndGlyphs">95 GiB</text>
+<rect x="394.0" y="187" width="100.8" height="18" fill="#5fd068"/>
+<text x="402.4" y="201" fill="#10141a" textLength="58.8" lengthAdjust="spacingAndGlyphs">128 GiB</text>
+<text x="511.6" y="201">✅</text>
+<text x="32.8" y="220" textLength="92.4" lengthAdjust="spacingAndGlyphs">System SSDs</text>
+<text x="175.6" y="220" textLength="84.0" lengthAdjust="spacingAndGlyphs">2 × 500 GB</text>
+<rect x="394.0" y="206" width="100.8" height="18" fill="#5fd068"/>
+<text x="402.4" y="220" fill="#10141a" textLength="84.0" lengthAdjust="spacingAndGlyphs">2 × 1.0 TB</text>
+<text x="511.6" y="220">✅</text>
+<text x="32.8" y="239" textLength="84.0" lengthAdjust="spacingAndGlyphs">Other SSDs</text>
+<text x="175.6" y="239" textLength="8.4" lengthAdjust="spacingAndGlyphs">0</text>
+<rect x="394.0" y="225" width="100.8" height="18" fill="#5fd068"/>
+<text x="402.4" y="239" fill="#10141a" textLength="8.4" lengthAdjust="spacingAndGlyphs">1</text>
+<text x="511.6" y="239">✅</text>
+<text x="32.8" y="258" textLength="33.6" lengthAdjust="spacingAndGlyphs">HDDs</text>
+<text x="175.6" y="258" textLength="75.6" lengthAdjust="spacingAndGlyphs">3 or more</text>
+<rect x="394.0" y="244" width="100.8" height="18" fill="#5fd068"/>
+<text x="402.4" y="258" fill="#10141a" textLength="8.4" lengthAdjust="spacingAndGlyphs">4</text>
+<text x="511.6" y="258">✅</text>
+<text x="32.8" y="277" textLength="117.6" lengthAdjust="spacingAndGlyphs">Virtualization</text>
+<text x="175.6" y="277" textLength="25.2" lengthAdjust="spacingAndGlyphs">yes</text>
+<rect x="394.0" y="263" width="100.8" height="18" fill="#5fd068"/>
+<text x="402.4" y="277" fill="#10141a" textLength="25.2" lengthAdjust="spacingAndGlyphs">yes</text>
+<text x="511.6" y="277">✅</text>
+<text x="32.8" y="296" textLength="67.2" lengthAdjust="spacingAndGlyphs">Firmware</text>
+<text x="175.6" y="296" textLength="33.6" lengthAdjust="spacingAndGlyphs">UEFI</text>
+<rect x="394.0" y="282" width="100.8" height="18" fill="#5fd068"/>
+<text x="402.4" y="296" fill="#10141a" textLength="33.6" lengthAdjust="spacingAndGlyphs">UEFI</text>
+<text x="511.6" y="296">✅</text>
+<text x="32.8" y="315" textLength="67.2" lengthAdjust="spacingAndGlyphs">Internet</text>
+<text x="175.6" y="315" textLength="25.2" lengthAdjust="spacingAndGlyphs">yes</text>
+<rect x="394.0" y="301" width="100.8" height="18" fill="#5fd068"/>
+<text x="402.4" y="315" fill="#10141a" textLength="25.2" lengthAdjust="spacingAndGlyphs">yes</text>
+<text x="511.6" y="315">✅</text>
+<text x="16.0" y="353" font-weight="bold" textLength="50.4" lengthAdjust="spacingAndGlyphs">MEMORY</text>
+<text x="16.0" y="372" font-weight="bold" textLength="688.8" lengthAdjust="spacingAndGlyphs">──────────────────────────────────────────────────────────────────────────────────</text>
+<text x="32.8" y="391" textLength="277.2" lengthAdjust="spacingAndGlyphs">The lab&#x27;s services and Proxmox VE</text>
+<text x="427.6" y="391" textLength="50.4" lengthAdjust="spacingAndGlyphs">47 GiB</text>
+<text x="32.8" y="410" textLength="369.6" lengthAdjust="spacingAndGlyphs">OpenStack&#x27;s instances, Kubernetes among them</text>
+<text x="427.6" y="410" textLength="50.4" lengthAdjust="spacingAndGlyphs">80 GiB</text>
+<text x="16.0" y="448" font-weight="bold" textLength="42.0" lengthAdjust="spacingAndGlyphs">DISKS</text>
+<text x="16.0" y="467" font-weight="bold" textLength="688.8" lengthAdjust="spacingAndGlyphs">──────────────────────────────────────────────────────────────────────────────────</text>
+<text x="32.8" y="486" font-weight="bold" textLength="33.6" lengthAdjust="spacingAndGlyphs">Disk</text>
+<text x="116.8" y="486" font-weight="bold" textLength="33.6" lengthAdjust="spacingAndGlyphs">Type</text>
+<text x="175.6" y="486" font-weight="bold" textLength="33.6" lengthAdjust="spacingAndGlyphs">Size</text>
+<text x="251.2" y="486" font-weight="bold" textLength="84.0" lengthAdjust="spacingAndGlyphs">In use for</text>
+<text x="360.4" y="486" font-weight="bold" textLength="42.0" lengthAdjust="spacingAndGlyphs">Model</text>
+<text x="520.0" y="486" font-weight="bold" textLength="50.4" lengthAdjust="spacingAndGlyphs">Serial</text>
+<text x="637.6" y="486" font-weight="bold" textLength="50.4" lengthAdjust="spacingAndGlyphs">Health</text>
+<text x="32.8" y="505" textLength="58.8" lengthAdjust="spacingAndGlyphs">nvme0n1</text>
 <text x="116.8" y="505" textLength="25.2" lengthAdjust="spacingAndGlyphs">SSD</text>
 <text x="175.6" y="505" textLength="50.4" lengthAdjust="spacingAndGlyphs">1.0 TB</text>
 <text x="251.2" y="505" textLength="75.6" lengthAdjust="spacingAndGlyphs">1.0 years</text>
 <text x="360.4" y="505" textLength="134.4" lengthAdjust="spacingAndGlyphs">Example NVMe 1TB</text>
-<text x="520.0" y="505" textLength="92.4" lengthAdjust="spacingAndGlyphs">EXAMPLE0002</text>
+<text x="520.0" y="505" textLength="92.4" lengthAdjust="spacingAndGlyphs">EXAMPLE0001</text>
 <text x="637.6" y="505">🟢</text>
 <text x="662.8" y="505" textLength="33.6" lengthAdjust="spacingAndGlyphs">Good</text>
-<text x="32.8" y="524" textLength="25.2" lengthAdjust="spacingAndGlyphs">sda</text>
-<text x="116.8" y="524" textLength="25.2" lengthAdjust="spacingAndGlyphs">HDD</text>
-<text x="175.6" y="524" textLength="50.4" lengthAdjust="spacingAndGlyphs">4.0 TB</text>
+<text x="32.8" y="524" textLength="58.8" lengthAdjust="spacingAndGlyphs">nvme1n1</text>
+<text x="116.8" y="524" textLength="25.2" lengthAdjust="spacingAndGlyphs">SSD</text>
+<text x="175.6" y="524" textLength="50.4" lengthAdjust="spacingAndGlyphs">1.0 TB</text>
 <text x="251.2" y="524" textLength="75.6" lengthAdjust="spacingAndGlyphs">1.0 years</text>
-<text x="360.4" y="524" textLength="126.0" lengthAdjust="spacingAndGlyphs">Example HDD 4TB</text>
-<text x="520.0" y="524" textLength="92.4" lengthAdjust="spacingAndGlyphs">EXAMPLE0003</text>
+<text x="360.4" y="524" textLength="134.4" lengthAdjust="spacingAndGlyphs">Example NVMe 1TB</text>
+<text x="520.0" y="524" textLength="92.4" lengthAdjust="spacingAndGlyphs">EXAMPLE0002</text>
 <text x="637.6" y="524">🟢</text>
 <text x="662.8" y="524" textLength="33.6" lengthAdjust="spacingAndGlyphs">Good</text>
-<text x="32.8" y="543" textLength="25.2" lengthAdjust="spacingAndGlyphs">sdb</text>
-<text x="116.8" y="543" textLength="25.2" lengthAdjust="spacingAndGlyphs">HDD</text>
-<text x="175.6" y="543" textLength="50.4" lengthAdjust="spacingAndGlyphs">4.0 TB</text>
+<text x="32.8" y="543" textLength="58.8" lengthAdjust="spacingAndGlyphs">nvme2n1</text>
+<text x="116.8" y="543" textLength="25.2" lengthAdjust="spacingAndGlyphs">SSD</text>
+<text x="175.6" y="543" textLength="50.4" lengthAdjust="spacingAndGlyphs">1.0 TB</text>
 <text x="251.2" y="543" textLength="75.6" lengthAdjust="spacingAndGlyphs">1.0 years</text>
-<text x="360.4" y="543" textLength="126.0" lengthAdjust="spacingAndGlyphs">Example HDD 4TB</text>
-<text x="520.0" y="543" textLength="92.4" lengthAdjust="spacingAndGlyphs">EXAMPLE0004</text>
+<text x="360.4" y="543" textLength="134.4" lengthAdjust="spacingAndGlyphs">Example NVMe 1TB</text>
+<text x="520.0" y="543" textLength="92.4" lengthAdjust="spacingAndGlyphs">EXAMPLE0003</text>
 <text x="637.6" y="543">🟢</text>
 <text x="662.8" y="543" textLength="33.6" lengthAdjust="spacingAndGlyphs">Good</text>
-<text x="32.8" y="562" textLength="25.2" lengthAdjust="spacingAndGlyphs">sdc</text>
+<text x="32.8" y="562" textLength="25.2" lengthAdjust="spacingAndGlyphs">sda</text>
 <text x="116.8" y="562" textLength="25.2" lengthAdjust="spacingAndGlyphs">HDD</text>
 <text x="175.6" y="562" textLength="50.4" lengthAdjust="spacingAndGlyphs">4.0 TB</text>
-<text x="251.2" y="562" textLength="75.6" lengthAdjust="spacingAndGlyphs">5.9 years</text>
+<text x="251.2" y="562" textLength="75.6" lengthAdjust="spacingAndGlyphs">1.0 years</text>
 <text x="360.4" y="562" textLength="126.0" lengthAdjust="spacingAndGlyphs">Example HDD 4TB</text>
-<text x="520.0" y="562" textLength="92.4" lengthAdjust="spacingAndGlyphs">EXAMPLE0005</text>
-<text x="637.6" y="562">🟡</text>
-<text x="662.8" y="562" textLength="42.0" lengthAdjust="spacingAndGlyphs">Aging</text>
-<text x="32.8" y="581" textLength="25.2" lengthAdjust="spacingAndGlyphs">sdd</text>
+<text x="520.0" y="562" textLength="92.4" lengthAdjust="spacingAndGlyphs">EXAMPLE0004</text>
+<text x="637.6" y="562">🟢</text>
+<text x="662.8" y="562" textLength="33.6" lengthAdjust="spacingAndGlyphs">Good</text>
+<text x="32.8" y="581" textLength="25.2" lengthAdjust="spacingAndGlyphs">sdb</text>
 <text x="116.8" y="581" textLength="25.2" lengthAdjust="spacingAndGlyphs">HDD</text>
 <text x="175.6" y="581" textLength="50.4" lengthAdjust="spacingAndGlyphs">4.0 TB</text>
 <text x="251.2" y="581" textLength="75.6" lengthAdjust="spacingAndGlyphs">1.0 years</text>
 <text x="360.4" y="581" textLength="126.0" lengthAdjust="spacingAndGlyphs">Example HDD 4TB</text>
-<text x="520.0" y="581" textLength="92.4" lengthAdjust="spacingAndGlyphs">EXAMPLE0006</text>
-<text x="637.6" y="581">🟠</text>
-<text x="662.8" y="581" textLength="33.6" lengthAdjust="spacingAndGlyphs">Weak</text>
-<text x="16.0" y="619" font-weight="bold" textLength="126.0" lengthAdjust="spacingAndGlyphs">RECOMMENDATIONS</text>
-<text x="16.0" y="638" font-weight="bold" textLength="688.8" lengthAdjust="spacingAndGlyphs">──────────────────────────────────────────────────────────────────────────────────</text>
-<text x="32.8" y="657">🟠</text>
-<text x="66.4" y="657" font-weight="bold" textLength="25.2" lengthAdjust="spacingAndGlyphs">sdd</text>
-<text x="108.4" y="657" textLength="126.0" lengthAdjust="spacingAndGlyphs">Example HDD 4TB</text>
-<text x="74.8" y="676" textLength="176.4" lengthAdjust="spacingAndGlyphs">8 unreadable sectors.</text>
-<text x="74.8" y="695" fill="#ff9d3c" textLength="546.0" lengthAdjust="spacingAndGlyphs">It may fail one day. Fine for a lab: just be ready to replace it.</text>
-<text x="32.8" y="714">🟡</text>
-<text x="66.4" y="714" fill="#e5c07b" font-weight="bold" textLength="25.2" lengthAdjust="spacingAndGlyphs">sdc</text>
-<text x="108.4" y="714" textLength="126.0" lengthAdjust="spacingAndGlyphs">Example HDD 4TB</text>
-<text x="74.8" y="733" textLength="126.0" lengthAdjust="spacingAndGlyphs">6 years of use.</text>
-<text x="74.8" y="752" fill="#e5c07b" textLength="126.0" lengthAdjust="spacingAndGlyphs">Fine for a lab.</text>
-<text x="32.8" y="790" font-weight="bold" textLength="226.8" lengthAdjust="spacingAndGlyphs">It&#x27;s a lab, not production.</text>
-<text x="32.8" y="809" textLength="638.4" lengthAdjust="spacingAndGlyphs">Old disks are welcome, and a failure is a good way to learn. Just never keep</text>
-<text x="32.8" y="828" textLength="394.8" lengthAdjust="spacingAndGlyphs">the only copy of something you care about here.</text>
+<text x="520.0" y="581" textLength="92.4" lengthAdjust="spacingAndGlyphs">EXAMPLE0005</text>
+<text x="637.6" y="581">🟢</text>
+<text x="662.8" y="581" textLength="33.6" lengthAdjust="spacingAndGlyphs">Good</text>
+<text x="32.8" y="600" textLength="25.2" lengthAdjust="spacingAndGlyphs">sdc</text>
+<text x="116.8" y="600" textLength="25.2" lengthAdjust="spacingAndGlyphs">HDD</text>
+<text x="175.6" y="600" textLength="50.4" lengthAdjust="spacingAndGlyphs">4.0 TB</text>
+<text x="251.2" y="600" textLength="75.6" lengthAdjust="spacingAndGlyphs">5.9 years</text>
+<text x="360.4" y="600" textLength="126.0" lengthAdjust="spacingAndGlyphs">Example HDD 4TB</text>
+<text x="520.0" y="600" textLength="92.4" lengthAdjust="spacingAndGlyphs">EXAMPLE0006</text>
+<text x="637.6" y="600">🟡</text>
+<text x="662.8" y="600" textLength="42.0" lengthAdjust="spacingAndGlyphs">Aging</text>
+<text x="32.8" y="619" textLength="25.2" lengthAdjust="spacingAndGlyphs">sdd</text>
+<text x="116.8" y="619" textLength="25.2" lengthAdjust="spacingAndGlyphs">HDD</text>
+<text x="175.6" y="619" textLength="50.4" lengthAdjust="spacingAndGlyphs">4.0 TB</text>
+<text x="251.2" y="619" textLength="75.6" lengthAdjust="spacingAndGlyphs">1.0 years</text>
+<text x="360.4" y="619" textLength="126.0" lengthAdjust="spacingAndGlyphs">Example HDD 4TB</text>
+<text x="520.0" y="619" textLength="92.4" lengthAdjust="spacingAndGlyphs">EXAMPLE0007</text>
+<text x="637.6" y="619">🟠</text>
+<text x="662.8" y="619" textLength="33.6" lengthAdjust="spacingAndGlyphs">Weak</text>
+<text x="16.0" y="657" font-weight="bold" textLength="126.0" lengthAdjust="spacingAndGlyphs">RECOMMENDATIONS</text>
+<text x="16.0" y="676" font-weight="bold" textLength="688.8" lengthAdjust="spacingAndGlyphs">──────────────────────────────────────────────────────────────────────────────────</text>
+<text x="32.8" y="695">🟠</text>
+<text x="66.4" y="695" fill="#ff9d3c" font-weight="bold" textLength="25.2" lengthAdjust="spacingAndGlyphs">sdd</text>
+<text x="108.4" y="695" textLength="126.0" lengthAdjust="spacingAndGlyphs">Example HDD 4TB</text>
+<text x="74.8" y="714" textLength="176.4" lengthAdjust="spacingAndGlyphs">8 unreadable sectors.</text>
+<text x="74.8" y="733" fill="#ff9d3c" textLength="546.0" lengthAdjust="spacingAndGlyphs">It may fail one day. Fine for a lab: just be ready to replace it.</text>
+<text x="32.8" y="752">🟡</text>
+<text x="66.4" y="752" fill="#e5c07b" font-weight="bold" textLength="25.2" lengthAdjust="spacingAndGlyphs">sdc</text>
+<text x="108.4" y="752" textLength="126.0" lengthAdjust="spacingAndGlyphs">Example HDD 4TB</text>
+<text x="74.8" y="771" textLength="126.0" lengthAdjust="spacingAndGlyphs">6 years of use.</text>
+<text x="74.8" y="790" fill="#e5c07b" textLength="126.0" lengthAdjust="spacingAndGlyphs">Fine for a lab.</text>
+<text x="32.8" y="828" font-weight="bold" textLength="226.8" lengthAdjust="spacingAndGlyphs">It&#x27;s a lab, not production.</text>
+<text x="32.8" y="847" textLength="638.4" lengthAdjust="spacingAndGlyphs">Old disks are welcome, and a failure is a good way to learn. Just never keep</text>
+<text x="32.8" y="866" textLength="394.8" lengthAdjust="spacingAndGlyphs">the only copy of something you care about here.</text>
 </g>
 </svg>
