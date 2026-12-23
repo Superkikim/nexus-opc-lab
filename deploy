@@ -690,14 +690,13 @@ tofu() {
 printf '\nCreating the virtual machines (a few minutes)...\n'
 retry tofu init -input=false -reconfigure -backend-config="path=$tofu_dir/terraform.tfstate" >/dev/null ||
     die "cannot prepare OpenTofu."
-# Show only what is done: the full plan is hundreds of lines long.
 create_vms() {
     tofu apply -input=false -auto-approve -no-color -parallelism=4 -var-file="$description" \
     -var "ssh_public_key=$(cat "$ssh_key.pub")" -var "admin_user=$ADMIN_USER" -var "min_hdds=$MIN_HDDS" \
     -var "controller_vm=$CONTROLLER_VM" -var "compute_vm=$COMPUTE_VM" -var "monitoring_vm=$MONITORING_VM" \
     -var "identity_vm=$IDENTITY_VM" |
         tee -a "$applied" |
-        sed -n -E '/(Creating|Still creating|Creation complete|Modifying|Modifications complete|Destroying|Destruction complete)/p; /^(Plan|Apply complete|No changes)/p'
+        scripts/tofu-output "Virtual machines"
 }
 : >"$applied"
 retry --tries "$APPLY_TRIES" create_vms || die "cannot create the virtual machines."
@@ -793,7 +792,7 @@ create_instances() {
         OS_CACERT="$sockets/openstack-ca.pem" \
         tofu_kubernetes apply -input=false -auto-approve -no-color -var-file="$kubernetes_dir/cluster.tfvars.json" |
         tee -a "$applied" |
-        sed -n -E '/(Creating|Still creating|Creation complete|Modifying|Modifications complete|Destroying|Destruction complete)/p; /^(Plan|Apply complete|No changes)/p'
+        scripts/tofu-output "Instances of Kubernetes"
 }
 : >"$applied"
 retry --tries "$APPLY_TRIES" create_instances || die "cannot create the instances of Kubernetes."

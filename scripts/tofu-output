@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Show what OpenTofu does, laid out like Ansible's output.
+
+Usage: tofu-output TITLE <OUTPUT
+
+OUTPUT is what "tofu apply" says. Only what is done is shown, in OpenTofu's own
+words: the full plan is hundreds of lines long. Each resource that is created,
+changed or destroyed is also written as an event in the file named by LAB_EVENTS:
+see lablog.py. Python 3 standard library only.
+"""
+
+import json
+import os
+import re
+import signal
+import sys
+import time
+
+# The lines of OpenTofu that are shown, without the identifier they end with.
+ACTION = re.compile(r"^(?P<resource>\S.*?): (?P<message>(Creating|Still creating|Modifying|Still modifying|"
+                    r"Destroying|Still destroying)\.\.\.|(Creation|Modifications|Destruction) complete after [^\[]*)")
+# How long it has been, at the end of a line of a resource still in progress.
+ELAPSED = re.compile(r"(\w+) elapsed\]")
+SUMMARY = re.compile(r"^(Plan:|Apply complete|No changes)")
+INDENT = " " * len("00:00:00 ")
+
+
+def record(resource, message):
+    path = os.environ.get("LAB_EVENTS")
+    if path:
+        with open(path, "a") as file:
+            file.write(json.dumps({"time": time.time(), "kind": "result", "tool": "OpenTofu", "status": "changed",
+                                   "host": "", "task": resource, "message": message}) + "\n")
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    # Ctrl-C stops OpenTofu, which then ends its output.
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    titled = False
+    for line in sys.stdin:
+        action = ACTION.match(line)
+        if action:
+            resource, message = action["resource"], action["message"].strip()
+            text = "%s: %s" % (resource, message)
+            elapsed = ELAPSED.search(line)
+            if elapsed:
+                text += " [%s elapsed]" % elapsed[1]
+            if " complete after " in message:
+                record(resource, message)
+        elif SUMMARY.match(line):
+            text = line.rstrip()
+        else:
+            continue
+        if not titled:
+            title = "%s TOFU APPLY [%s]" % (time.strftime("%H:%M:%S"), sys.argv[1])
+            print("\n%s\n%s" % (title, "-" * len(title)))
+            titled = True
+        print(INDENT + text, flush=True)
+
+
+if __name__ == "__main__":
+    main()

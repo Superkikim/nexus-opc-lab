@@ -119,12 +119,13 @@ ul.list { padding-left: 20px; }
     <div class="stopped" id="stopped" hidden></div>
     <div class="facts" id="facts"></div>
     <h2>Steps</h2>
-    <table><thead><tr><th>Step</th><th class="num">Duration</th><th style="width:25%"></th><th class="num">Tasks</th><th class="num">Changes</th><th>Status</th></tr></thead><tbody id="steps"></tbody></table>
+    <table><thead><tr><th>Step</th><th class="num">Duration</th><th style="width:25%"></th><th class="num">Tasks</th><th>Changes, by tool</th><th>Status</th></tr></thead><tbody id="steps"></tbody></table>
     <div id="problems"></div>
   </section>
   <section id="log">
     <div class="filters">
       <span id="eventfilters" class="filters" style="margin:0"><select id="fstep"></select>
+      <select id="ftool"></select>
       <select id="fhost"></select>
       <select id="fstatus">
         <option value="notable">Changes and problems</option>
@@ -141,7 +142,7 @@ ul.list { padding-left: 20px; }
       <span id="count" style="color: var(--muted)"></span>
     </div>
     <div class="scroll">
-      <table id="events"><thead><tr><th>Time</th><th>Step</th><th>Host</th><th>Status</th><th>Task</th><th>Message</th></tr></thead><tbody></tbody></table>
+      <table id="events"><thead><tr><th>Time</th><th>Step</th><th>Tool</th><th>Host</th><th>Status</th><th>Task</th><th>Message</th></tr></thead><tbody></tbody></table>
       <pre id="console" hidden></pre>
     </div>
   </section>
@@ -189,7 +190,7 @@ show(["lab", "report", "log"].includes(location.hash.slice(1)) ? location.hash.s
 
 // --- Lab ---------------------------------------------------------------------
 for (const [tab, title, what] of [["report", "Report", "How long each step took, what changed, and any warning or error."],
-    ["log", "Log", "Every task of the run, with a search: for when something goes wrong."]]) {
+    ["log", "Log", "Every task of Ansible and every resource of OpenTofu, with a search: for when something goes wrong."]]) {
   const card = el("button", "card go", "", el("h3", "", title + " \u2192"), el("p", "", what));
   card.onclick = () => show(tab);
   $("more").append(card);
@@ -244,7 +245,7 @@ for (const step of data.steps) {
   const bar = el("div", "bar");
   bar.style.width = Math.max(1, Math.round(100 * step.seconds / longest)) + "%";
   $("steps").append(el("tr", "", "", el("td", "", step.number + ". " + step.name), el("td", "num", step.duration), el("td", "", "", bar),
-    el("td", "num", String(step.tasks)), el("td", "num", String(step.changes)), el("td", "", "", el("span", "pill " + step.status, step.status))));
+    el("td", "num", String(step.tasks)), el("td", "", step.by_tool), el("td", "", "", el("span", "pill " + step.status, step.status))));
 }
 function problems(title, rows) {
   if (!rows.length) return;
@@ -265,6 +266,7 @@ problems("Warnings", data.warnings.map((warning) => warning.step + ": " + warnin
 // --- Log ---------------------------------------------------------------------
 const names = (list, all) => [all, ...new Set(list)];
 for (const [id, list, all] of [["fstep", data.steps.map((step) => step.name), "All steps"],
+    ["ftool", data.events.filter((event) => event.tool).map((event) => event.tool), "All tools"],
     ["fhost", data.events.filter((event) => event.host).map((event) => event.host), "All hosts"]]) {
   names(list, all).forEach((name, index) => { const option = el("option", "", name); option.value = index ? name : ""; $(id).append(option); });
 }
@@ -276,6 +278,7 @@ function draw() {
   const rows = data.events.filter((event) => {
     if (!["result", "warning", "error"].includes(event.kind)) return false;
     if ($("fstep").value && event.step !== $("fstep").value) return false;
+    if ($("ftool").value && event.tool !== $("ftool").value) return false;
     if ($("fhost").value && event.host !== $("fhost").value) return false;
     const kind = status(event);
     if ($("fstatus").value === "problems" && !PROBLEMS.includes(kind)) return false;
@@ -285,7 +288,7 @@ function draw() {
   });
   const body = $("events").querySelector("tbody");
   body.replaceChildren(...rows.slice(0, 2000).map((event) => el("tr", "", "", el("td", "", clock(event.time)), el("td", "", event.step),
-    el("td", "", event.host || ""), el("td", "", "", el("span", "pill " + status(event), status(event))), el("td", "", event.task || ""),
+    el("td", "", event.tool || ""), el("td", "", event.host || ""), el("td", "", "", el("span", "pill " + status(event), status(event))), el("td", "", event.task || ""),
     el("td", "message", event.message || ""))));
   $("count").textContent = rows.length + " events" + (rows.length > 2000 ? ", the first 2000 shown" : "");
   // The console, as text, with the same search.
@@ -302,7 +305,7 @@ for (const id of ["vevents", "vconsole"]) $(id).onclick = () => {
   $("vconsole").classList.toggle("on", id === "vconsole");
   draw();
 };
-for (const id of ["fstep", "fhost", "fstatus", "ftext"]) $(id).oninput = draw;
+for (const id of ["fstep", "ftool", "fhost", "fstatus", "ftext"]) $(id).oninput = draw;
 draw();
 </script>
 </body>

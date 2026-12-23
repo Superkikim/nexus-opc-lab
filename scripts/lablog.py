@@ -8,7 +8,8 @@ since 1970) and its "kind":
     task     name               a task starts
     result   status, host, task, message
                                 the result of a task on a host: ok, changed,
-                                skipped, ignored, failed or unreachable
+                                skipped, ignored, failed or unreachable. With tool
+                                "OpenTofu": a resource it changed, as task
     note     message            something you answered, before the recording
     warning  message            a warning of Ansible
     error    message            what stopped deploy itself
@@ -18,6 +19,9 @@ Python 3 standard library only.
 
 import json
 import time
+
+# Who does the work of a step: Ansible, unless a result says otherwise.
+ANSIBLE = "Ansible"
 
 # How a duration is shown, and a message of a warning.
 SHORT = 100
@@ -44,14 +48,17 @@ def steps(found):
         if event["kind"] == "step":
             if not steps or steps[-1]["name"] != event["name"]:
                 steps.append({"name": event["name"], "number": event["number"], "start": event["time"],
-                              "changes": 0, "tasks": 0, "failures": [], "warnings": []})
+                              "changes": 0, "tools": {}, "tasks": 0, "failures": [], "warnings": []})
         elif not steps:
             continue
         elif event["kind"] == "task":
             steps[-1]["tasks"] += 1
         elif event["kind"] == "result":
+            tools, tool = steps[-1]["tools"], event.get("tool", ANSIBLE)
+            tools.setdefault(tool, 0)
             if event["status"] == "changed":
                 steps[-1]["changes"] += 1
+                tools[tool] += 1
             elif event["status"] in ("failed", "unreachable"):
                 steps[-1]["failures"].append(failure(event))
         elif event["kind"] == "error":
@@ -67,7 +74,14 @@ def annotated(found):
     for event in found:
         if event["kind"] == "step":
             step = event["name"]
+        if event["kind"] == "result":
+            event = {"tool": ANSIBLE, **event}
         yield {**event, "step": step}
+
+
+def by_tool(step):
+    """The changes of a step, by the tool that made them."""
+    return ", ".join("%s %d" % item for item in step["tools"].items()) or "-"
 
 
 def failure(event):

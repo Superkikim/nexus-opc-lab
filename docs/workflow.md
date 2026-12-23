@@ -46,15 +46,21 @@ After the confirmation, nothing is asked until the end. A first run takes a bit 
 
 ## What it shows
 
-Each step has a title, `STEP 4/7: Ceph` for example. Under it, each task shows the time it started, and its results:
+Each step has a title, `STEP 4/7: Ceph` for example. Under it, each title says which tool is working, with that tool's own words: **OpenTofu creates** the virtual machines and the instances of Kubernetes, **Ansible configures** them, and the lab host too.
 
 ```
-18:47:38 TASK [Look for the cluster]
------------------------------------
+18:47:38 ANSIBLE TASK [Look for the cluster]
+-------------------------------------------
          changed: [ceph1]
+
+18:52:02 TOFU APPLY [Instances of Kubernetes]
+---------------------------------------------
+         Plan: 31 to add, 0 to change, 0 to destroy.
+         openstack_compute_instance_v2.node["control-1"]: Creating...
+         openstack_compute_instance_v2.node["control-1"]: Creation complete after 34s
 ```
 
-Only what **changed**, **failed** or **warns** is shown. A task that finds everything in order shows its title and nothing else. To see every result, run `./deploy --verbose`.
+For Ansible, only what **changed**, **failed** or **warns** is shown. A task that finds everything in order shows its title and nothing else. To see every result, run `./deploy --verbose`. For OpenTofu, each resource it creates, changes or destroys is shown.
 
 When it ends, `./deploy` shows a report:
 
@@ -79,15 +85,15 @@ For example, its beginning:
   Log        …/deploy_data/lab/logs/2026-01-15_18-30-00_SUCCESS/console.log
   Page       …/deploy_data/lab/logs/2026-01-15_18-30-00_SUCCESS/report.html
 
-  Step                           Duration   Changes   Status
-  Boot on the USB key             6 min         1   ok
-  Debian and Proxmox VE          10 min        45   ok
-  Virtual machines                3 min        21   ok
-  Single sign-on                  2 min        13   ok
-  Ceph                            7 min        21   ok
-  OpenStack                      25 min        27   ok
-  Monitoring                      3 min        86   ok
-  Kubernetes                      9 min       102   ok
+  Step                      Duration   Status   Changes, by tool
+  Boot on the USB key          6 min   ok       Ansible 1
+  Debian and Proxmox VE       10 min   ok       Ansible 45
+  Virtual machines             3 min   ok       Ansible 11, OpenTofu 10
+  Single sign-on               2 min   ok       Ansible 13
+  Ceph                         7 min   ok       Ansible 21
+  OpenStack                   25 min   ok       Ansible 27
+  Monitoring                   3 min   ok       Ansible 86
+  Kubernetes                   9 min   ok       Ansible 71, OpenTofu 31
 ```
 
 It then opens the **page of the run** in your browser. To open the page of a run later, whatever its result:
@@ -119,10 +125,10 @@ The page is one file: it has its data inside, needs no server, and works offline
 | Tab | What it shows |
 |---|---|
 | Lab | **Start here**: where [the vault](#passwords-and-keys) and its password are, and the account to sign in with. Then a card for each of the lab's web pages: click to open one. |
-| Report | What failed, on top: a run that stopped opens here. Duration, errors, warnings and changes; each step with its duration, and what failed or warned. |
-| Log | Two views: the events, in a table that scrolls, filtered by step, host or status and searched; or the console text, searched. |
+| Report | What failed, on top: a run that stopped opens here. Duration, errors, warnings and changes; each step with its duration, the changes each tool made, and what failed or warned. |
+| Log | Two views: the events, in a table that scrolls, filtered by step, tool, host or status and searched; or the console text, searched. |
 
-`console.log` starts with the commit of the code that ran. `events.jsonl` has everything, `--verbose` or not: each step, each task, and its result on each host.
+`console.log` starts with the commit of the code that ran. `events.jsonl` has everything, `--verbose` or not: each step, each task of Ansible and its result on each host, and each resource OpenTofu created, changed or destroyed.
 
 None of these files holds a password, but they hold your network's addresses: they stay in the data directory, which Git ignores.
 

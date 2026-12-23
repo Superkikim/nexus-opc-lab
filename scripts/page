@@ -22,7 +22,7 @@ import sys
 import time
 import webbrowser
 
-from lablog import annotated, date, duration, events, steps
+from lablog import annotated, by_tool, date, duration, events, steps
 
 RESULTS = ("SUCCESS", "FAILED", "INTERRUPTED")
 TEMPLATE = pathlib.Path(__file__).with_name("page.html")
@@ -62,6 +62,7 @@ def data_of(run):
     for step, finish in zip(done, ends):
         step["seconds"] = finish - step["start"]
         step["duration"] = duration(step["seconds"])
+        step["by_tool"] = by_tool(step)
         failed = bool(step["failures"]) or (step is done[-1] and result in ("FAILED", "INTERRUPTED"))
         step["status"] = "failed" if failed else "ok"
     try:

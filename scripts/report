@@ -18,7 +18,7 @@ import json
 import sys
 import time
 
-from lablog import date, duration, events, first_line, steps
+from lablog import by_tool, date, duration, events, first_line, steps
 
 WIDTH = 78
 
@@ -72,12 +72,12 @@ def main():
         lines += ["  Log        " + run_dir + "/console.log", "  Page       " + run_dir + "/report.html"]
     lines += [
         "",
-        "  %-28s %10s %9s   %s" % ("Step", "Duration", "Changes", "Status"),
+        "  %-24s %9s   %-6s   %s" % ("Step", "Duration", "Status", "Changes, by tool"),
     ]
     ends = [step["start"] for step in done[1:]] + [now]
     for step, end in zip(done, ends):
         status = "ok" if succeeded or step is not done[-1] else result.lower()
-        lines.append("  %-28s %10s %9d   %s" % (step["name"], duration(end - step["start"]), step["changes"], status))
+        lines.append("  %-24s %9s   %-6s   %s" % (step["name"], duration(end - step["start"]), status, by_tool(step)))
 
     if warnings:
         lines += ["", "  Warnings:"]

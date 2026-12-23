@@ -1,5 +1,6 @@
 """Ansible's usual output, easier to read: each task shows the time it starts,
-titles are underlined, and the results are indented under each task. Only what
+titles start with "ANSIBLE" and are underlined, and the results are indented
+under each task. Only what
 changed, failed or warns is shown: with LAB_VERBOSE set, everything is.
 
 For deploy's log and report, it also writes each event as one line of JSON in
@@ -23,6 +24,8 @@ extends_documentation_fragment:
 """
 
 TIME = "%H:%M:%S "
+# The titles of Ansible, which its name precedes: OpenTofu's are shown too.
+TITLES = ("PLAY [", "PLAY RECAP", "TASK [", "RUNNING HANDLER [")
 # The titles that start a task.
 TASKS = ("TASK [", "RUNNING HANDLER [")
 # The warnings that Ansible shows.
@@ -52,9 +55,11 @@ class CallbackModule(Default):
         # In place of Ansible's title, followed by stars.
         def title(message, color=None, **kwargs):
             task = message.startswith(TASKS)
+            message = message.strip()
+            if message.startswith(TITLES):
+                message = "ANSIBLE " + message
             if task:
                 message = time.strftime(TIME) + message
-            message = message.strip()
             self.indent = ""
             display("\n%s\n%s" % (message, "-" * len(message)), color=color)
             if task:
