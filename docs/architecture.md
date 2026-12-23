@@ -19,7 +19,7 @@ Applications run on top of the stack, and rely on the same automation and monito
 Three sets of tools serve all the layers:
 
 - **Automation:** OpenTofu creates the virtual machines and the OpenStack instances. Ansible installs and configures everything else; OpenStack is deployed with Kolla-Ansible.
-- **Identity:** Keycloak holds the accounts of people, and their groups give their rights. Every web interface uses it: Proxmox VE, Grafana and OpenStack with OpenID Connect, Ceph with SAML.
+- **Identity:** Keycloak holds the accounts of people, and their groups give their rights. Every web interface uses it: Proxmox VE, Grafana, OpenStack and Kubernetes with OpenID Connect, Ceph with SAML.
 - **Monitoring:** Prometheus collects the metrics, Loki the logs. Grafana displays them.
 
 ## Hardware
