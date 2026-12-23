@@ -181,12 +181,15 @@ def build(lab_host, facts, ssd_gb, min_ssd_gb, min_hdds):
         ("Memory", "%d GiB" % memory, "%d GiB" % needed, "%d GiB" % (needed + gib["recommended_margin"]),
          memory >= needed),
         ("System SSDs", system_found, "%d × %d GB" % (SSDS, ssd_gb), "", len(system) == SSDS),
-        ("Other SSDs", "%d" % (len(ssds) - len(system)), "0", "", True),
         ("HDDs", "%d" % len(hdds), "%d or more" % min_hdds, "", len(hdds) >= min_hdds),
         ("Virtualization", facts["virtualization"], "yes", "", facts["virtualization"] == "yes"),
         ("Firmware", facts["firmware"], "UEFI", "", facts["firmware"] == "UEFI"),
         ("Internet", facts["internet"], "yes", "", facts["internet"] == "yes"),
     ]
+    others = len(ssds) - len(system)
+    if others:  # right after the system's
+        after = [name for name, *_ in checks].index("System SSDs") + 1
+        checks.insert(after, ("Other SSDs", "%d" % others, "0", "", True))
     missing = [name for name, *_, met in checks if not met]
     worst = [d for d in disks if d["level"] >= WEAK]
     watched = [d for d in disks if d["level"] > GOOD]
