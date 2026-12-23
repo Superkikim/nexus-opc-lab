@@ -84,7 +84,7 @@ Nothing else is asked. A first run takes a bit over an hour, depending on the la
 
 The run ends with `nexus-opc-lab: SUCCESS`, the addresses of the web pages, and a report that opens in your browser.
 
-1. The passwords are in `local_resources/data/vault.kdbx`. Open it with [KeePassXC](https://keepassxc.org/download/). Its password is `vault_password`, in `local_resources/data/secrets.json`.
+1. The passwords are in `deploy_data/lab/vault.kdbx`. Open it with [KeePassXC](https://keepassxc.org/download/). Its password is `vault_password`, in `deploy_data/lab/secrets.json`.
 2. The first entry is `labadmin`: it signs in to every web page.
 3. Open a page and accept its certificate, which is the lab's own.
 
@@ -105,7 +105,7 @@ Open Grafana, `https://<lab host address>:7140`. The lab is fine when no dot on 
 
 Press the lab host's power button **once**: the lab shuts down in order. Press it again to start it: everything comes back by itself. See [Power off and on](docs/power.md).
 
-**Keep `local_resources/data` as long as the lab exists:** it holds its passwords, its keys and its state.
+**Keep `deploy_data/lab` as long as the lab exists:** it holds its passwords, its keys and its state.
 
 **To get a newer version of the lab,** see [Update an installed lab](docs/workflow.md#update-an-installed-lab).
 

@@ -19,18 +19,18 @@ Open `https://<lab host address>:7145`, accept the certificate, and sign in: thi
 From the command line, on the control plane:
 
 ```sh
-ssh -F local_resources/data/ssh/config k8s-control sudo kubectl --kubeconfig /etc/kubernetes/admin.conf get nodes
+ssh -F deploy_data/lab/ssh/config k8s-control sudo kubectl --kubeconfig /etc/kubernetes/admin.conf get nodes
 ```
 
 Or from your computer, with [`kubectl`](https://kubernetes.io/docs/tasks/tools/). The cluster's API is inside the lab: open the [tunnel](../workflow.md#reach-the-lab), then:
 
 ```sh
-HTTPS_PROXY=socks5://localhost:1080 kubectl --kubeconfig local_resources/data/kubernetes/kubeconfig get nodes
+HTTPS_PROXY=socks5://localhost:1080 kubectl --kubeconfig deploy_data/lab/kubernetes/kubeconfig get nodes
 ```
 
 ## The administrator without single sign-on
 
-`local_resources/data/kubernetes/kubeconfig` holds the cluster's own administrator, which does not need Keycloak. It is also in [the vault](../workflow.md#passwords-and-keys). **Whoever has this file controls the cluster.**
+`deploy_data/lab/kubernetes/kubeconfig` holds the cluster's own administrator, which does not need Keycloak. It is also in [the vault](../workflow.md#passwords-and-keys). **Whoever has this file controls the cluster.**
 
 ## What is created
 
@@ -76,7 +76,7 @@ The nodes shut down and start with the lab. Each one stops its pods before it sh
 - **Ended pods stay listed** after a shutdown. To delete them:
 
   ```sh
-  ssh -F local_resources/data/ssh/config k8s-control sudo kubectl --kubeconfig /etc/kubernetes/admin.conf delete pods -A --field-selector=status.phase=Failed
+  ssh -F deploy_data/lab/ssh/config k8s-control sudo kubectl --kubeconfig /etc/kubernetes/admin.conf delete pods -A --field-selector=status.phase=Failed
   ```
 
 - **A stopped node's volume** takes 2 to 3 minutes to attach to another node: an application with a disk waits that long before it starts there.

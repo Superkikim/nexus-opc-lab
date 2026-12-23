@@ -1,3 +1,6 @@
+# What deploy makes: the lab's data and the tools
+/deploy_data/
+
 # Local resources, never published
 local_resources/
 

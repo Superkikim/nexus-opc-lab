@@ -43,7 +43,7 @@ In Keycloak's console:
 **Ceph does not read the groups.** Give the person an account in Ceph, with the same name and a role (`administrator` or `read-only`):
 
 ```sh
-ssh -F local_resources/data/ssh/config ceph1
+ssh -F deploy_data/lab/ssh/config ceph1
 openssl rand -base64 24 | sudo cephadm shell -- ceph dashboard ac-user-create <name> -i - read-only --force-password
 ```
 
@@ -56,7 +56,7 @@ If Keycloak is down, every service keeps its own account. Their passwords are in
 | Grafana | Its login form, user `opc` |
 | Kubernetes | Its administrator's file, `kubeconfig`: see [Kubernetes](kubernetes.md#the-administrator-without-single-sign-on) |
 | OpenStack | **Keystone Credentials**, user `admin` |
-| Ceph | Its form is off with single sign-on. Turn it back, then use `opc`: `ssh -F local_resources/data/ssh/config ceph1 sudo ceph dashboard sso disable`. The next `./deploy` turns single sign-on on again. |
+| Ceph | Its form is off with single sign-on. Turn it back, then use `opc`: `ssh -F deploy_data/lab/ssh/config ceph1 sudo ceph dashboard sso disable`. The next `./deploy` turns single sign-on on again. |
 | Proxmox VE | Realm **Linux PAM**, user `opc` |
 
 ## How it works

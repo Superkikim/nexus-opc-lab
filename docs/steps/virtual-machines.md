@@ -17,7 +17,7 @@ If it stops, run it again: it continues where it stopped.
 Connect to one of them:
 
 ```sh
-ssh -F local_resources/data/ssh/config ceph1
+ssh -F deploy_data/lab/ssh/config ceph1
 ```
 
 They also appear in the Proxmox VE web interface. To group them by role, replace **Server View** with **Tag View**, at the top left.

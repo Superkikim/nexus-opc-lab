@@ -51,7 +51,7 @@ A step that fails must say where and why, without anyone having to search.
 | nexus-seed boots the lab host | It already brings a bare lab host under control over SSH. It stays a separate project, used as a dependency. |
 | One command, few questions | The only manual part is booting and approving the lab host. If something fails, the same command continues. It never installs the lab host again unless asked to. |
 | The repository is universal | Anyone can clone it and deploy the same lab. Configuration, secrets and state stay out of Git, in a data directory. |
-| One data directory = one lab = one lab host | Nothing to choose, nothing overwritten. A second lab host uses another directory. |
+| One clone = one lab = one lab host | Nothing to choose, nothing overwritten. A second lab host uses a second clone. |
 | Every password and key is in a KeePass vault, on your computer | One place to look, in an open format, with a free client. On your computer, not in the lab: a rescue password locked inside a lab that is down is useless. |
 | `opc` administers the lab host, not root | Root cannot be reached from the network, and what `opc` does with `sudo` is logged. Its `sudo` needs no password, for Ansible. |
 | OpenStack uses ready-made images | Kolla publishes them for tests only: a production cloud builds its own. For a lab, they save hours. |

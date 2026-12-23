@@ -18,7 +18,7 @@ The passwords are in [the vault](workflow.md#passwords-and-keys), in the [data d
 To connect:
 
 ```sh
-ssh -F local_resources/data/ssh/config <lab host address>
+ssh -F deploy_data/lab/ssh/config <lab host address>
 ```
 
 The virtual machines also have an `opc` account, which only accepts the lab's key.

@@ -21,13 +21,13 @@ Choose **Single sign-on**, and sign in as [`labadmin`](identity.md). OpenStack a
 There is also a command line, on the controller:
 
 ```sh
-ssh -F local_resources/data/ssh/config controller sudo openstack service list
+ssh -F deploy_data/lab/ssh/config controller sudo openstack service list
 ```
 
 Or from your computer, with the OpenStack client (for example: `pipx install python-openstackclient`). `./deploy` saved its access, the cloud `lab`, in the data directory:
 
 ```sh
-export OS_CLIENT_CONFIG_FILE=local_resources/data/openstack/clouds.yaml
+export OS_CLIENT_CONFIG_FILE=deploy_data/lab/openstack/clouds.yaml
 openstack --os-cloud lab service list
 ```
 

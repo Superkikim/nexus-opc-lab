@@ -19,10 +19,10 @@ Press the power button. Everything starts by itself. Allow about ten minutes bef
 Once the lab host's firmware has *Wake on LAN* enabled, a computer on the same network can turn the lab on, and `ssh` can turn it off:
 
 ```sh
-ssh -F local_resources/data/ssh/config <lab host address> sudo systemctl poweroff
+ssh -F deploy_data/lab/ssh/config <lab host address> sudo systemctl poweroff
 ```
 
-To turn it on, send a *magic packet* to the MAC address of the network card that has the cable. Read it while the lab host is on: `ssh -F local_resources/data/ssh/config <lab host address> ip -br link`. For example, with the address `aa:bb:cc:dd:ee:ff`:
+To turn it on, send a *magic packet* to the MAC address of the network card that has the cable. Read it while the lab host is on: `ssh -F deploy_data/lab/ssh/config <lab host address> ip -br link`. For example, with the address `aa:bb:cc:dd:ee:ff`:
 
 ```sh
 python3 -c 'import socket as s; m=bytes.fromhex("aabbccddeeff"); k=s.socket(s.AF_INET, s.SOCK_DGRAM); k.setsockopt(s.SOL_SOCKET, s.SO_BROADCAST, 1); k.sendto(b"\xff"*6 + m*16, ("255.255.255.255", 9))'
@@ -98,5 +98,5 @@ After a start:
 - To see what happened during the last shutdown, on the lab host:
 
   ```sh
-  ssh -F local_resources/data/ssh/config <lab host address> sudo journalctl -b -1 -u pve-guests
+  ssh -F deploy_data/lab/ssh/config <lab host address> sudo journalctl -b -1 -u pve-guests
   ```

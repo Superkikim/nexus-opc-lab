@@ -75,7 +75,7 @@ It lists the runs, and opens the one you choose: the last one by default. No lab
 Everything `./deploy` shows, from step 1, is also kept: in `logs`, in the [data directory](#where-your-data-goes). Each run has its own folder, which says how it ended:
 
 ```
-local_resources/data/logs/
+deploy_data/lab/logs/
   2026-12-11_10-52-03_FAILED/
   2026-12-11_18-46-54_SUCCESS/
     report.html     the page of the run
@@ -120,7 +120,7 @@ The report gives these addresses, with the lab host's own, and the entry of [the
 Some things are not reachable this way: the command lines and APIs of OpenStack and Kubernetes from your computer, the console of an instance, and what runs in the instances. For these, open a tunnel through the lab host, which only lasts as long as the command runs:
 
 ```sh
-ssh -F local_resources/data/ssh/config -D 1080 -N <lab host address>
+ssh -F deploy_data/lab/ssh/config -D 1080 -N <lab host address>
 ```
 
 Then tell the application to use `localhost:1080` as a SOCKS proxy: a browser, or `https_proxy=socks5h://localhost:1080` for a command.
@@ -148,13 +148,13 @@ To find out why it stopped:
 - The full log of the long tasks is `/var/log/lab-install.log`, on the server that ran the task: the lab host or a virtual machine. Only root reads it. For example, on `ceph1`:
 
   ```sh
-  ssh -F local_resources/data/ssh/config ceph1 sudo tail -n 50 /var/log/lab-install.log
+  ssh -F deploy_data/lab/ssh/config ceph1 sudo tail -n 50 /var/log/lab-install.log
   ```
 
 - For OpenStack, the full log of Kolla-Ansible is `/var/log/kolla-ansible.log`, on `controller`:
 
   ```sh
-  ssh -F local_resources/data/ssh/config controller sudo tail -n 50 /var/log/kolla-ansible.log
+  ssh -F deploy_data/lab/ssh/config controller sudo tail -n 50 /var/log/kolla-ansible.log
   ```
 
 To start from scratch, with the USB key:
@@ -202,19 +202,22 @@ Changing a password in the vault does not change it in the service. You can add 
 
 ## Where your data goes
 
-Everything specific to your lab goes into one data directory: `local_resources/data` by default, ignored by Git.
+One clone of this repository is one lab. `./deploy` puts everything it makes in `deploy_data`, ignored by Git:
 
-To move it, create `local_resources/.env`:
+| Folder | What | Keep it? |
+|---|---|---|
+| `lab` | The data directory: the vault, the keys, what OpenTofu knows of the virtual machines, and the `logs` of your runs | **As long as the lab exists** |
+| `tools` | Ansible and OpenTofu | No: `./deploy` installs them again |
+
+For a second lab host, use a second clone.
+
+To keep the data directory elsewhere, on an encrypted disk for example, create a file `.env` at the root of the clone:
 
 ```sh
 DATA_DIR=/path/to/my-lab
 ```
 
-In the commands of this documentation, `local_resources/data` stands for your data directory: if you moved it, use its path instead.
-
-**Keep this directory as long as the lab host runs:** it holds its vault and SSH keys, and what OpenTofu knows of its virtual machines. Its `logs` are the history of your runs.
-
-For a second lab host, use another data directory.
+Then use this path instead of `deploy_data/lab` in the commands of this documentation.
 
 ---
 

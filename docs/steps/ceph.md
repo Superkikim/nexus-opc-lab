@@ -15,7 +15,7 @@ If it stops, run it again: it continues where it stopped.
 ## Check
 
 ```sh
-ssh -F local_resources/data/ssh/config ceph1 sudo ceph -s
+ssh -F deploy_data/lab/ssh/config ceph1 sudo ceph -s
 ```
 
 Look for `HEALTH_OK`.
@@ -36,7 +36,7 @@ Ceph's dashboard works differently from the other services:
 - **Its own login form is off.** If Keycloak is down, turn it back on, then sign in as `opc`:
 
   ```sh
-  ssh -F local_resources/data/ssh/config ceph1 sudo ceph dashboard sso disable
+  ssh -F deploy_data/lab/ssh/config ceph1 sudo ceph dashboard sso disable
   ```
 
   The next `./deploy` turns single sign-on on again.

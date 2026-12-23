@@ -79,7 +79,7 @@ Grafana shows the whole lab, and links to the other consoles.
 
 ## Next steps
 
-> Keep `local_resources/data` as long as the lab exists: it holds its passwords, keys and state.
+> Keep `deploy_data/lab` as long as the lab exists: it holds its passwords, keys and state.
 
 - [Turn the lab off and on](power.md): press the lab host's power button once
 - [If something fails](workflow.md#if-it-stops)

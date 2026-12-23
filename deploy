@@ -154,12 +154,14 @@ done
 
 # --- Preparation -------------------------------------------------------------
 
-# Everything specific to this lab goes into the data directory.
+# What deploy makes, ignored by Git: the lab's data directory, to keep as long as
+# the lab exists, and the tools, which can be downloaded again.
 DATA_DIR=""
-if [ -f local_resources/.env ]; then
-    . local_resources/.env
+if [ -f .env ]; then
+    . ./.env
 fi
-DATA_DIR="${DATA_DIR:-local_resources/data}"
+DATA_DIR="${DATA_DIR:-deploy_data/lab}"
+tools=deploy_data/tools
 
 # The report of a run needs no lab, nor anything else.
 if [ -n "$show_report" ]; then
@@ -172,7 +174,7 @@ if [ ! -x nexus-seed/nexus-seed ]; then
 fi
 
 # Ansible, and the library of the vault, in the project: nothing is installed on the computer itself.
-venv=local_resources/venv
+venv="$tools/venv"
 if ! cmp -s ansible/requirements.txt "$venv/requirements.txt"; then
     printf 'Installing Ansible...\n'
     python3 -m venv "$venv" && retry "$venv/bin/pip" install -q --disable-pip-version-check -r ansible/requirements.txt ||
@@ -181,7 +183,7 @@ if ! cmp -s ansible/requirements.txt "$venv/requirements.txt"; then
 fi
 
 # OpenTofu, in the project too.
-tofu_home=local_resources/opentofu
+tofu_home="$tools/opentofu"
 retry scripts/get-opentofu "$tofu_home" || die "cannot install OpenTofu."
 
 # The data directory holds secrets: what is created there is private.
@@ -261,7 +263,7 @@ vault_password="$sockets/vault-password"
     die "cannot open the vault."
 
 export ANSIBLE_CONFIG="$PWD/ansible/ansible.cfg"
-export ANSIBLE_HOME="$PWD/local_resources/ansible"
+export ANSIBLE_HOME="$PWD/$tools/ansible"
 export ANSIBLE_SSH_CONTROL_PATH_DIR="$sockets"
 export PYTHONWARNINGS=ignore
 
