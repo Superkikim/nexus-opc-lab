@@ -94,9 +94,9 @@ The page is one file: it has its data inside, needs no server, and works offline
 |---|---|
 | Lab | **Start here**: where [the vault](#passwords-and-keys) and its password are, and the account to sign in with. Then a card for each of the lab's web pages: click to open one. |
 | Report | What failed, on top: a run that stopped opens here. Duration, errors, warnings and changes; each step with its duration, and what failed or warned. |
-| Log | Two views: the events, in a table that scrolls, filtered by step, lab host or status and searched; or the console text, searched. |
+| Log | Two views: the events, in a table that scrolls, filtered by step, host or status and searched; or the console text, searched. |
 
-`console.log` starts with the commit of the code that ran. `events.jsonl` has everything, `--verbose` or not: each step, each task, and its result on each lab host.
+`console.log` starts with the commit of the code that ran. `events.jsonl` has everything, `--verbose` or not: each step, each task, and its result on each host.
 
 None of these files holds a password, but they hold your network's addresses: they stay in the data directory, which Git ignores.
 
