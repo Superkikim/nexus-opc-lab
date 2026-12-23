@@ -2,12 +2,13 @@
 """Ask what deploy needs to know before installing, so that a question is seen.
 
 Usage: ask install
-       ask disks SURVEY ANSWERS
+       ask disks SURVEY ANSWERS [previous-lab]
 
 install: press Enter to install Debian.
 disks: whether to use the additional SSDs, then to type ERASE. SURVEY is the file
 ansible/confirm.yml wrote about the disks. ANSWERS is written for the
-installation. Nothing is erased here.
+installation. With previous-lab, it says that the passwords and keys of the lab
+installed before are erased too. Nothing is erased here.
 Ctrl-C stops. Exit status 1: not confirmed.
 Python 3 standard library only.
 """
@@ -52,7 +53,7 @@ def listed(disks):
             for d in disks]
 
 
-def about_disks(survey):
+def about_disks(survey, previous_lab):
     """Ask about the disks of the survey, and return the answers."""
     by_name = {disk["name"]: disk for disk in survey["disks"]}
     offered, extra = survey["offered"], []
@@ -71,6 +72,8 @@ def about_disks(survey):
         lines = listed(used)
         if untouched:
             lines += ["", "Left untouched: %s" % ", ".join(untouched)]
+        if previous_lab:
+            lines += ["", style("The passwords and keys of the previous lab are erased too.", BOLD, RED)]
         answer = ask(RED, "⚠️  THESE DISKS ARE ABOUT TO BE ERASED", lines,
                      "Type %s to continue" % style("ERASE", BOLD, RED))
         if answer != "ERASE":
@@ -84,8 +87,8 @@ def main():
     if sys.argv[1:] == ["install"]:
         ask(CYAN, "❓ THE MACHINE IS READY. INSTALL DEBIAN?", ["Read the report above first."],
             "%s to continue, Ctrl-C to stop" % style("Enter", BOLD))
-    elif len(sys.argv) == 4 and sys.argv[1] == "disks":
-        answers = about_disks(json.loads(Path(sys.argv[2]).read_text()))
+    elif sys.argv[1:2] == ["disks"] and (len(sys.argv) == 4 or sys.argv[4:] == ["previous-lab"]):
+        answers = about_disks(json.loads(Path(sys.argv[2]).read_text()), len(sys.argv) == 5)
         with open(os.open(sys.argv[3], os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as file:
             json.dump(answers, file)
     else:

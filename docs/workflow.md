@@ -163,7 +163,7 @@ To start from scratch, with the USB key:
 ./deploy --reinstall
 ```
 
-**This erases everything on the lab host.**
+**This erases everything on the lab host.** Once you confirm it, the passwords, keys and state of the previous lab are erased too: the new lab has its own. The USB key, the options and the logs stay.
 
 Then boot the lab host on the USB key again: choose it in the firmware's boot menu, as the lab host now starts on its SSDs first. The same USB key and app code work again.
 

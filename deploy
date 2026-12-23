@@ -212,15 +212,18 @@ kubernetes_nodes="$kubernetes_dir/nodes.json"
 kubernetes_gateway="$kubernetes_dir/gateway" # the address of its front door
 kubernetes_ssh="$ssh_dir/kubernetes"        # its nodes, and their host keys
 kubernetes_known_hosts="$ssh_dir/known_hosts_kubernetes"
+vault_file="$DATA_DIR/vault.kdbx"           # the passwords and keys: see scripts/vault
+vault_store="$DATA_DIR/secrets.json"        # the password of the vault
 
 # The lab's own SSH key: the one of nexus-seed only serves to install.
 # The lab host's host key is recorded under one name, as its address can change.
 host_key_alias=lab
-mkdir -p "$ssh_dir" "$tofu_dir"
-if [ ! -f "$ssh_key" ]; then
-    ssh-keygen -q -t ed25519 -N '' -C nexus-opc-lab -f "$ssh_key"
-fi
-cat >"$lab_ssh" <<EOF
+prepare_ssh() {
+    mkdir -p "$ssh_dir" "$tofu_dir"
+    if [ ! -f "$ssh_key" ]; then
+        ssh-keygen -q -t ed25519 -N '' -C nexus-opc-lab -f "$ssh_key"
+    fi
+    cat >"$lab_ssh" <<EOF
 # The virtual machines, and Kubernetes' nodes, once created.
 Include "$vms_ssh"
 Include "$kubernetes_ssh"
@@ -233,6 +236,8 @@ Host *
     UserKnownHostsFile "$known_hosts"
     StrictHostKeyChecking yes
 EOF
+}
+prepare_ssh
 
 # Ansible keeps its SSH sockets in a folder with a short path: it is limited.
 sockets="$(mktemp -d /tmp/lab.XXXXXX)"
@@ -259,8 +264,20 @@ trap 'exit 130' INT
 # files that only last as long as deploy.
 lab_secrets="$sockets/secrets.json"
 vault_password="$sockets/vault-password"
-"$venv/bin/python" scripts/vault open "$DATA_DIR" "$lab_secrets" "$vault_password" "$ADMIN_USER" "$SSO_USER" ||
-    die "cannot open the vault."
+# None until the vault is open.
+printf '{}\n' >"$lab_secrets"
+open_vault() {
+    "$venv/bin/python" scripts/vault open "$DATA_DIR" "$lab_secrets" "$vault_password" "$ADMIN_USER" "$SSO_USER" ||
+        die "cannot open the vault."
+}
+
+# Forget the lab installed before, once its erasure is confirmed. What stays: the
+# USB key, which the lab host runs on at that moment, the options and the logs.
+forget_lab() {
+    rm -rf "$address_file" "$ssh_dir" "$tofu_dir" "$openstack_dir" "$kubernetes_dir" \
+        "$services_file" "$vault_file" "$vault_store"
+    prepare_ssh
+}
 
 export ANSIBLE_CONFIG="$PWD/ansible/ansible.cfg"
 export ANSIBLE_HOME="$PWD/$tools/ansible"
@@ -576,19 +593,26 @@ if [ "$state" != installed ]; then
     # Nothing is recorded yet: the question is yours, and the log only says
     # what you answered.
     playbook "$seed_ssh" "$SEED_USER" confirm.yml
-    scripts/ask disks "$survey_file" "$confirmed_file" || die "not confirmed."
+    # An address: a lab was installed.
+    previous_lab=""
+    if [ -f "$address_file" ]; then
+        previous_lab=previous-lab
+    fi
+    scripts/ask disks "$survey_file" "$confirmed_file" $previous_lab || die "not confirmed."
+    if [ -n "$previous_lab" ]; then
+        forget_lab
+    fi
+    open_vault
 
     # --- Step 1: install Debian ----------------------------------------------
 
     step 1 "Debian and Proxmox VE"
     playbook "$seed_ssh" "$SEED_USER" debian.yml
-    # The virtual machines of a previous installation were erased.
-    rm -rf "$tofu_dir" "$openstack_dir" "$vms_ssh" "$vms_known_hosts" \
-        "$kubernetes_dir" "$kubernetes_ssh" "$kubernetes_known_hosts"
-    mkdir "$tofu_dir"
     printf '\nThe lab host restarts on Debian. This takes a few minutes.\n'
     address="$(cat "$address_file")"
     wait_for_lab_host "$lab_ssh" root "$RESTART_TIMEOUT" test -f /etc/debian_version
+else
+    open_vault
 fi
 
 step 1 "Debian and Proxmox VE"
@@ -783,9 +807,9 @@ access() {
     cat <<EOF
 
   Passwords and keys are in the lab's vault, a KeePass database:
-    $DATA_DIR/vault.kdbx
+    $vault_file
   Open it with KeePassXC: https://keepassxc.org/download/
-  Its password is vault_password in $DATA_DIR/secrets.json. Do not hesitate to
+  Its password is vault_password in $vault_store. Do not hesitate to
   change it in KeePassXC, according to your security needs: deploy then asks
   for it.
   Every page also takes $SSO_USER, through single sign-on: it is the first
