@@ -44,11 +44,17 @@ If tools are missing, `./deploy` offers to install them: answer `y`.
 
 Leave `./deploy` running.
 
+![Choosing the USB key, then the QR code to scan](images/usb-key.svg)
+
 ### 2. Boot the lab host
 
 1. Plug the key into the lab host and turn it on.
 2. In the boot menu (often F8, F11 or F12), select the key.
 3. When asked, type the code from your authenticator app.
+
+Your computer's terminal says when it is time:
+
+![The terminal says the lab host has booted on the key and waits for the code](images/key-booted.svg)
 
 The lab host shows `APPROVED`. Leave the key plugged in until Debian is installed.
 
@@ -60,6 +66,14 @@ Back on your computer:
 2. Press **Enter** to install.
 3. If there are additional SSDs, answer `y` to use them: they are erased. Otherwise they are not touched.
 4. If the disks hold data, type `ERASE`.
+
+The report:
+
+![The lab host report: what was found against what is needed, ending with Good to go](images/lab-host-report.svg)
+
+The last question before the disks are erased:
+
+![The disks about to be erased, and the ERASE confirmation](images/erase-question.svg)
 
 The rest is automatic and takes a bit over an hour.
 
