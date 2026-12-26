@@ -2,6 +2,12 @@
 
 **Result:** the servers of the lab are running, ready for what they run.
 
+## What it is
+
+Ceph and OpenStack are made to run on several servers. This step creates these servers, as virtual machines. Each one has its own Debian, and one role, so that you can break or rebuild one without the others.
+
+Why virtual machines: see [Decisions](../decisions.md#why-virtual-machines).
+
 ## Before you start
 
 - [ ] [Step 1](debian-proxmox.md) is done
@@ -33,9 +39,11 @@ They also appear in the Proxmox VE web interface. To group them by role, replace
 | `monitoring` | Prometheus, Loki and Grafana | 2 | 3 GiB | 40 GiB |
 | `identity` | Keycloak, for single sign-on | 2 | 2 GiB | 20 GiB |
 
-There is one Ceph virtual machine per HDD.
+There is one Ceph virtual machine per HDD. A *vCPU* is a virtual core: the virtual machines share the real ones, so together they can have more. Memory is not shared.
 
 ## How it works
+
+Two tools share the work. OpenTofu creates what is described in its files, and remembers what it created. Ansible configures what exists.
 
 1. Ansible prepares Proxmox VE: the space for Ceph on the SSDs, and a limited account for OpenTofu.
 2. OpenTofu creates the virtual machines from a Debian image. They start with their address and the lab's SSH key.
