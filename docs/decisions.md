@@ -1,19 +1,8 @@
 # Decisions
 
-Why the lab is built this way. This page starts with the hardware and goes up, one layer at a time: each layer relies on the ones before it. No knowledge of the software is needed.
+Why the lab is built this way. This page starts with the hardware and goes up, one layer at a time: each layer relies on the ones before it. It uses the words of [Architecture](architecture.md#the-words-of-this-documentation): read that page first.
 
 When a choice also has a drawback, it comes last, after **The price**.
-
-## Before you start
-
-A private cloud gives people computers, networks and disks on request, on hardware you own. This one runs on a single physical computer, so four kinds of computer appear on this page:
-
-| Word | What it is |
-|---|---|
-| **Your computer** | The one where you run `./deploy`, the command that installs the lab |
-| **Lab host** | The physical computer that becomes the lab |
-| **Virtual machine** | A computer made by software, inside the lab host. It has its own system, and a share of the processor, memory and disks |
-| **Instance** | A virtual machine too, but one that the cloud makes on request |
 
 The layers, from the bottom up:
 
