@@ -16,13 +16,15 @@ Press the power button. Everything starts by itself. Allow about ten minutes bef
 
 ### From another computer
 
-Once the lab host's firmware has *Wake on LAN* enabled, a computer on the same network can turn the lab on, and `ssh` can turn it off:
+A computer on the same network can also do both. `ssh` turns the lab off:
 
 ```sh
 ssh -F deploy_data/lab/ssh/config <lab host address> sudo systemctl poweroff
 ```
 
-To turn it on, send a *magic packet* to the MAC address of the network card that has the cable. Read it while the lab host is on: `ssh -F deploy_data/lab/ssh/config <lab host address> ip -br link`. For example, with the address `aa:bb:cc:dd:ee:ff`:
+To turn it on, the lab host needs *Wake on LAN*: its network card stays awake while the rest is off, and starts the computer when it receives a special message, the *magic packet*. Turn this on in its firmware.
+
+The message carries the MAC address of the network card, the number that identifies it. Take the card that has the cable, while the lab host is on: `ssh -F deploy_data/lab/ssh/config <lab host address> ip -br link`. For example, with the address `aa:bb:cc:dd:ee:ff`:
 
 ```sh
 python3 -c 'import socket as s; m=bytes.fromhex("aabbccddeeff"); k=s.socket(s.AF_INET, s.SOCK_DGRAM); k.setsockopt(s.SOL_SOCKET, s.SO_BROADCAST, 1); k.sendto(b"\xff"*6 + m*16, ("255.255.255.255", 9))'
@@ -49,7 +51,9 @@ The number of Ceph virtual machines depends on the number of HDDs.
 
 ## Inside a virtual machine
 
-A service starts only once what it needs answers, and stops before it. [`lab-wait-for`](../ansible/files/wait-for) does the waiting, for ten minutes at most. A service that waits writes why in its log: `journalctl -u <service>`.
+A virtual machine that is on is not ready yet: its services need each other too. Each one starts only once what it needs answers, and stops before it. [`lab-wait-for`](../ansible/files/wait-for) does the waiting, for ten minutes at most. A service that waits writes why in its log: `journalctl -u <service>`.
+
+These are the services of OpenStack. MariaDB is its database, RabbitMQ carries the messages between its services, and Keystone checks who may do what: almost all the others need them.
 
 | Where | Starts after | Waits for |
 |---|---|---|
@@ -68,7 +72,7 @@ The waits of OpenStack's containers are `openstack_start`, in [`ansible/vars.yml
 1. **The button** asks Debian, on the lab host, to shut down.
 2. **Proxmox VE** asks the virtual machines to shut down, group by group, and waits for each group.
 3. **`compute`** first shuts down the instances, and waits for them.
-4. **In each virtual machine**, systemd stops the containers: OpenStack's, in the reverse order of its start, Ceph's, or those of monitoring and Keycloak.
+4. **In each virtual machine**, systemd, which manages the services of Linux, stops the containers: OpenStack's, in the reverse order of its start, Ceph's, or those of monitoring and Keycloak.
 5. **The lab host** turns off.
 
 At start, the same path in reverse. The instances that were running start again.
@@ -100,3 +104,7 @@ After a start:
   ```sh
   ssh -F deploy_data/lab/ssh/config <lab host address> sudo journalctl -b -1 -u pve-guests
   ```
+
+---
+
+Next: [Security](security.md)
