@@ -55,7 +55,7 @@ Ansible does this step. It is a tool that connects to a computer over SSH, and b
 5. Ansible installs Proxmox VE, and the lab host restarts, so that Proxmox VE's services start as they will at every boot, among them the one that starts and stops the virtual machines in order.
 6. Ansible [secures the lab host](../security.md).
 
-Proxmox VE is installed and upgraded only once. Later runs leave its updates to you: see [Security](../security.md#protection).
+Proxmox VE is installed and upgraded only once. Later runs leave its updates to you: see [Security](../security.md#protection-of-the-lab-host).
 
 The lab host keeps the gateway, DNS server and domain it received from DHCP when it booted on the USB key. If they change, it does not follow.
 
