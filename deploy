@@ -49,7 +49,7 @@ readonly SSO_USER=labadmin
 
 # The disks the lab needs: at least two SSDs of SSD_GB, and at least MIN_HDDS
 # HDDs. A lab host reports sizes a little below the ones it is sold with: an SSD
-# is accepted from MIN_SSD_GB. See docs/architecture.md.
+# is accepted from MIN_SSD_GB. See docs/getting-started.md.
 readonly SSD_GB=500
 readonly MIN_SSD_GB=450
 readonly MIN_HDDS=3

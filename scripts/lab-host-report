@@ -21,7 +21,7 @@ import unicodedata
 from datetime import datetime
 from pathlib import Path
 
-# What the lab needs, besides the disks: see docs/architecture.md. OpenTofu
+# What the lab needs, besides the disks: see docs/getting-started.md. OpenTofu
 # gives the virtual machines their memory from the same file.
 SIZING = Path(__file__).resolve().parent.parent / "opentofu" / "sizing.json"
 SSDS = 2                # the system's mirror, see ansible/debian.yml; more are left unused

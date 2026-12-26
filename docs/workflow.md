@@ -1,6 +1,6 @@
 # Workflow
 
-One command, `./deploy`, builds the lab on one lab host, from bare metal to Kubernetes. To start, follow the [quickstart](../README.md#quickstart); this page has the details.
+One command, `./deploy`, builds the lab on one lab host, from bare metal to Kubernetes. To start, follow [Getting started](getting-started.md); this page has the details.
 
 ```mermaid
 flowchart TD

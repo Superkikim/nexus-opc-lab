@@ -92,7 +92,7 @@ The default storage keeps three copies of the data, each on another hard disk. T
 
 UEFI is the modern way for a computer to start its system, and the only one the installation sets up. Secure Boot only starts systems with a recognized signature, which the one on the installation's USB key does not have.
 
-See [Hardware](architecture.md#hardware) for all the requirements.
+See [What you need](getting-started.md#what-you-need) for all the requirements.
 
 ## Debian
 

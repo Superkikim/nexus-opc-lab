@@ -4,10 +4,10 @@
 
 ## Before you start
 
-- [ ] Your computer is ready, with the lab's code: see [What you need](../../README.md#what-you-need)
+- [ ] Your computer is ready, with the lab's code: see [Your computer](../getting-started.md#your-computer)
 - [ ] **A lab host dedicated to the lab: the next steps erase the disks it uses**
 - [ ] A USB key that can be erased
-- [ ] An [authenticator app](../getting-started.md#requirements) on your phone
+- [ ] An [authenticator app](../getting-started.md#also) on your phone
 - [ ] A screen and a keyboard on the lab host
 - [ ] The lab host and your computer on the same network, with a cable on the lab host
 - [ ] In the lab host's firmware (BIOS/UEFI): UEFI boot on, Secure Boot off, virtualization on
@@ -32,7 +32,7 @@ The lab host's screen shows `APPROVED`. Your computer then shows the **lab host 
 
 It says:
 
-- Whether the lab host meets the [requirements](../architecture.md#hardware): CPU cores and level, memory, SSDs, HDDs, virtualization, UEFI and Internet access.
+- Whether the lab host meets the [requirements](../getting-started.md#the-lab-host): CPU cores and level, memory, SSDs, HDDs, virtualization, UEFI and Internet access.
 - The health of its disks, from SMART. A disk with many replaced or any unreadable sectors is to be watched. One that reports itself as failing is shown in red: replace it.
 
 It is saved as `lab-host-report.md` in the [data directory](../workflow.md#where-your-data-goes).

@@ -1,32 +1,49 @@
 # Getting started
 
-## Requirements
+This page takes you from an empty computer to a running private cloud. You prepare a USB key, start the lab host on it and answer a few questions. The rest takes a bit over an hour, without you.
 
-**The lab host** (the disks the lab uses are erased):
+## What you need
 
-- 8 cores or more, x86-64-v3, with virtualization (16 recommended)
-- 96 GB of memory or more (128 GB recommended)
-- 2 SSDs of 500 GB or larger. Larger ones give more `fast` storage, and so do additional ones, if you accept
-- 3 HDDs or more. Each one above three needs about 4 GB more memory
-- A network cable, on a network with DHCP and Internet
-- UEFI boot, Secure Boot off
-- A screen and a keyboard, for the installation
+### The lab host
 
-**Your computer**, on the same network:
+This is the computer that becomes the lab.
 
-- macOS or Linux
-- `git` and Python 3.13 or later (on macOS, with [Homebrew](https://brew.sh): `brew install git python`)
+> [!WARNING]
+> **Use a computer that you can dedicate to the lab: the disks it uses are erased.**
+
+| | Minimum | Recommended |
+|---|---|---|
+| Processor | 8 cores, of level x86-64-v3 (most processors since 2015), with virtualization | 16 cores |
+| Memory | 96 GB | 128 GB |
+| SSDs | Two, of 500 GB or more | Larger ones, or additional ones: more fast storage |
+| Hard disks (HDDs) | Three. All are used, and each one above three needs about 4 GB more memory | |
+| Network | A cable to a local network with DHCP and Internet access | |
+| Firmware (BIOS/UEFI) | UEFI boot on, Secure Boot off, virtualization on | |
+| For the installation | A screen and a keyboard | |
+
+Not sure about yours? Once the lab host starts on the USB key, a report checks all this, before anything is erased. [Decisions](decisions.md#the-lab-host) explains each requirement.
+
+### Your computer
+
+A separate one, on the same network. You run the installation from it.
+
+- macOS or Linux, not Windows
+- `git`, `ssh` and `curl`
+- Python 3.13 or later: check with `python3 --version`. On Debian, also install `python3-venv`. On macOS, the Python of the system is too old: install [Homebrew](https://brew.sh), then run `brew install git python`
 - `sudo` rights, to write the USB key
-
-**Also:**
-
-- A USB key (it is erased)
-- An authenticator app on your phone, for 6-digit codes (TOTP). Open source and working offline: [Aegis](https://getaegis.app) on Android, [Tofu 2](https://www.tofuauth.com) on iPhone. Any other one works too.
+- Internet access
 
 > [!IMPORTANT]
-> During the installation, the lab host connects back to your computer: your firewall must accept incoming TCP connections on ports 49152 to 65535 (on macOS, allow `python3` when asked). Turn sleep off too.
+> During the installation, the lab host connects to your computer. Its firewall must accept incoming TCP connections on ports 49152 to 65535. On macOS, allow `python3` when asked. Also turn sleep off.
 
-## Install and run
+### Also
+
+- **A USB key** that can be erased.
+- **An authenticator app** on your phone, for 6-digit codes (TOTP). Open source and working offline: [Aegis](https://getaegis.app) on Android, [Tofu 2](https://www.tofuauth.com) on iPhone. Any other one works too.
+
+## 1. Get the lab
+
+On your computer:
 
 ```sh
 git clone https://github.com/Superkikim/nexus-opc-lab
@@ -34,68 +51,82 @@ cd nexus-opc-lab
 ./deploy
 ```
 
-If tools are missing, `./deploy` offers to install them: answer `y`.
+The first time, `./deploy` downloads its tools into this folder. If others are missing, it offers to install them: answer `y`. `sudo` may ask for your password.
 
-### 1. Make the USB key
+The lab host takes the address your DHCP server gives it. `./deploy` shows this address when it ends: reserve it on your DHCP server, so that it does not change. To choose a fixed address instead, run `./deploy --ip <free address>`.
 
-1. Plug in the USB key and choose it. **It is erased.**
+## 2. Make the USB key
+
+`./deploy` starts [nexus-seed](https://github.com/Superkikim/nexus-seed), which writes the key:
+
+1. Plug the USB key into your computer, and choose it. **It is erased:** check its name and size, then answer `y`.
 2. When it is written, press **Enter** to eject it.
-3. Scan the QR code with your authenticator app, then answer `y`. It is shown only once.
-
-Leave `./deploy` running.
+3. Scan the QR code with your authenticator app, and check that the app shows a code. Only then, answer `y`: the QR code is never shown again.
 
 ![Choosing the USB key, then the QR code to scan](images/usb-key.svg)
 
-### 2. Boot the lab host
+Leave `./deploy` running: it waits for the lab host.
 
-1. Plug the key into the lab host and turn it on.
-2. In the boot menu (often F8, F11 or F12), select the key.
-3. When asked, type the code from your authenticator app.
+## 3. Boot the lab host
 
-Your computer's terminal says when it is time:
+1. Plug the USB key into the lab host and turn it on.
+2. In the firmware's boot menu (often F8, F11 or F12), choose the key.
+3. At `Approval code:`, type the code of your authenticator app.
+
+`./deploy` says when it is time:
 
 ![The terminal says the lab host has booted on the key and waits for the code](images/key-booted.svg)
 
 The lab host shows `APPROVED`. Leave the key plugged in until Debian is installed.
 
-### 3. Confirm
+## 4. Confirm the installation
 
 Back on your computer:
 
-1. Read the lab host report. It should say **Good to go**.
+1. Read the lab host report. It should say **Good to go**. Otherwise, it says what to fix: press Ctrl-C to stop, fix it, then run `./deploy` again.
+
+   ![The lab host report: what was found against what is needed, ending with Good to go](images/lab-host-report.svg)
+
 2. Press **Enter** to install.
-3. If there are additional SSDs, answer `y` to use them: they are erased. Otherwise they are not touched.
-4. If the disks hold data, type `ERASE`.
+3. If there are additional SSDs, answer `y` to use them: they are erased. Otherwise, they are not touched.
+4. If the disks hold data, check the list, then type `ERASE`.
 
-The report:
+   ![The disks about to be erased, and the ERASE confirmation](images/erase-question.svg)
 
-![The lab host report: what was found against what is needed, ending with Good to go](images/lab-host-report.svg)
+Nothing else is asked. While it runs, read the [architecture](architecture.md): it presents what is being installed.
 
-The last question before the disks are erased:
+**If it stops, run `./deploy` again:** it continues where it stopped. See [If it stops](workflow.md#if-it-stops). Still stuck? [Open an issue](https://github.com/Superkikim/nexus-opc-lab/issues).
 
-![The disks about to be erased, and the ERASE confirmation](images/erase-question.svg)
+## 5. Sign in
 
-The rest is automatic and takes a bit over an hour.
+The run ends with `nexus-opc-lab: SUCCESS`, and a page opens in your browser. It shows where your passwords are, and leads to every web page of the lab.
 
-If it stops, run `./deploy` again: it continues where it stopped. It is a good troubleshooting exercise. Still stuck? [Open an issue](https://github.com/Superkikim/nexus-opc-lab/issues).
+1. Your passwords are in a vault, the file `deploy_data/lab/vault.kdbx`. Open it with [KeePassXC](https://keepassxc.org/download/), or another application for KeePass files. To find its password, open the file `deploy_data/lab/secrets.json`: it is the value after `vault_password`.
+2. Copy the password of the first entry, `labadmin`: this account opens every page.
+3. Open a page: click it, or type its address from the table below. `<lab host address>` is the one `./deploy` shows when it ends. Your browser warns about its certificate: it is the lab's own, accept it.
 
-## Sign in
+| Page | Address | To sign in |
+|---|---|---|
+| Grafana: how the lab is doing | `https://<lab host address>:7140` | **Sign in with single sign-on** |
+| Headlamp: Kubernetes | `https://<lab host address>:7145` | **Sign in** |
+| OpenStack | `https://<lab host address>:7141` | Choose **Single sign-on** |
+| Ceph | `https://<lab host address>:8443` | Automatic |
+| Proxmox VE | `https://<lab host address>:8006` | Choose the realm **sso** |
+| Keycloak: the accounts | `https://<lab host address>:7143/admin/lab/console/` | `labadmin` |
 
-When the run finishes, the terminal returns to the prompt and a web page opens in your browser. It shows where the KeePass vault is, with all the credentials, and where the vault's password is.
+> [!IMPORTANT]
+> Keep the folder `deploy_data/lab` as long as the lab exists: it holds its passwords, its keys and its state.
 
-1. Open the vault with a KeePass compatible application, such as [KeePassXC](https://keepassxc.org/download/).
-2. Copy the password of `labadmin`: this single sign-on account works on every console.
-3. Open Grafana. Your browser warns about the certificate: it is the lab's own, accept it.
+## 6. Check
 
-Grafana shows the whole lab, and links to the other consoles.
+Open Grafana. Its first page, **Lab**, shows the whole lab. All is well when no dot is orange or red. Right after a start, give it ten minutes.
 
 ![The Lab dashboard: one layer per part of the lab, with a coloured dot for its state](images/dashboard.png)
 
-## Next steps
+## 7. Turn it off and on
 
-> Keep `deploy_data/lab` as long as the lab exists: it holds its passwords, keys and state.
+Press the lab host's power button **once**: the lab shuts down in order. Press it again: everything comes back by itself. See [Power off and on](power.md).
 
-- [Turn the lab off and on](power.md): press the lab host's power button once
-- [If something fails](workflow.md#if-it-stops)
-- [Update the lab](workflow.md#update-an-installed-lab)
-- [How it is built](architecture.md)
+---
+
+Next: [Architecture](architecture.md)
