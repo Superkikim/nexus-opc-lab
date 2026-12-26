@@ -341,3 +341,7 @@ This part is for people who change the lab. A step that fails must say where and
 - **A virtual machine that starts is watched from the lab host.** Before its SSH server answers, only the lab host sees it: its state, what it sends, its address, its port.
 - **The waits of Ansible share one mechanism,** [`ansible/templates/watch.sh.j2`](../ansible/templates/watch.sh.j2). A task only lists its stages.
 - **Some waits only have the limit of their tool.** Kolla-Ansible is followed by what it changes, because each of its steps is one long command. OpenTofu, the image upload, the downloads and the stop of the instances cannot be split into stages.
+
+---
+
+Next: [Boot the lab host](steps/boot.md)

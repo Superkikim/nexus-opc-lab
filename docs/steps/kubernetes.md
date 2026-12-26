@@ -100,4 +100,4 @@ The nodes shut down and start with the lab. Each one stops its pods before it sh
 
 ---
 
-Back to the [workflow](../workflow.md)
+Next: [Workflow](../workflow.md)
