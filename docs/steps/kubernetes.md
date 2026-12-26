@@ -2,6 +2,23 @@
 
 **Result:** a Kubernetes cluster that runs applications in containers, on OpenStack instances.
 
+## What it is
+
+Kubernetes runs applications in *containers*: programs packed with everything they need. You describe what you want, such as "three copies of this application, with a disk". Kubernetes chooses where each one runs, restarts it if it fails, and moves it if a machine stops.
+
+It needs machines, networks and disks, and asks a cloud for them. Here, this cloud is OpenStack, from step 5. This is the last layer: your applications go on top.
+
+Some of its words, used below:
+
+| Word | What it is |
+|---|---|
+| **Node** | A machine of the cluster: here, an instance |
+| **Pod** | One or more containers that run together: the smallest thing Kubernetes starts |
+| **Service** | One address for all the pods of an application |
+| **Namespace** | A folder for the objects of the cluster, to keep applications apart |
+
+Why it is built this way: see [Decisions](../decisions.md#kubernetes).
+
 ## Before you start
 
 - [ ] [Step 6](monitoring.md) is done
@@ -22,7 +39,7 @@ From the command line, on the control plane:
 ssh -F deploy_data/lab/ssh/config k8s-control sudo kubectl --kubeconfig /etc/kubernetes/admin.conf get nodes
 ```
 
-Or from your computer, with [`kubectl`](https://kubernetes.io/docs/tasks/tools/). The cluster's API is inside the lab: open the [tunnel](../workflow.md#reach-the-lab), then:
+Or from your computer, with [`kubectl`](https://kubernetes.io/docs/tasks/tools/), its command line. The cluster's API is inside the lab: open the [tunnel](../workflow.md#reach-the-lab), then:
 
 ```sh
 HTTPS_PROXY=socks5://localhost:1080 kubectl --kubeconfig deploy_data/lab/kubernetes/kubeconfig get nodes
@@ -53,7 +70,7 @@ Their names, sizes and number are `kubernetes_nodes`, in [`ansible/vars.yml`](..
 
 **A disk:** ask for a volume with the storage class `standard` (the default) or `fast`: see [Ceph](ceph.md#what-is-created).
 
-**A web application:** add an `HTTPRoute` to the Gateway `lab`, in the namespace `gateway`. The lab host's port 7145 leads to that Gateway: Headlamp answers at its root, so give your application a path or a host name of its own.
+**A web application:** the *Gateway* is the front door of the cluster. Its name is `lab`, in the namespace `gateway`. Add it an `HTTPRoute`, the rule that says which requests go to your application. The lab host's port 7145 leads to that Gateway: Headlamp answers at its root, so give your application a path or a host name of its own.
 
 **Another service (TCP or UDP):** a `Service` of type `LoadBalancer` gets an address of the `external` network. It is reached through the [tunnel](../workflow.md#reach-the-lab), not directly from your computer.
 
@@ -61,8 +78,8 @@ Their names, sizes and number are `kubernetes_nodes`, in [`ansible/vars.yml`](..
 
 1. Ansible gives Kubernetes its project in OpenStack, with a credential that only manages that project.
 2. OpenTofu creates the network, the security rules and the instances.
-3. Ansible installs containerd and kubeadm, makes the control plane, and joins the workers.
-4. It installs, with [Helm](https://helm.sh), Cilium, the OpenStack controller, Cinder CSI, Headlamp and kube-state-metrics.
+3. Ansible installs containerd, which runs the containers, and kubeadm, the installer of Kubernetes. It makes the control plane, and joins the workers.
+4. It installs, with [Helm](https://helm.sh), a package manager for Kubernetes, Cilium, the OpenStack controller, Cinder CSI, Headlamp and kube-state-metrics.
 5. It passes the front door to the lab host's port 7145, and saves the administrator's file.
 
 **Single sign-on:** Headlamp sends your browser to Keycloak, and Kubernetes believes the answer. Your group gives your rights: see [single sign-on](identity.md#add-a-person). Headlamp itself has none.
