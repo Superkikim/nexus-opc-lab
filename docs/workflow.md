@@ -238,7 +238,7 @@ Then tell the application to send its connections there, to the *SOCKS proxy* `l
 
 ## Passwords and keys
 
-`./deploy` puts every password and key of the lab in one **vault**, a KeePass database: `vault.kdbx`, in the [data directory](#where-your-data-goes). Open it with [KeePassXC](https://keepassxc.org/download/) ([Windows](https://keepassxc.org/download/#windows), [Linux](https://keepassxc.org/download/#linux), [macOS](https://keepassxc.org/download/#mac)).
+`./deploy` puts every password and key you may need in one **vault**, a KeePass database: `vault.kdbx`, in the [data directory](#where-your-data-goes). Open it with [KeePassXC](https://keepassxc.org/download/) ([Windows](https://keepassxc.org/download/#windows), [Linux](https://keepassxc.org/download/#linux), [macOS](https://keepassxc.org/download/#mac)).
 
 Its password is `vault_password` in `secrets.json`, next to it. It is the only password `./deploy` gives you.
 
