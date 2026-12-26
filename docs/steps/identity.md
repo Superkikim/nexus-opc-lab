@@ -72,7 +72,7 @@ If Keycloak is down, every service keeps its own account. Their passwords are in
 
 When you open a page, the service sends your browser to Keycloak. Keycloak checks your password, and sends you back with your name and your groups. The service never sees your password.
 
-For this, both sides must speak the same language. Ceph speaks SAML; the others, OpenID Connect, a more recent one.
+For this, both sides must speak the same language, a standard way to ask who signs in. Ceph speaks SAML; the others, OpenID Connect, a more recent one.
 
 Keycloak and its database, PostgreSQL, run in containers in the `identity` virtual machine.
 
@@ -90,7 +90,7 @@ Keycloak and its database, PostgreSQL, run in containers in the `identity` virtu
 | Your browser | The lab host's address, port 7143 |
 | The lab's servers (Grafana, Keystone, Kubernetes) | Keycloak's own address inside the lab: nothing leaves the lab |
 
-Keycloak gives each its own endpoints (`hostname-backchannel-dynamic`). Two services differ:
+Keycloak answers each with the addresses it can reach: this is its setting `hostname-backchannel-dynamic`. Two services differ:
 
 - **Ceph** needs no direct call: its sign-in goes through your browser only.
 - **Proxmox VE**, which runs on the lab host, accepts one address only, so the lab host passes its own address on to Keycloak.

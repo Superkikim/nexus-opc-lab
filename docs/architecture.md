@@ -46,7 +46,7 @@ An example: an application on Kubernetes needs a disk for its data.
 1. The application asks Kubernetes for a disk.
 2. Kubernetes asks OpenStack, as it would ask any cloud.
 3. OpenStack creates a *volume*, a virtual disk, in Ceph, and attaches it to the instance where the application runs.
-4. Ceph writes each piece of data three times, on three virtual machines, each with its own hard disk.
+4. With the default kind of storage, Ceph writes each piece of data three times, on three virtual machines, each with its own hard disk.
 
 The application only knows that it has a disk. If one of these hard disks fails, it does not notice.
 
@@ -58,8 +58,8 @@ The lab host is dedicated to the lab: [What you need](getting-started.md#the-lab
 |---|---|
 | Processor | The virtual machines share its cores |
 | Memory | Each virtual machine has its own part. `compute`, which runs the instances, takes what is left |
-| SSDs | Two of them hold the system and the fast parts of the storage. Ceph can use additional ones, if you accept |
-| Hard disks (HDDs) | All of them hold the data of Ceph. Each one makes a Ceph node, with about 4 GB of memory |
+| SSDs | Two of them hold the system and the fast parts of the storage. Ceph can use additional ones: `./deploy` asks you |
+| Hard disks (HDDs) | All of them hold the data of Ceph. Each one makes a Ceph node, with 4 GB of memory, or 6 if it also has an SSD disk |
 | Network card | One is used |
 
 The virtual machines are sized for a lab with a few accounts, from what they use at rest: see [`opentofu/sizing.json`](../opentofu/sizing.json). The minimum requirements have not been tested on a real lab host yet.
@@ -85,7 +85,7 @@ The two system SSDs are divided the same way:
 |---|---|---|---|
 | 1 | 1 GiB | No, one copy on each SSD | What the lab host needs to start (UEFI boot) |
 | 2 | 300 GiB | Yes | Debian, Proxmox VE and the virtual machines' system disks |
-| 3 | The rest | No, Ceph keeps its own copies | Ceph: the journals of the HDDs, and the `fast` class |
+| 3 | The rest | No, Ceph keeps its own copies | Ceph: the journals of the HDDs (see below), and the `fast` class |
 
 *Mirrored* means that both SSDs hold the same data, so that one can fail.
 

@@ -41,7 +41,7 @@ The [lab host report](steps/boot.md#check) checks both before anything is instal
 
 ### Why 96 GB of memory, and 128 GB if possible?
 
-Unlike cores, memory is not shared: each virtual machine keeps its part. With three hard disks:
+Unlike cores, memory is not shared: each virtual machine keeps its part. With three hard disks, in GiB (memory sold as 96 GB has 96 GiB):
 
 | For | GiB |
 |---|---|
@@ -63,7 +63,7 @@ Each hard disk above three needs 4 GiB more. The lab host report calculates the 
 
 ### Why two SSDs of 500 GB?
 
-Two, because the system of the lab is *mirrored*: everything is written on both SSDs, so that one can fail. On each one:
+Two, because the system of the lab is *mirrored*: it is written on both SSDs, and survives if one fails. The rest is not: see [why](#why-is-only-the-system-mirrored). On each one:
 
 | Part | Size |
 |---|---|
@@ -221,7 +221,7 @@ Kubernetes runs applications in containers, on several machines. It chooses wher
 
 ### Why on instances of OpenStack?
 
-This is how it runs on a public cloud: it asks the cloud for its machines, its load balancers and its disks. The lab shows the same thing, on your own cloud. It installs Kubernetes with kubeadm, the project's own installer.
+This is how it runs on a public cloud: its nodes are machines of the cloud, and it asks the cloud for load balancers and disks. The lab shows the same thing, on your own cloud. It installs Kubernetes with kubeadm, the project's own installer.
 
 ### Why one control plane and three workers?
 
@@ -241,7 +241,7 @@ With single sign-on, a person has one account for every web page of the lab. Eac
 
 ### Why Keycloak?
 
-Keycloak is that place: it holds the accounts, and says who signs in. Each account is in a group, such as `lab-admins`, which gives its rights. Keycloak speaks the two usual languages between a page and the place to sign in: OpenID Connect, which Proxmox VE, OpenStack, Kubernetes and Grafana understand, and SAML, for Ceph.
+Keycloak is that place: it holds the accounts, and says who signs in. Each account is in a group, such as `lab-admins`, which gives its rights. A page asks it "who is this?" in one of two standard languages: OpenID Connect, which Proxmox VE, OpenStack, Kubernetes and Grafana understand, and SAML, for Ceph.
 
 **The price:** Ceph does not read the groups. Each person also needs [an account there](steps/identity.md#add-a-person).
 
@@ -261,7 +261,7 @@ Single sign-on can fail like the rest, and you must still get in to repair it. S
 
 ### Why a vault, on your computer?
 
-The installation makes many passwords and keys. It puts them all in one encrypted file, a *vault*, in the format of KeePass, which is open and has free applications. The vault is on your computer because you need it most when the lab is down.
+The installation makes many passwords and keys. It puts those you may need in one encrypted file, a *vault*, in the format of KeePass, which is open and has free applications. The vault is on your computer because you need it most when the lab is down.
 
 **The price:** the vault does not protect everything. Some keys are also plain files next to it, for the commands that use them. Whoever has that folder controls the lab.
 

@@ -66,7 +66,7 @@ With three HDDs, Ceph has nowhere else to make the missing copy. With four or mo
   ```
 
   Then sign in as `opc`: the password is the entry **Ceph** of [the vault](../workflow.md#passwords-and-keys). The next `./deploy` turns single sign-on on again.
-- **If the page does not load,** the dashboard may have moved from `ceph1` to `ceph2`: it runs on one of them, and changes if that one stops. Your computer cannot reach `ceph2` directly. Open `https://10.77.0.42:8443` through the [tunnel](../workflow.md#reach-the-lab), and sign in as `opc`, after the command above: single sign-on only works through the lab host's address.
+- **If the page does not load,** the dashboard may have moved from `ceph1` to `ceph2`: it runs on one of them, and changes if that one stops. Your computer has no route to `ceph2`. Open its address, `https://10.77.0.42:8443`, through the [tunnel](../workflow.md#reach-the-lab), and sign in as `opc`, after the command above: single sign-on only works through the lab host's address.
 
 ---
 

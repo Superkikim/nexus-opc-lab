@@ -24,7 +24,7 @@ ssh -F deploy_data/lab/ssh/config <lab host address> sudo systemctl poweroff
 
 To turn it on, the lab host needs *Wake on LAN*: its network card stays awake while the rest is off, and starts the computer when it receives a special message, the *magic packet*. Turn this on in its firmware.
 
-The message carries the MAC address of the network card, the number that identifies it. Take the card that has the cable, while the lab host is on: `ssh -F deploy_data/lab/ssh/config <lab host address> ip -br link`. For example, with the address `aa:bb:cc:dd:ee:ff`:
+The message carries the MAC address of the network card, the number that identifies it. Take the card that has the cable, while the lab host is on: `ssh -F deploy_data/lab/ssh/config <lab host address> ip -br link`. For example, with the address `aa:bb:cc:dd:ee:ff`, written without its colons:
 
 ```sh
 python3 -c 'import socket as s; m=bytes.fromhex("aabbccddeeff"); k=s.socket(s.AF_INET, s.SOCK_DGRAM); k.setsockopt(s.SOL_SOCKET, s.SO_BROADCAST, 1); k.sendto(b"\xff"*6 + m*16, ("255.255.255.255", 9))'
@@ -53,7 +53,7 @@ The number of Ceph virtual machines depends on the number of HDDs.
 
 A virtual machine that is on is not ready yet: its services need each other too. Each one starts only once what it needs answers, and stops before it. [`lab-wait-for`](../ansible/files/wait-for) does the waiting, for ten minutes at most. A service that waits writes why in its log: `journalctl -u <service>`.
 
-These are the services of OpenStack. MariaDB is its database, RabbitMQ carries the messages between its services, and Keystone checks who may do what: almost all the others need them.
+These are the services of OpenStack. MariaDB is its database, RabbitMQ carries the messages between its services, and Keystone checks who may do what: almost all the others need them. ProxySQL passes the requests on to the database. In Nova, which runs the instances, the scheduler chooses where each one goes. It asks Placement, which knows the room left.
 
 | Where | Starts after | Waits for |
 |---|---|---|
