@@ -13,15 +13,15 @@ This is the computer that becomes the lab.
 
 | | Minimum | Recommended |
 |---|---|---|
-| Processor | 8 cores, of level x86-64-v3 (most processors since 2015), with virtualization | 16 cores |
+| Processor | 8 cores, of level x86-64-v3 (a set of instructions, in most processors since 2015), with virtualization | 16 cores |
 | Memory | 96 GB | 128 GB |
 | SSDs | Two, of 500 GB or more | Larger ones, or additional ones: more fast storage |
 | Hard disks (HDDs) | Three. All are used, and each one above three needs about 4 GB more memory | |
 | Network | A cable to a local network with DHCP and Internet access | |
-| Firmware (BIOS/UEFI) | UEFI boot on, Secure Boot off, virtualization on | |
+| Firmware (BIOS/UEFI): the settings you open with a key when the computer starts, often F2 or Del | UEFI boot on, Secure Boot off, virtualization on | |
 | For the installation | A screen and a keyboard | |
 
-Not sure about yours? Once the lab host starts on the USB key, a report checks all this, before anything is erased. [Decisions](decisions.md#the-lab-host) explains each requirement.
+Not sure about yours? Once the lab host starts on the USB key, a report checks its processor, memory, disks, virtualization, UEFI and Internet access, before anything is erased. [Decisions](decisions.md#the-lab-host) explains each requirement.
 
 ### Your computer
 
@@ -34,12 +34,12 @@ A separate one, on the same network. You run the installation from it.
 - Internet access
 
 > [!IMPORTANT]
-> During the installation, the lab host connects to your computer. Its firewall must accept incoming TCP connections on ports 49152 to 65535. On macOS, allow `python3` when asked. Also turn sleep off.
+> During the installation, the lab host connects to your computer, to ask it for its approval. The firewall of your computer must accept incoming TCP connections on ports 49152 to 65535. On macOS, allow `python3` when asked. Also turn sleep off.
 
 ### Also
 
 - **A USB key** that can be erased.
-- **An authenticator app** on your phone, for 6-digit codes (TOTP). Open source and working offline: [Aegis](https://getaegis.app) on Android, [Tofu 2](https://www.tofuauth.com) on iPhone. Any other one works too.
+- **An authenticator app** on your phone, for 6-digit codes that change every 30 seconds (TOTP). With such a code, you approve the lab host. Open source and working offline: [Aegis](https://getaegis.app) on Android, [Tofu 2](https://www.tofuauth.com) on iPhone. Any other one works too.
 
 ## 1. Get the lab
 
@@ -95,7 +95,7 @@ Back on your computer:
 
 Nothing else is asked. While it runs, read the [architecture](architecture.md): it presents what is being installed.
 
-**If it stops, run `./deploy` again:** it continues where it stopped. See [If it stops](workflow.md#if-it-stops). Still stuck? [Open an issue](https://github.com/Superkikim/nexus-opc-lab/issues).
+**If it stops, run `./deploy` again:** it continues where it stopped. If it asks what to do with the installed lab, press **Enter** to continue: the other choices erase it. See [If it stops](workflow.md#if-it-stops). Still stuck? [Open an issue](https://github.com/Superkikim/nexus-opc-lab/issues).
 
 ## 5. Sign in
 

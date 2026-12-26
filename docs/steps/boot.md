@@ -43,7 +43,7 @@ It says:
 
 It is saved as `lab-host-report.md` in the [data directory](../workflow.md#where-your-data-goes).
 
-The report only advises. This is a lab: old or worn disks are welcome.
+The report only advises: you decide whether to continue. This is a lab: old or worn disks are welcome.
 
 Leave the USB key plugged in until Debian is installed.
 
