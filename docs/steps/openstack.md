@@ -59,8 +59,10 @@ In the web interface, or with the `openstack` command:
 5. **An address to reach it.** Give it a *floating IP*, an address of the `external` network. This network is inside the lab, so connect through the lab host:
 
    ```sh
-   ssh -F deploy_data/lab/ssh/config -J <lab host address> debian@<floating IP>
+   ssh -o ProxyCommand="ssh -F deploy_data/lab/ssh/config -W %h:%p <lab host address>" debian@<floating IP>
    ```
+
+   The first `ssh` uses your key, and the second one the lab's. If your key does not have a usual name, add `-i <your private key>`.
 
 ## How it works
 
@@ -76,6 +78,8 @@ In the web interface, or with the `openstack` command:
    | Nova | Instances | `controller`, `compute` |
    | Octavia | Load balancers | `controller` |
    | Horizon | Web interface | `controller` |
+
+   For example, when you start an instance, Horizon passes your request on. Keystone checks who you are and what you may do. Nova chooses where the instance runs, Glance provides its image, Neutron connects it to your network, and Cinder adds a volume if you asked for one.
 
    Neutron makes the networks with OVN (Open Virtual Network): part of it runs on `compute`, next to the instances.
 
