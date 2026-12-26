@@ -2,6 +2,14 @@
 
 **Result:** a storage cluster, ready for OpenStack.
 
+## What it is
+
+Ceph joins the disks of several servers into one storage. It writes each piece of data on several of them: if a server or a disk stops, the others still have the data.
+
+OpenStack, the next step, keeps everything it stores there: its images, its volumes and the disks of its instances. That is why Ceph comes first.
+
+Why Ceph is built this way here: see [Decisions](../decisions.md#ceph).
+
 ## Before you start
 
 - [ ] [Step 3](identity.md) is done
@@ -20,30 +28,11 @@ ssh -F deploy_data/lab/ssh/config ceph1 sudo ceph -s
 
 Look for `HEALTH_OK`.
 
-Ceph also has a web interface, the dashboard. `./deploy` shows its address when it ends: `https://<lab host address>:8443`, which leads to `ceph1`. Accept its certificate. If `ceph1` is not the active manager, the dashboard redirects to `ceph2`, which your computer cannot reach: use `ssh -D`, see [Reach the lab](../workflow.md#reach-the-lab).
-
-It sends you to [single sign-on](identity.md): sign in as `labadmin`.
-
-Ceph also keeps its own account, for the day Keycloak is down: see [Get in without single sign-on](identity.md#get-in-without-single-sign-on). Its user is `opc`. Its password is the entry **Ceph** of [the vault](../workflow.md#passwords-and-keys). It is set when the cluster is created.
-
-If the page does not load, use `ceph2`'s address: `https://10.77.0.42:8443`, through `ssh -D`: single sign-on only works through the lab host's address. The dashboard runs on `ceph1` or `ceph2`, and moves to the other if one stops.
-
-## Single sign-on in Ceph
-
-Ceph's dashboard works differently from the other services:
-
-- **It does not read the groups of Keycloak.** Each person also needs an account in Ceph, with the same name and their own role. `./deploy` creates the one of `labadmin`; for the others, see [Add a person](identity.md#add-a-person).
-- **Its own login form is off.** If Keycloak is down, turn it back on, then sign in as `opc`:
-
-  ```sh
-  ssh -F deploy_data/lab/ssh/config ceph1 sudo ceph dashboard sso disable
-  ```
-
-  The next `./deploy` turns single sign-on on again.
+Ceph also has a web interface, the *dashboard*: `https://<lab host address>:8443`. Accept its certificate: it sends you to [single sign-on](identity.md), where you sign in as `labadmin`.
 
 ## What is created
 
-Two storage classes, each with its own disks:
+Two *storage classes*. When you ask OpenStack or Kubernetes for a disk, you choose one:
 
 | Class | Disks | Copies |
 |---|---|---|
@@ -52,20 +41,32 @@ Two storage classes, each with its own disks:
 
 Two copies are never in the same virtual machine: the storage still works if one stops.
 
-## How it works
-
-1. Ansible downloads Ceph, which runs in containers, and `cephadm`, its installer.
-2. `cephadm` creates the cluster on `ceph1`, then adds the other Ceph virtual machines.
-3. Ceph takes its disks. Each disk is run by a process, an OSD.
-4. Ansible creates the storage classes: in Ceph, pools.
-5. Ceph gives its metrics, for [monitoring](monitoring.md).
-
-To see Ceph handle a failure:
+## See it handle a failure
 
 1. Stop `ceph3` in Proxmox VE, then run the check again. It shows `HEALTH_WARN`: some data is *degraded*, with one copy missing. The storage still works.
 2. Start `ceph3` again. Ceph catches up, and returns to `HEALTH_OK`.
 
 With three HDDs, Ceph has nowhere else to make the missing copy. With four or more, it makes the one of `standard` again by itself, on another virtual machine. For `fast`, that takes a third one with an SSD: see [When does Ceph repair itself?](../decisions.md#when-does-ceph-repair-itself)
+
+## How it works
+
+1. Ansible downloads Ceph, which runs in containers, and `cephadm`, its installer.
+2. `cephadm` creates the cluster on `ceph1`, then adds the other Ceph virtual machines.
+3. Ceph takes its disks. A program runs each one: an *OSD* (Object Storage Daemon).
+4. Ansible creates the storage classes. In Ceph, each one is a *pool*: a space with its own disks and its own number of copies.
+5. Ceph gives its metrics, for [monitoring](monitoring.md).
+
+## The dashboard in detail
+
+- **It does not read the groups of Keycloak.** Each person also needs an account in Ceph, with the same name and their own role. `./deploy` creates the one of `labadmin`; for the others, see [Add a person](identity.md#add-a-person).
+- **If Keycloak is down,** turn its own login form back on:
+
+  ```sh
+  ssh -F deploy_data/lab/ssh/config ceph1 sudo ceph dashboard sso disable
+  ```
+
+  Then sign in as `opc`: the password is the entry **Ceph** of [the vault](../workflow.md#passwords-and-keys). The next `./deploy` turns single sign-on on again.
+- **If the page does not load,** the dashboard may have moved from `ceph1` to `ceph2`: it runs on one of them, and changes if that one stops. Your computer cannot reach `ceph2` directly. Open `https://10.77.0.42:8443` through the [tunnel](../workflow.md#reach-the-lab), and sign in as `opc`, after the command above: single sign-on only works through the lab host's address.
 
 ---
 
