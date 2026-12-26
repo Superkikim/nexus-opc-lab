@@ -2,6 +2,12 @@
 
 **Result:** the lab host runs Proxmox VE, ready to host virtual machines.
 
+## What it is
+
+Debian is the Linux system of the lab host. Proxmox VE is installed on it: a *hypervisor*, software that divides a computer into virtual machines, and a web interface to manage them. The next steps put every part of the lab in a virtual machine, so the lab host itself runs nothing else.
+
+Why these two: see [Decisions](../decisions.md#debian).
+
 ## Before you start
 
 - [ ] [Step 0](boot.md) is done
@@ -15,7 +21,7 @@ Nothing to run: `./deploy` continues from step 0.
 It asks you to confirm, twice:
 
 1. After the lab host report: press Enter to install Debian, or Ctrl-C to stop.
-2. Only if the disks hold data: it lists them, then you type `ERASE`. The questions are asked by `scripts/ask`, once `confirm.yml` has looked at the disks. They are not recorded: deploy writes your answers in the log instead.
+2. Only if the disks hold data: it lists them, then you type `ERASE`.
 
 The first question:
 
@@ -36,13 +42,15 @@ The second one, here for an example machine:
 
 Open `https://<lab host address>:8006` in a browser, and accept its certificate: the Proxmox VE login page appears.
 
-The user is `opc`, in the realm **Linux PAM**. Its password is the entry **Proxmox VE** of [the vault](../workflow.md#passwords-and-keys).
+The user is `opc`. For the realm, which says where the account is kept, choose **Linux PAM**: the accounts of Debian itself. The password is the entry **Proxmox VE** of [the vault](../workflow.md#passwords-and-keys). After step 3, you can use [single sign-on](identity.md) instead.
 
 ## How it works
 
-1. Ansible reads the lab host's description, saved in step 0.
+Ansible does this step. It is a tool that connects to a computer over SSH, and brings it to the state described in a file, a *playbook*.
+
+1. Ansible reads the lab host's description, saved in step 0, and looks at the disks. `scripts/ask` asks you to confirm: your answers are written in the log.
 2. It selects two SSDs of 500 GB or more, NVMe first, then the smallest. With fewer than two, it stops and says why. If there are other SSDs of that size, it asks whether Ceph should use them too.
-3. It [partitions them](../architecture.md#storage), mirrors the system and installs Debian.
+3. It [partitions them](../architecture.md#storage), mirrors the system on both SSDs, and installs Debian.
 4. The lab host restarts on Debian.
 5. Ansible installs Proxmox VE, and the lab host restarts, so that Proxmox VE's services start as they will at every boot, among them the one that starts and stops the virtual machines in order.
 6. Ansible [secures the lab host](../security.md).
