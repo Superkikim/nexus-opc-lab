@@ -2,6 +2,12 @@
 
 **Result:** the lab host runs a temporary system, reachable over SSH. Nothing is written to its disks.
 
+## What it is
+
+A new computer has no system, so your computer has nothing to connect to. [nexus-seed](https://github.com/Superkikim/nexus-seed) solves this: it makes a USB key that starts a small Linux system in the lab host's memory.
+
+This system accepts orders only once you approve the lab host, on its own keyboard, with a code from your phone. That proves that you are in front of the right computer: the next step erases its disks. The key itself holds no secret.
+
 ## Before you start
 
 - [ ] Your computer is ready, with the lab's code: see [Your computer](../getting-started.md#your-computer)
@@ -33,7 +39,7 @@ The lab host's screen shows `APPROVED`. Your computer then shows the **lab host 
 It says:
 
 - Whether the lab host meets the [requirements](../getting-started.md#the-lab-host): CPU cores and level, memory, SSDs, HDDs, virtualization, UEFI and Internet access.
-- The health of its disks, from SMART. A disk with many replaced or any unreadable sectors is to be watched. One that reports itself as failing is shown in red: replace it.
+- The health of its disks, from SMART, what each disk records about its own wear and errors. A disk with many replaced or any unreadable sectors is to be watched. One that reports itself as failing is shown in red: replace it.
 
 It is saved as `lab-host-report.md` in the [data directory](../workflow.md#where-your-data-goes).
 
@@ -58,7 +64,7 @@ If `./deploy` stops, run it again: see [If it stops](../workflow.md#if-it-stops)
 
 ## How it works
 
-This step runs [nexus-seed](https://github.com/Superkikim/nexus-seed). Once the lab host is approved, it saves the lab host's description (address, disks, network cards) as `receiver/approved.json` in the [data directory](../workflow.md#where-your-data-goes), then stops. The next step reads that file.
+Once the lab host is approved, nexus-seed saves the lab host's description (address, disks, network cards) as `receiver/approved.json` in the [data directory](../workflow.md#where-your-data-goes), then stops. The next step reads that file.
 
 ---
 
