@@ -1,6 +1,23 @@
 # Workflow
 
-One command, `./deploy`, builds the lab on one lab host, from bare metal to Kubernetes. To start, follow [Getting started](getting-started.md); this page has the details.
+How to use `./deploy` once you know the lab: follow a run, find out why it stopped, run it again, update the lab, reach it, find its passwords. To install the lab for the first time, follow [Getting started](getting-started.md).
+
+| You want to | See |
+|---|---|
+| Know what a run does | [What a run does](#what-a-run-does) |
+| Read what it shows | [What it shows](#what-it-shows), [The log and the page](#the-log-and-the-page) |
+| Repair a run that stopped | [If it stops](#if-it-stops) |
+| Continue, apply a change, or start over | [Run it again](#run-it-again) |
+| Get a newer version of the lab | [Update an installed lab](#update-an-installed-lab) |
+| Open a page or run a command | [Reach the lab](#reach-the-lab) |
+| Find a password | [Passwords and keys](#passwords-and-keys) |
+| Know what to keep, and where it is | [Where your data goes](#where-your-data-goes) |
+
+To turn the lab off and on, see [Power off and on](power.md).
+
+## What a run does
+
+You boot and approve the lab host. `./deploy` does the rest, one layer after the other:
 
 ```mermaid
 flowchart TD
@@ -20,29 +37,21 @@ flowchart TD
     C2 --> D
 ```
 
-## Steps
+Booting the lab host is step 0, and each automatic box is a step too: [each has its page](../README.md#the-steps). A first run takes a bit over an hour, mostly for OpenStack, Ceph and Kubernetes.
 
-| Step | What happens | Result |
-|---|---|---|
-| 0 | [Boot the lab host](steps/boot.md) | The lab host is reachable over SSH |
-| 1 | [Install Debian and Proxmox VE](steps/debian-proxmox.md) | The Proxmox VE web interface answers |
-| 2 | [Create the virtual machines](steps/virtual-machines.md) | Servers for Ceph and OpenStack |
-| 3 | [Install single sign-on](steps/identity.md) | One account for every web interface |
-| 4 | [Install Ceph](steps/ceph.md) | Storage |
-| 5 | [Install OpenStack](steps/openstack.md) | A private cloud |
-| 6 | [Install monitoring](steps/monitoring.md) | One page shows how the lab is doing |
-| 7 | [Install Kubernetes](steps/kubernetes.md) | Applications can be deployed |
-
-## What it asks you
+### What it asks you
 
 If a lab is already installed, it first asks [what to do with it](#run-it-again).
 
 1. The first time only: which USB key to erase, then to scan a QR code with your authenticator app. See [step 0](steps/boot.md).
 2. On the lab host: the code from your app.
 3. After the lab host report: Enter to install Debian.
-4. Only if there are additional SSDs: whether Ceph should use them. Then, only if the disks to use hold data: it lists them, then you type `ERASE`. A question is framed, in color, and waits after `>`. Your answers are written in the log.
+4. Only if there are additional SSDs: whether Ceph should use them.
+5. Only if the disks to use hold data: it lists them, then you type `ERASE`.
 
-After the confirmation, nothing is asked until the end. A first run takes a bit over an hour, mostly for OpenStack, Ceph and Kubernetes.
+A question is framed, in color, and waits after `>`. Your answers are written in the log.
+
+After the confirmation, nothing is asked until the end.
 
 ## What it shows
 
@@ -104,6 +113,10 @@ It then opens the **page of the run** in your browser. To open the page of a run
 
 It lists the runs, and opens the one you choose: the last one by default. No lab is needed.
 
+### Waits and downloads
+
+A wait shows the stage it is at, such as `Keycloak 2/3`. If it fails, the message names the stage and shows the logs of what is stuck. A download that fails is tried again.
+
 ## The log and the page
 
 Everything `./deploy` shows, from step 1, is also kept: in `logs`, in the [data directory](#where-your-data-goes). Each run has its own folder, which says how it ended:
@@ -133,39 +146,6 @@ The page is one file: it has its data inside, needs no server, and works offline
 None of these files holds a password, but they hold your network's addresses: they stay in the data directory, which Git ignores.
 
 The USB key's step is not in them: it shows a QR code. Neither is what you are asked before the installation, the disks to erase: deploy writes your answers at the top of the log, as the first lines of step 1.
-
-## Reach the lab
-
-The lab's web pages are on the lab host's own address, each on its own port. **Nothing is added on your computer:** open them in a browser, and accept their certificates, which are the lab's own.
-
-| Page | Address | Account |
-|---|---|---|
-| Grafana | `https://<lab host address>:7140` | `opc` |
-| Kubernetes (Headlamp) | `https://<lab host address>:7145` | `labadmin` |
-| OpenStack | `https://<lab host address>:7141` | `admin` |
-| Ceph | `https://<lab host address>:8443` | `opc` |
-| Proxmox VE | `https://<lab host address>:8006` | `opc` |
-| Keycloak | `https://<lab host address>:7143/admin/lab/console/` | `labadmin` |
-
-Every page accepts `labadmin`, through [single sign-on](steps/identity.md). The other accounts above are for the day it is down.
-
-The report gives these addresses, with the lab host's own, and the entry of [the vault](#passwords-and-keys) that holds each password. SSH to the virtual machines goes through the lab host: see [Security](security.md#access).
-
-Some things are not reachable this way: the command lines and APIs of OpenStack and Kubernetes from your computer, the console of an instance, and what runs in the instances. For these, open a tunnel through the lab host, which only lasts as long as the command runs:
-
-```sh
-ssh -F deploy_data/lab/ssh/config -D 1080 -N <lab host address>
-```
-
-Then tell the application to use `localhost:1080` as a SOCKS proxy: a browser, or `https_proxy=socks5h://localhost:1080` for a command.
-
-## Turn it off and on
-
-Press the lab host's power button, once. The lab shuts down in order. Press it again to start it: everything comes back by itself. See [Power off and on](power.md).
-
-## Waits and downloads
-
-A wait shows the stage it is at, such as `Keycloak 2/3`. If it fails, the message names the stage and shows the logs of what is stuck. A download that fails is tried again.
 
 ## If it stops
 
@@ -234,6 +214,28 @@ Choose [Continue](#run-it-again). It adds what is new, and keeps the lab host an
 
 Installing OpenStack's services again is a full Kolla-Ansible run: it takes a while.
 
+## Reach the lab
+
+The lab's web pages are on the lab host's own address, each on its own port. **Nothing is added on your computer:** open them in a browser, and accept their certificates, which are the lab's own.
+
+[Getting started](getting-started.md#5-sign-in) lists the addresses, and `./deploy` shows them when it ends. Every page accepts `labadmin`, through [single sign-on](steps/identity.md). For the day it is down, each service keeps [another account](steps/identity.md#get-in-without-single-sign-on).
+
+SSH to the virtual machines goes through the lab host. Use their name, such as `ceph1`:
+
+```sh
+ssh -F deploy_data/lab/ssh/config ceph1
+```
+
+### The tunnel, for the rest
+
+Some things are not reachable this way: the command lines and APIs of OpenStack and Kubernetes from your computer, the console of an instance, and what runs in the instances. For these, open a *tunnel*: SSH carries the connections of an application to the lab host, which makes them from inside the lab. It lasts as long as this command runs:
+
+```sh
+ssh -F deploy_data/lab/ssh/config -D 1080 -N <lab host address>
+```
+
+Then tell the application to send its connections there, to the *SOCKS proxy* `localhost:1080`. A browser has a setting for it. For a command, use `https_proxy=socks5h://localhost:1080`.
+
 ## Passwords and keys
 
 `./deploy` puts every password and key of the lab in one **vault**, a KeePass database: `vault.kdbx`, in the [data directory](#where-your-data-goes). Open it with [KeePassXC](https://keepassxc.org/download/) ([Windows](https://keepassxc.org/download/#windows), [Linux](https://keepassxc.org/download/#linux), [macOS](https://keepassxc.org/download/#mac)).
@@ -274,4 +276,4 @@ Then use this path instead of `deploy_data/lab` in the commands of this document
 
 ---
 
-Next: [Boot the lab host](steps/boot.md)
+Next: [Power off and on](power.md)

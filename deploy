@@ -29,7 +29,7 @@ readonly LOG=/var/log/lab-install.log
 # A mark on the lab host while it restarts: it disappears with the restart.
 readonly RESTART_MARK=/run/lab-restarting
 
-# The steps of the installation, numbered as in docs/workflow.md.
+# The steps of the installation, numbered as in README.md.
 readonly LAST_STEP=7
 
 # The lab host's name, unless --name gives another one.
