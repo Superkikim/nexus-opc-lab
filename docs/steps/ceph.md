@@ -65,7 +65,7 @@ To see Ceph handle a failure:
 1. Stop `ceph3` in Proxmox VE, then run the check again. It shows `HEALTH_WARN`: some data is *degraded*, with one copy missing. The storage still works.
 2. Start `ceph3` again. Ceph catches up, and returns to `HEALTH_OK`.
 
-With three HDDs, Ceph has nowhere else to make the missing copy. With four or more, it makes it again on the others, by itself.
+With three HDDs, Ceph has nowhere else to make the missing copy. With four or more, it makes the one of `standard` again by itself, on another virtual machine. For `fast`, that takes a third one with an SSD: see [When does Ceph repair itself?](../decisions.md#when-does-ceph-repair-itself)
 
 ---
 
