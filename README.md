@@ -1,18 +1,27 @@
 # nexus-opc-lab
 
-**Nexus Open Private Cloud lab**: a private cloud on a single physical lab host, built only with open source software.
+**Nexus Open Private Cloud lab**: build a private cloud on a single computer, with open source software only, and learn how it works.
 
-One command, `./deploy`, goes from bare metal to a Kubernetes cluster ready to run applications.
+A private cloud gives people computers, networks and disks on request, as a public cloud does, but on hardware you own. One command, `./deploy`, installs all of it on an empty computer, up to Kubernetes, which runs your applications.
 
 ![Architecture](docs/architecture.svg)
 
 ## Before you start
 
-You need:
+**1. A computer to dedicate to the lab,** called the *lab host*. **The disks the lab uses are erased.**
 
-- **a computer to dedicate to the lab, whose disks are erased:** 8 cores, 96 GB of memory, two SSDs and three hard disks at least
-- your own computer, with macOS or Linux, on the same network
-- a USB key, and an authenticator app on your phone
+| | Minimum | Recommended |
+|---|---|---|
+| Processor | 8 cores | 16 cores |
+| Memory | 96 GB | 128 GB |
+| SSDs | 2, of 500 GB each | Larger ones, or more of them |
+| Hard disks | 3 | |
+
+**2. Your own computer,** with macOS or Linux, on the same network. You run the installation from it.
+
+**3. A USB key** that can be erased, and an authenticator app on your phone.
+
+[What you need](docs/getting-started.md#what-you-need) has the complete list.
 
 The installation takes a bit over an hour, almost all of it without you.
 
