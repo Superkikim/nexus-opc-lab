@@ -2,6 +2,14 @@
 
 **Result:** a private cloud, where you can start virtual machines: *instances*.
 
+## What it is
+
+OpenStack turns servers into a cloud. Until now, someone had to create each virtual machine. With OpenStack, people ask for what they need, in a web page or with a command, and get it: instances, networks, disks. Each group of people works in its own *project*, and does not see the others.
+
+It is not one program but a set of services, each with its own job: see [How it works](#how-it-works). It stores everything in Ceph, from the previous step. Kubernetes, the last step, runs on it.
+
+Why it is installed this way: see [Decisions](../decisions.md#openstack).
+
 ## Before you start
 
 - [ ] [Step 4](ceph.md) is done
@@ -35,25 +43,29 @@ openstack --os-cloud lab service list
 
 | For the instances | Name |
 |---|---|
-| Image | `debian` |
-| Sizes (flavors) | `small`, `medium`, `large` |
+| Image: the system an instance starts from | `debian` |
+| Sizes, called *flavors*: cores, memory and disk | `small`, `medium`, `large` |
 | Network to reach them | `external` |
-| Storage classes of the volumes (types) | `fast`, `standard` (default): see [Ceph](ceph.md#what-is-created) |
+| Storage classes of the volumes (the disks you can add), called *types* | `fast`, `standard` (default): see [Ceph](ceph.md#what-is-created) |
 
 ## First instance
 
 In the web interface, or with the `openstack` command:
 
-1. Create a network and a subnet for your project, and a router with its gateway on the `external` network.
-2. In the `default` security group, allow SSH (TCP port 22) and ping (ICMP).
-3. Import your SSH public key as a key pair.
-4. Start an instance: image `debian`, a size, your network and your key pair.
-5. Give it a floating IP: an address of the `external` network. Then connect: `ssh debian@<floating IP>`.
+1. **A network.** Create a network and a subnet (its range of addresses) for your project. Add a router with its gateway on the `external` network: it links your network to the outside.
+2. **What may come in.** A *security group* is the firewall of an instance. In the one named `default`, allow SSH (TCP port 22) and ping (ICMP).
+3. **Your key.** Import your SSH public key as a key pair.
+4. **The instance.** Start it: image `debian`, a size, your network and your key pair.
+5. **An address to reach it.** Give it a *floating IP*, an address of the `external` network. This network is inside the lab, so connect through the lab host:
+
+   ```sh
+   ssh -F deploy_data/lab/ssh/config -J <lab host address> debian@<floating IP>
+   ```
 
 ## How it works
 
 1. Ansible prepares the controller and the compute node, and gives OpenStack an account in Ceph.
-2. Kolla-Ansible, on the controller, installs OpenStack's services in containers:
+2. Kolla-Ansible, the OpenStack project's own set of playbooks for Ansible, runs on the controller. It installs OpenStack's services in containers:
 
    | Service | Role | Runs on |
    |---|---|---|
@@ -65,9 +77,9 @@ In the web interface, or with the `openstack` command:
    | Octavia | Load balancers | `controller` |
    | Horizon | Web interface | `controller` |
 
-   Neutron uses OVN (Open Virtual Network): part of it runs on `compute`, next to the instances.
+   Neutron makes the networks with OVN (Open Virtual Network): part of it runs on `compute`, next to the instances.
 
-   Octavia uses its OVN driver: a load balancer is made of network rules, not of a virtual machine. It handles TCP and UDP, not HTTP. [Kubernetes](kubernetes.md) uses it.
+   A load balancer is one address that shares the traffic between several servers. Octavia makes them with OVN too: a load balancer is made of network rules, not of a virtual machine. It handles TCP and UDP, not HTTP. [Kubernetes](kubernetes.md) uses it.
 
 3. Ansible creates what the instances need, and the [groups of single sign-on](identity.md#add-a-person), with their roles in the `admin` project.
 
