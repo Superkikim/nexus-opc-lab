@@ -2,6 +2,14 @@
 
 **Result:** one account, `labadmin`, administers every web interface, and you can add others.
 
+## What it is
+
+Proxmox VE, Ceph, OpenStack, Kubernetes and Grafana each have a web page, and each could have its own accounts and passwords. With *single sign-on*, one service holds the accounts of people, and the others ask it who you are. Here, this service is Keycloak.
+
+It is installed before Ceph, OpenStack, the monitoring and Kubernetes: each one is set up for it when it is installed.
+
+Why Keycloak: see [Decisions](../decisions.md#single-sign-on).
+
 ## Before you start
 
 - [ ] [Step 2](virtual-machines.md) is done
@@ -14,16 +22,17 @@ If it stops, run it again: it continues where it stopped.
 
 ## Check
 
-The password of `labadmin` is the first entry of [the vault](../workflow.md#passwords-and-keys).
+Open Keycloak's page: its address is with [the others](../getting-started.md#5-sign-in). Sign in as `labadmin`, whose password is the first entry of [the vault](../workflow.md#passwords-and-keys). You see the accounts and the groups of the lab.
+
+The other pages accept this account too, once their step is done:
 
 | Page | How to sign in |
 |---|---|
-| Grafana, `https://<lab host address>:7140` | **Sign in with single sign-on** |
-| Headlamp (Kubernetes), `https://<lab host address>:7145` | **Sign in** |
-| OpenStack, `https://<lab host address>:7141` | Choose **Single sign-on** |
-| Ceph, `https://<lab host address>:8443` | It sends you to Keycloak by itself |
-| Proxmox VE, `https://<lab host address>:8006` | Choose the realm **sso**, then log in |
-| Keycloak, `https://<lab host address>:7143/admin/lab/console/` | To manage the accounts |
+| Grafana | **Sign in with single sign-on** |
+| Headlamp (Kubernetes) | **Sign in** |
+| OpenStack | Choose **Single sign-on** |
+| Ceph | It sends you to Keycloak by itself |
+| Proxmox VE | Choose the realm **sso**, then log in |
 
 The browser warns about each certificate: accept it. OpenStack also sends you through port 7144, with a certificate to accept.
 
@@ -32,7 +41,7 @@ The browser warns about each certificate: accept it. OpenStack also sends you th
 In Keycloak's console:
 
 1. *Users > Add user*: fill in the name and the email, then give a password in *Credentials*.
-2. *Groups > Join group*: choose one.
+2. *Groups > Join group*: choose one. The group gives the rights of the person, in every service:
 
 | Group | Proxmox VE | OpenStack | Grafana | Kubernetes | Keycloak |
 |---|---|---|---|---|---|
@@ -56,33 +65,42 @@ If Keycloak is down, every service keeps its own account. Their passwords are in
 | Grafana | Its login form, user `opc` |
 | Kubernetes | Its administrator's file, `kubeconfig`: see [Kubernetes](kubernetes.md#the-administrator-without-single-sign-on) |
 | OpenStack | **Keystone Credentials**, user `admin` |
-| Ceph | Its form is off with single sign-on. Turn it back, then use `opc`: `ssh -F deploy_data/lab/ssh/config ceph1 sudo ceph dashboard sso disable`. The next `./deploy` turns single sign-on on again. |
+| Ceph | Its form is off with single sign-on. Turn it back on, then use `opc`: `ssh -F deploy_data/lab/ssh/config ceph1 sudo ceph dashboard sso disable`. The next `./deploy` turns single sign-on on again. |
 | Proxmox VE | Realm **Linux PAM**, user `opc` |
 
 ## How it works
 
-Keycloak gives its metrics, and counts the logins and their failures, on port 9000 of its virtual machine, which only the monitoring can read.
+When you open a page, the service sends your browser to Keycloak. Keycloak checks your password, and sends you back with your name and your groups. The service never sees your password.
+
+For this, both sides must speak the same language. Ceph speaks SAML; the others, OpenID Connect, a more recent one.
 
 Keycloak and its database, PostgreSQL, run in containers in the `identity` virtual machine.
 
 1. Ansible installs them.
-2. It creates the realm `lab`, its two groups, `labadmin`, and one client per service: what allows the service to ask Keycloak who someone is.
+2. It creates in Keycloak:
+   - the *realm* `lab`, a separate set of accounts
+   - its two groups, and `labadmin`
+   - one *client* per service, which allows the service to ask Keycloak who someone is
 3. It tells Proxmox VE to use Keycloak, and gives its groups their roles. The other services are set up when they are installed.
 
-A service sends your browser to Keycloak, which checks your password, and sends you back with your name and your groups. The service never sees your password. Ceph speaks SAML; the others, OpenID Connect.
-
-Two sets of addresses:
+### Its addresses
 
 | Who | Where it reaches Keycloak |
 |---|---|
 | Your browser | The lab host's address, port 7143 |
 | The lab's servers (Grafana, Keystone, Kubernetes) | Keycloak's own address inside the lab: nothing leaves the lab |
 
-Keycloak gives each its own endpoints (`hostname-backchannel-dynamic`). Ceph needs no direct call: its sign-in goes through your browser only. Proxmox VE, which runs on the lab host, is the exception: it accepts one address only, so the lab host passes its own address on to Keycloak.
+Keycloak gives each its own endpoints (`hostname-backchannel-dynamic`). Two services differ:
 
-The password of `labadmin` is set once: change it in Keycloak if you wish, then change it in the vault too.
+- **Ceph** needs no direct call: its sign-in goes through your browser only.
+- **Proxmox VE**, which runs on the lab host, accepts one address only, so the lab host passes its own address on to Keycloak.
 
-Keycloak is reached at the lab host's address. If you change it with `--ip`, run `./deploy`: certificates are made again, and the services follow.
+If you change the lab host's address with `--ip`, run `./deploy`: certificates are made again, and the services follow.
+
+### Good to know
+
+- The password of `labadmin` is set once: change it in Keycloak if you wish, then change it in the vault too.
+- Keycloak gives its metrics, and counts the logins and their failures, on port 9000 of its virtual machine, which only the monitoring can read.
 
 ---
 
