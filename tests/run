@@ -376,6 +376,31 @@ def privacy(tree):
 
 
 @check
+def outages(tree):
+    """What fails because of a service of the Internet names it, and nothing else
+    does: see outages.json. The first case also goes through Ansible."""
+    cases, program = json.loads((ROOT / "tests" / "outages.json").read_text()), ROOT / "scripts" / "outage.py"
+
+    def recorded(path):
+        events = [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+        return {event["service"]: event["reason"] for event in events if event["kind"] == "outage"}
+
+    with temporary() as folder:
+        work = Path(folder).resolve()
+        for number, case in enumerate(cases):
+            events = work / ("%d.jsonl" % number)
+            error = command([sys.executable, str(program)], input="\n".join(case["says"]), env={**os.environ, "LAB_EVENTS": str(events)})
+            if error or recorded(events) != case["finds"]:
+                yield "%s: found %s, not %s %s" % (case["what"], recorded(events), case["finds"], error)
+        playbook, events = work / "fails.yml", work / "ansible.jsonl"
+        playbook.write_text(json.dumps([{"hosts": "localhost", "connection": "local", "gather_facts": False, "tasks": [
+            {"name": "Fail", "ansible.builtin.fail": {"msg": "\n".join(cases[0]["says"])}}]}]))
+        lib.ansible(tree, work, ["-i", "localhost,", str(playbook)], stdout="lab", LAB_EVENTS=str(events))
+        if recorded(events) != cases[0]["finds"]:
+            yield "through Ansible: found %s, not %s" % (recorded(events), cases[0]["finds"])
+
+
+@check
 def simulate(tree):
     """The real deploy, from start to end, without a lab: see tests/simulate."""
     program = tree.root / "tests" / "simulate"

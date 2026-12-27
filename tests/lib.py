@@ -274,7 +274,7 @@ def fixtures(tree, work, step=None):
     return extra
 
 
-def ansible(tree, work, arguments, stdout="default"):
+def ansible(tree, work, arguments, stdout="default", **variables):
     env = dict(os.environ, ANSIBLE_HOME=str(work / "ansible-home"), ANSIBLE_STDOUT_CALLBACK=stdout,
                ANSIBLE_FORCE_COLOR="0", ANSIBLE_NOCOLOR="1", PYTHONWARNINGS="ignore",
                ANSIBLE_LOCAL_TEMP=str(work / "tmp"), ANSIBLE_REMOTE_TEMP=str(work / "tmp"))
@@ -286,6 +286,7 @@ def ansible(tree, work, arguments, stdout="default"):
                       if path.suffix == ".py" and ("filter_plugins" in path.parts or path.parent.name == "filter")})
     if filters:
         env["ANSIBLE_FILTER_PLUGINS"] = os.pathsep.join(filters)
+    env.update(variables)
     return subprocess.run([str(venv() / "ansible-playbook")] + arguments, env=env, cwd=str(work),
                           capture_output=True, text=True)
 

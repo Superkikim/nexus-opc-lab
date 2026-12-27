@@ -22,6 +22,8 @@ since 1970) and its "kind":
     note     message            something worth reading, such as how long a wait took
     warning  message            a warning of Ansible
     error    message            what stopped deploy itself
+    outage   service, reason    a service of the Internet that did not answer as it
+                                should, when something failed: see outage.py
     lab_host verdict, requirements
                                 what the report of the lab host says: see
                                 steps/0-boot/files/lab-host-report
@@ -70,7 +72,7 @@ def steps(found):
         if event["kind"] == "step":
             if not steps or steps[-1]["name"] != event["name"]:
                 steps.append({"name": event["name"], "number": event["number"], "start": event["time"],
-                              "changes": 0, "tools": {}, "tasks": 0, "failures": [], "warnings": []})
+                              "changes": 0, "tools": {}, "tasks": 0, "failures": [], "warnings": [], "outages": {}})
         elif not steps:
             continue
         elif event["kind"] == "task":
@@ -85,6 +87,8 @@ def steps(found):
                 steps[-1]["failures"].append(failure(event))
         elif event["kind"] == "error":
             steps[-1]["failures"].append(event["message"])
+        elif event["kind"] == "outage":
+            steps[-1]["outages"][event["service"]] = event["reason"]
         elif event["kind"] == "warning":
             steps[-1]["warnings"].append(event["message"])
     return steps
@@ -112,6 +116,16 @@ def failure(event):
     if event["message"]:
         text += ": " + " ".join(event["message"].split())
     return text
+
+
+def outage_lines(services):
+    """What to do when services of the Internet did not answer: {name: reason}."""
+    if not services:
+        return []
+    one = len(services) == 1
+    return ["%s, on the Internet, did not answer as it should: %s." % item for item in services.items()] + [
+        "Before you run ./deploy again, check on the Internet that %s available. If %s, check your Internet connection."
+        % (("this service is", "it is") if one else ("these services are", "they are"))]
 
 
 def first_line(message):

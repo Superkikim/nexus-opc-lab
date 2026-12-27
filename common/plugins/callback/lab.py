@@ -9,9 +9,15 @@ the file named by LAB_EVENTS: nothing is left out of it, shown or not.
 
 import json
 import os
+import sys
 import time
+from pathlib import Path
 
 from ansible.plugins.callback.default import CallbackModule as Default
+
+# What recognizes the services of the Internet that do not answer.
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
+import outage  # noqa: E402
 
 DOCUMENTATION = """
 name: lab
@@ -91,6 +97,9 @@ class CallbackModule(Default):
         if status in ("failed", "ignored", "unreachable"):
             message = str(result.result.get("msg") or result.result.get("stderr") or "")[:MESSAGE]
         self.record("result", status=status, host=result.host.get_name(), task=result.task.get_name().strip(), message=message)
+        if status == "failed":
+            for service, reason in outage.find(outage.said_by(result.result)).items():
+                self.record("outage", service=service, reason=reason)
         # How long each stage of a wait took: see templates/watch.sh.j2.
         for line in str(result.result.get("stderr") or "").splitlines():
             if status in ("ok", "changed") and line.startswith("Stages of "):

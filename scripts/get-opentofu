@@ -37,8 +37,8 @@ esac
 printf 'Installing OpenTofu...\n'
 mkdir -p "$folder"
 archive="$folder/opentofu.tar.gz"
-curl -fsSL -o "$archive" "https://github.com/opentofu/opentofu/releases/download/v$version/tofu_${version}_$platform.tar.gz" ||
-    die "cannot download OpenTofu."
+url="https://github.com/opentofu/opentofu/releases/download/v$version/tofu_${version}_$platform.tar.gz"
+curl -fsSL -o "$archive" "$url" || die "cannot download $url"
 python3 - "$archive" "$checksum" <<'EOF' || die "the downloaded file is not the expected one."
 import hashlib, sys
 sys.exit(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest() != sys.argv[2])

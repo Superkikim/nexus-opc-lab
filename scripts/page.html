@@ -316,7 +316,7 @@ function situation() {
     const more = data.errors.length - 3;
     return { kind: "bad", badge: data.result, sign: "✕", title: "Failed" + where,
       failures: data.errors.length ? data.errors.slice(0, 3) : ["The terminal says why."],
-      lines: [more > 0 ? "And " + more + " more: see the Report." : null, nothing, again] };
+      lines: [more > 0 ? "And " + more + " more: see the Report." : null, ...data.outages, nothing, again] };
   }
   return { kind: "warn", badge: data.result, sign: "■",
     title: data.result === "INTERRUPTED" ? "Stopped" + where : "This run did not end", lines: [nothing, again] };
@@ -464,7 +464,7 @@ function report() {
   }));
   const problems = (title, rows) => rows.length
     ? [el("h2", "", title), el("ul", "list", "", ...rows.map((row) => el("li", "", row)))] : [];
-  fill("problems", ...problems("Errors", data.errors),
+  fill("problems", ...problems("Errors", data.errors), ...data.outages.map((line) => el("p", "", line)),
     ...problems("Warnings", data.warnings.map((warning) => warning.step + ": " + warning.message.split("\n")[0])));
 }
 

@@ -38,7 +38,7 @@ import sys
 import time
 import webbrowser
 
-from lablog import annotated, by_tool, date, duration, events, steps
+from lablog import annotated, by_tool, date, duration, events, outage_lines, steps
 
 RESULTS = ("SUCCESS", "FAILED", "INTERRUPTED")
 TEMPLATE = pathlib.Path(__file__).with_name("page.html")
@@ -139,7 +139,7 @@ def steps_of(found, declared, installed, result):
         entry = {"number": number, "name": step.get("name", ""), "doing": step.get("doing", ""), "ready": step.get("ready", ""),
                  "before": number in before, "status": "before" if number in before else "todo",
                  "start": None, "seconds": 0, "duration": "", "tasks": 0, "changes": 0, "by_tool": "-",
-                 "failures": [], "warnings": []}
+                 "failures": [], "warnings": [], "outages": {}}
         this = by_number.get(number)
         if this:
             # deploy only goes to a step once the one before is finished.
@@ -152,7 +152,7 @@ def steps_of(found, declared, installed, result):
                          tasks=this["tasks"], changes=this["changes"], by_tool=by_tool(this), warnings=this["warnings"])
             # What failed, and was repaired by the playbook or let through, is not an error.
             if entry["status"] in ("failed", "stopped"):
-                entry["failures"] = this["failures"]
+                entry.update(failures=this["failures"], outages=this["outages"])
         listed.append(entry)
     return listed
 
@@ -243,6 +243,7 @@ def data_of(run, result):
         "answers": answers,
         "lab_host": lab_host,
         "errors": stopped["failures"] if stopped else errors if result not in (None, "SUCCESS") else [],
+        "outages": outage_lines(stopped["outages"]) if stopped else [],
         "warnings": [{"step": step["name"], "message": warning} for step in listed for warning in step["warnings"]],
         "pages": pages_of(services, declared, listed, sso_user, result),
         "vault": {

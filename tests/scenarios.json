@@ -52,6 +52,11 @@
        {"answers": ["install", "erase"], "fail": "debian.yml", "status": 2, "result": "FAILED",
         "playbooks": "install", "until": "debian.yml", "done": 0},
        {"answers": ["install", "erase"], "status": 0, "result": "SUCCESS", "playbooks": "install"}]},
+    {"name": "a service of the Internet that does not answer OpenTofu, then continued",
+     "runs": [
+       {"answers": ["install", "erase"], "outage": "registry.opentofu.org", "status": 1, "result": "FAILED",
+        "playbooks": "install", "until": "vms-prepare.yml", "done": 1},
+       {"answers": ["continue"], "status": 0, "result": "SUCCESS", "playbooks": "continue"}]},
     {"name": "Ctrl-C in OpenStack, then continued",
      "runs": [
        {"answers": ["install", "erase"], "interrupt": "openstack.yml", "status": 130, "result": "INTERRUPTED",

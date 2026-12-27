@@ -18,9 +18,10 @@ as deploy saved them in SERVICES_FILE. Python 3 standard library only.
 
 import json
 import sys
+import textwrap
 import time
 
-from lablog import by_tool, date, duration, events, first_line, steps
+from lablog import by_tool, date, duration, events, first_line, outage_lines, steps
 
 WIDTH = 78
 
@@ -97,6 +98,10 @@ def main():
     if result == "FAILED":
         lines += ["", "  Failed in: " + done[-1]["name"]]
         lines += ["  - " + failure for failure in failures] or ["  See the messages above."]
+        outages = outage_lines(done[-1]["outages"])
+        lines += [""] * bool(outages)
+        for line in outages:
+            lines += textwrap.wrap(line, WIDTH, initial_indent="  ", subsequent_indent="  ")
     if not succeeded:
         lines += ["", "  Run ./deploy again: it continues where it stopped."]
     if details:

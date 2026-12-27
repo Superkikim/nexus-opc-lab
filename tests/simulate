@@ -71,6 +71,9 @@ def prepare(sim):
     (tools / "opentofu" / "version").write_text(version + "\n")
     script(repo / "nexus-seed" / "nexus-seed", stub % "nexus-seed")
     (sim / "home").mkdir()
+    # Nothing is downloaded: no need to wait long between two tries.
+    settings = repo / "scripts" / "lib" / "settings.sh"
+    settings.write_text(re.sub(r"(?<=DOWNLOAD_PAUSE=)\d+", "0", settings.read_text()))
     return repo
 
 
@@ -348,7 +351,7 @@ def check_killed(sim, repo, run, data, status, group, kept_lab):
             shutil.rmtree(item["path"], ignore_errors=True)
 
 
-def check(sim, repo, run, data, status, group, kept_lab):
+def check(sim, repo, run, data, status, output, group, kept_lab):
     """What is wrong after a run. kept_lab is what the runs before left."""
     found = records(sim)
     if status != run["status"]:
@@ -373,6 +376,10 @@ def check(sim, repo, run, data, status, group, kept_lab):
 
     lab = repo / "deploy_data" / "lab"
     logs = lab / "logs"
+    # The service of the Internet that did not answer: in the report, and on the page.
+    lines = [] if run.get("no_live_page") else state_of(logs / "live.js")["outages"]
+    if bool(lines) != ("outage" in run) or any(line not in output for line in lines) or not " ".join(lines).startswith(run.get("outage", "")):
+        yield "the page says of the Internet: %s, not %s, or the report does not" % (lines, run.get("outage"))
     yield from check_peek(sim, run)
     # The steps installed: all of them after a success.
     numbers = sorted(int(path.name.split("-")[0]) for path in (repo / "steps").iterdir())
@@ -414,7 +421,8 @@ def scenario(spec, data, verbose):
                 time.sleep(1)
             status, output, group = deploy(sim, repo, run, data["answers"])
             checked = check_killed if "kill" in run else check
-            problems = list(checked(sim, repo, run, data, status, group, lab))
+            said = [] if "kill" in run else [" ".join(output.split())]
+            problems = list(checked(sim, repo, run, data, status, *said, group, lab))
             if verbose:
                 print(output)
             if problems:

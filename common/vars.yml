@@ -252,8 +252,8 @@ log_task: |
   retry() {
       local try=1
       until "$@"; do
-          [ "$try" -lt {{ download_tries }} ] || return 1
           echo "Failed, try $try of {{ download_tries }}: $*"
+          [ "$try" -lt {{ download_tries }} ] || return 1
           try=$((try + 1))
           sleep {{ download_pause }}
       done

@@ -168,6 +168,8 @@ def ansible_playbook(arguments):
 def tofu(arguments):
     words = [argument for argument in arguments if not argument.startswith("-chdir=")]
     record("tofu", command=words[0])
+    if words[0] == "init" and "outage" in plan():
+        sys.exit("could not connect to %s: dial tcp 192.0.2.1:443: i/o timeout" % plan()["outage"])
     if words[0] == "apply":
         if "openstack" in os.environ.get("OS_AUTH_TYPE", ""):
             for node in NODES:

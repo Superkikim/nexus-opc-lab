@@ -134,7 +134,18 @@ It lists the runs, and opens the one you choose: the last one by default. No lab
 
 ### Waits and downloads
 
-A wait shows the stage it is at, such as `Keycloak 2/4`. If it fails, the message names the stage and shows the logs of what is stuck. A download that fails is tried again.
+A wait shows the stage it is at, such as `Keycloak 2/4`. If it fails, the message names the stage and shows the logs of what is stuck. A download that fails is tried again, five times in all.
+
+If a service of the Internet still does not answer, the report and the page name it, with what it said:
+
+```
+  galaxy.ansible.com, on the Internet, did not answer as it should: HTTP 503,
+  Service Unavailable.
+  Before you run ./deploy again, check on the Internet that this service is
+  available. If it is, check your Internet connection.
+```
+
+The lab is not the cause then, and running `./deploy` again before the service is back stops at the same place. Many services have a status page: search for the name of the service with “status”.
 
 ## The log and the pages
 
@@ -177,6 +188,7 @@ Run `./deploy` again: it continues where it stopped. You can find the choices it
 To find out why it stopped:
 
 - The page in your browser and the report in the terminal name the step and the task that failed. You can find an example of the report in [“The terminal” section](#the-terminal).
+- If they name a service of the Internet, the lab only waits for it. You can find what to do in the [“Waits and downloads” section](#waits-and-downloads).
 - Ansible shows the error, above the report. It is also in the [log](#the-log-and-the-pages). For a long task, `./deploy` also shows the last lines of its log.
 - The full log of the long tasks is `/var/log/lab-install.log`, on the server that ran the task: the lab host or a virtual machine. Only root reads it. For example, on `ceph1`:
 

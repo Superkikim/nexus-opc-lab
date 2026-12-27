@@ -32,15 +32,20 @@ event() {
 }
 
 # Run a command, again if it fails: see DOWNLOAD_TRIES. A first argument
-# "--tries N" gives another number.
+# "--tries N" gives another number. What the last try says tells which service of the
+# Internet did not answer, if that is why: see scripts/outage.py.
 retry() {
-    local try=1 tries=$DOWNLOAD_TRIES
+    local try=1 tries=$DOWNLOAD_TRIES said=""
     if [ "$1" = --tries ]; then
         tries=$2
         shift 2
     fi
-    until "$@"; do
-        [ "$try" -lt "$tries" ] || return 1
+    # Its errors are shown, and kept.
+    until { said="$("$@" 2>&1 >&3 | tee /dev/stderr)"; } 3>&1; do
+        if [ "$try" -ge "$tries" ]; then
+            python3 scripts/outage.py <<<"$said" || true
+            return 1
+        fi
         try=$((try + 1))
         printf 'It failed: try %s of %s in %s seconds.\n' "$try" "$tries" "$DOWNLOAD_PAUSE"
         sleep "$DOWNLOAD_PAUSE"
