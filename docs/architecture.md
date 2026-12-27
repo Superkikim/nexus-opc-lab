@@ -29,7 +29,7 @@ From the bottom up:
 | **Debian** | A Linux system | The system of the lab host |
 | **Proxmox VE** | A *hypervisor*: software that runs virtual machines | Divides the lab host into virtual machines |
 | **Virtual machines** | The servers of the lab | They play the part of the physical servers of a larger installation. Each has one role: you can find them in the [“What is created” section of Virtual machines](steps/virtual-machines.md#what-is-created) |
-| **Ceph** | Storage that joins the disks of several servers, and keeps several copies of the data | Holds the disks and images of the cloud |
+| **Ceph** | Software that joins the disks of several servers into one storage, with the speed and redundancy required | Holds the disks and images of the cloud |
 | **OpenStack** | Software that turns servers into a cloud | Makes instances, networks and disks on request. Each group of people works in its own project, isolated from the others |
 | **Kubernetes** | Software that runs applications in *containers* (programs packed with everything they need) on several machines | Runs on instances of OpenStack |
 

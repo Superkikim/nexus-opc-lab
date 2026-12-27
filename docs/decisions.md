@@ -12,7 +12,7 @@ The layers, from the bottom up:
 | [Debian](#debian) | The system of the lab host |
 | [Proxmox VE](#proxmox-ve-and-the-virtual-machines) | Divides the lab host into virtual machines |
 | [Network](#network) | Connects them to each other, to the Internet and to you |
-| [Ceph](#ceph) | Stores the data, in several copies |
+| [Ceph](#ceph) | Data storage that balances speed and redundancy as required |
 | [OpenStack](#openstack) | The cloud: makes instances, networks and disks on request |
 | [Kubernetes](#kubernetes) | Runs applications on instances of the cloud |
 

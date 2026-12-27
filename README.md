@@ -51,7 +51,7 @@ In reading order. You need no knowledge of the software to begin.
 | 1 | [Debian and Proxmox VE](docs/steps/debian-proxmox.md) | It can run virtual machines |
 | 2 | [Virtual machines](docs/steps/virtual-machines.md) | The servers of the lab |
 | 3 | [Single sign-on](docs/steps/identity.md) | One account for every web page |
-| 4 | [Ceph](docs/steps/ceph.md) | Storage, in several copies |
+| 4 | [Ceph](docs/steps/ceph.md) | Redundant, multi-tier storage |
 | 5 | [OpenStack](docs/steps/openstack.md) | A private cloud |
 | 6 | [Monitoring](docs/steps/monitoring.md) | One page shows how the lab is doing |
 | 7 | [Kubernetes](docs/steps/kubernetes.md) | Applications can run |
