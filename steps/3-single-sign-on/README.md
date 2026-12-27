@@ -6,7 +6,7 @@
 
 Proxmox VE, Ceph, OpenStack, Kubernetes and Grafana each have a web page, and each could have its own accounts and passwords. With *single sign-on*, one service holds the accounts of people, and the others ask it who you are. Here, this service is Keycloak.
 
-It is installed before Ceph, OpenStack, the monitoring and Kubernetes: each one is set up for it when it is installed.
+It is installed before the monitoring, Ceph, OpenStack and Kubernetes: each one plugs itself into it when it is installed.
 
 You can find why the lab uses Keycloak in the [“Single sign-on” section of Decisions](../../docs/decisions.md#single-sign-on).
 
@@ -78,8 +78,10 @@ Keycloak and its database, PostgreSQL, run in containers in the `identity` virtu
 2. It creates in Keycloak:
    - the *realm* `lab`, a separate set of accounts
    - its two groups, and `labadmin`
-   - one *client* per service, which allows the service to ask Keycloak who someone is
-3. It tells Proxmox VE to use Keycloak, and gives its groups their roles. The other services are set up when they are installed.
+   - the *client* of Proxmox VE: a client allows a service to ask Keycloak who someone is
+3. It tells Proxmox VE to use Keycloak, and gives its groups their roles.
+
+Each later step does the same for its own service: it creates its client, then tells the service to use Keycloak. All use the same tasks, [`common/tasks/sso-client.yml`](../../common/tasks/sso-client.yml), which run Keycloak's own command line in its container. In Keycloak's console, *Clients* shows them, one more after each step.
 
 ### Its addresses
 
@@ -97,7 +99,8 @@ If you change the lab host's address with `--ip`, run `./deploy`: certificates a
 
 ### Good to know
 
-- The password of `labadmin` is set once: change it in Keycloak if you wish, then change it in the vault too.
+- The password of `labadmin` is set once: once the lab is deployed, change it in Keycloak if you wish, then change it in the vault too.
+- `./deploy` sets the clients again at each run, with their secrets, addresses and *mappers*, which choose what a service learns about a person. What you change in the client of a service of the lab is lost: use a client of your own.
 - Keycloak gives its metrics, and counts the logins and their failures, on port 9000 of its virtual machine, which only the monitoring can read.
 
 ---

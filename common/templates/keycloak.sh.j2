@@ -1,0 +1,26 @@
+{# Run keycloak_commands in Keycloak's container, signed in as its administrator:
+   see tasks/keycloak.yml. They have:
+     kc        Keycloak's command line, kcadm.sh
+     values    what it finds, one value per line, without quotes. Arguments: what
+               to get, then --fields and a field
+     realm     the realm of the lab
+     input     what came through the standard input
+   A secret is in none of the arguments, which any program can read (ps). #}
+set -euo pipefail
+input=$(cat)
+realm={{ sso_realm }}
+session=/tmp/kcadm.$$.config
+
+kc() {
+    /opt/keycloak/bin/kcadm.sh "$@" --config "$session"
+}
+
+values() {
+    kc get "$@" --format csv --noquotes
+}
+
+trap 'rm -f "$session"' EXIT
+KC_CLI_PASSWORD="$KC_BOOTSTRAP_ADMIN_PASSWORD" kc config credentials --server http://localhost:8080 --realm master \
+    --user "$KC_BOOTSTRAP_ADMIN_USERNAME"
+
+{{ keycloak_commands }}

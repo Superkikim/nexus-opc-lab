@@ -245,6 +245,10 @@ Keycloak is that place: it holds the accounts, and says who signs in. Each accou
 
 **The price:** Ceph does not read the groups. Each person also needs an account there. You can find how to create it in the [“Add a person” section of Single sign-on](../steps/3-single-sign-on/README.md#add-a-person).
 
+### Why does each service bring its own client?
+
+Keycloak answers a service only if it knows it: this is a *client*, with its secret and the addresses of its pages. The step that installs a service creates its client. The step of Keycloak then knows nothing of the services to come, and a new service adds itself without changing it.
+
 ### Why does it have its own virtual machine?
 
 If it shared the one of the monitoring, a disk full of logs would block every login. The accounts are also safer away from a machine that receives data from every server. There is one Keycloak, without a spare: it is a lab.

@@ -1,0 +1,73 @@
+# Let a service use single sign-on: create its client in Keycloak, or update it. A
+# client is a service that asks Keycloak who someone is. Any play can include it,
+# before the service needs it, if it loads the vars.yml of single sign-on.
+#
+# Variables:
+#   identity_vm          name of the single sign-on virtual machine
+#   sso_client           name of the client
+# With OpenID Connect, which most services speak:
+#   sso_client_secret    what the service shows to Keycloak
+#   sso_client_pages     where Keycloak sends browsers back
+#   sso_client_username  (optional) true to also give the name of the person as
+#                        "username", beside the usual "preferred_username"
+# With SAML instead:
+#   sso_client_saml      where Keycloak sends browsers back
+
+- name: Set up the client
+  ansible.builtin.include_tasks: "{{ common }}/tasks/keycloak.yml"
+  vars:
+    keycloak_what: the client {{ sso_client }}
+    keycloak_secret: "{{ sso_client_secret | default('no secret', true) }}"
+    keycloak_input: "{{ {'clientId': sso_client, 'enabled': true} | combine(openid if sso_client_saml is undefined else saml) | to_json }}"
+    # An update replaces the mappers too: what a service receives is only set here.
+    keycloak_commands: |
+      id=$(values clients -r "$realm" -q clientId="{{ sso_client }}" --fields id)
+      if [ -n "$id" ]; then
+          printf '%s\n' "$input" | kc update "clients/$id" -r "$realm" -f -
+      else
+          printf '%s\n' "$input" | kc create clients -r "$realm" -f -
+          echo created
+      fi
+
+    openid:
+      secret: "{{ sso_client_secret }}"
+      redirectUris: "{{ sso_client_pages }}"
+      publicClient: false
+      standardFlowEnabled: true
+      directAccessGrantsEnabled: false
+      attributes: { post.logout.redirect.uris: "+" }
+      protocolMappers: "{{ [groups_mapper] + ([username_mapper] if sso_client_username | default(false) else []) }}"
+    # The service gets the groups of the person.
+    groups_mapper:
+      name: groups
+      protocol: openid-connect
+      protocolMapper: oidc-group-membership-mapper
+      config: { claim.name: groups, full.path: "false", id.token.claim: "true", access.token.claim: "true", userinfo.token.claim: "true" }
+    username_mapper:
+      name: username
+      protocol: openid-connect
+      protocolMapper: oidc-usermodel-attribute-mapper
+      config: { user.attribute: username, claim.name: username, jsonType.label: String, id.token.claim: "true", access.token.claim: "true", userinfo.token.claim: "true" }
+
+    # The service only gets the name of the person: with the default scopes,
+    # Keycloak sends more, which Ceph refuses.
+    saml:
+      protocol: saml
+      redirectUris: ["{{ sso_client_saml }}"]
+      frontchannelLogout: true
+      fullScopeAllowed: false
+      defaultClientScopes: []
+      optionalClientScopes: []
+      attributes:
+        saml.authnstatement: "true"
+        saml.server.signature: "true"
+        saml.client.signature: "false"
+        saml.force.post.binding: "true"
+        saml_name_id_format: username
+        saml_assertion_consumer_url_post: "{{ sso_client_saml }}"
+        saml_single_logout_service_url_redirect: "{{ sso_client_saml }}/logout"
+      protocolMappers:
+        - name: username
+          protocol: saml
+          protocolMapper: saml-user-property-mapper
+          config: { user.attribute: username, attribute.name: username, attribute.nameformat: Basic }

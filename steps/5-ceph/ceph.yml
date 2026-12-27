@@ -321,6 +321,13 @@
         watch_stall: 60
         watch_limit: 180
 
+    # Ceph speaks SAML, where a client is named after an address of the service.
+    - name: Create Ceph's client
+      ansible.builtin.include_tasks: "{{ common }}/tasks/sso-client.yml"
+      vars:
+        sso_client: "{{ ceph_saml_url }}/metadata"
+        sso_client_saml: "{{ ceph_saml_url }}"
+
     # Asked inside the lab. Ceph sends browsers to what it contains: those
     # addresses must be the public ones.
     - name: Read how single sign-on describes itself

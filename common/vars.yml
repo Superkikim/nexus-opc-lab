@@ -108,10 +108,6 @@ sso_issuer: "{{ sso_url }}/realms/{{ sso_realm }}"
 sso_internal_url: "https://{{ vms[identity_vm].address }}{{ '' if sso_port == 443 else ':' ~ sso_port }}"
 sso_internal_issuer: "{{ sso_internal_url }}/realms/{{ sso_realm }}"
 
-# Where Keycloak sends browsers back to Headlamp, and Kubernetes' client there.
-kubernetes_callback_url: "{{ kubernetes_url }}/oidc-callback"
-kubernetes_client: kubernetes
-
 # The lab host's address of the cluster's front door, once it exists: deploy gives
 # the file that holds it.
 kubernetes_gateway: "{{ lookup('file', kubernetes_gateway_file, errors='ignore') | default('', true) }}"

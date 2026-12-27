@@ -10,3 +10,6 @@ ceph_classes:
   fast: { disks: ssd, copies: 2 }
   standard: { disks: hdd, copies: 3 }
 default_class: standard
+
+# Where Ceph's web interface speaks SAML with Keycloak.
+ceph_saml_url: "{{ ceph_url }}/auth/saml2"

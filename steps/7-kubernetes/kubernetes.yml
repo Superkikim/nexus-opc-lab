@@ -459,6 +459,13 @@
       environment: "{{ kube_environment }}"
       changed_when: false
 
+    - name: Create Kubernetes' client in single sign-on
+      ansible.builtin.include_tasks: "{{ common }}/tasks/sso-client.yml"
+      vars:
+        sso_client: "{{ kubernetes_client }}"
+        sso_client_secret: "{{ kubernetes_client_secret }}"
+        sso_client_pages: ["{{ kubernetes_callback_url }}"]
+
     - name: Let Headlamp trust single sign-on
       ansible.builtin.shell: |
         set -o pipefail

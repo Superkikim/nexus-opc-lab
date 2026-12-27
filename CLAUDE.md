@@ -14,10 +14,10 @@ A playbook lists in `vars_files` the `vars.yml` files it reads, and no other.
 
 A service added to `./deploy` (Kubernetes, GitLab, a database console...) is not finished until it uses single sign-on:
 
-- it has its own client in Keycloak, in [`steps/3-single-sign-on/templates/setup.sh`](steps/3-single-sign-on/templates/setup.sh), with its secret in the vault
+- its step creates its own client in Keycloak, before the service needs it, with the shared tasks [`common/tasks/sso-client.yml`](common/tasks/sso-client.yml); the client's secret is one of the `passwords` of the step
 - the groups `lab-admins` and `lab-viewers` give its rights
 - it keeps a local administrator, for the day Keycloak is down
-- if it has a web page, it is in `web_pages`, in [`common/vars.yml`](common/vars.yml)
+- if it has a web page, it is in `web_pages`, in [`common/vars.yml`](common/vars.yml), and in the `pages` of its step
 - its step comes after single sign-on in `deploy`
 - [steps/3-single-sign-on/README.md](steps/3-single-sign-on/README.md) says how to sign in to it
 

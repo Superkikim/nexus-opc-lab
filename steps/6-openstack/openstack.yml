@@ -328,6 +328,16 @@
         fail_msg: "Keycloak gave its token endpoint on another address than {{ sso_internal_url }}: see KC_HOSTNAME_BACKCHANNEL_DYNAMIC in compose.yml of single sign-on."
         quiet: true
 
+    # Between Apache and Keystone, a name with an underscore is lost, such as the
+    # usual "preferred_username".
+    - name: Create OpenStack's client
+      ansible.builtin.include_tasks: "{{ common }}/tasks/sso-client.yml"
+      vars:
+        sso_client: "{{ keystone_client }}"
+        sso_client_secret: "{{ keystone_client_secret }}"
+        sso_client_pages: ["{{ keystone_url }}/redirect_uri"]
+        sso_client_username: true
+
     # --- Access to Ceph ----------------------------------------------------
 
     - name: Create OpenStack's account in Ceph
@@ -378,7 +388,7 @@
       loop:
         # The names of these files are Apache's: the address of single sign-on.
         - { dest: "{{ federation_dir }}/metadata/{{ provider }}.provider", content: "{{ sso_provider | to_json }}" }
-        - { dest: "{{ federation_dir }}/metadata/{{ provider }}.client", content: "{{ {'client_id': 'keystone', 'client_secret': keystone_client_secret} | to_json }}" }
+        - { dest: "{{ federation_dir }}/metadata/{{ provider }}.client", content: "{{ {'client_id': keystone_client, 'client_secret': keystone_client_secret} | to_json }}" }
         - { dest: "{{ federation_dir }}/mapping.json", content: "{{ lookup('template', 'keystone-mapping.json.j2') }}" }
         - { dest: "{{ inventory_file }}", content: "{{ lookup('template', 'kolla-inventory.j2') }}{{ kolla_roles.stdout }}\n" }
         - { dest: /etc/kolla/globals.yml, content: "{{ lookup('template', 'kolla-globals.yml.j2') }}" }

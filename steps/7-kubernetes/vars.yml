@@ -21,6 +21,10 @@ kubernetes_node_ports: { first: 30000, last: 32767 }
 # Seconds a node gives its pods to stop, and among them its own, when it shuts down.
 kubernetes_shutdown: { pods: 60, system: 20 }
 
+# Its client in Keycloak, and where Keycloak sends browsers back to Headlamp.
+kubernetes_client: kubernetes
+kubernetes_callback_url: "{{ kubernetes_url }}/oidc-callback"
+
 # What the nodes' agents show to read the cluster's metrics: its account in
 # Kubernetes, where its token is kept, and the cluster's authority. The cluster's
 # metrics are many: read less often than metrics_interval.

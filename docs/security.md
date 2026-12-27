@@ -71,6 +71,7 @@ Proxmox VE is not updated automatically: choose when, in its web interface or wi
 ### Keycloak
 
 - It slows down who guesses passwords. Its database only answers Keycloak.
+- Each service has its own *client* there, with its own secret: what it shows to ask who signs in. A client only sends browsers back to the pages of its service. It is created by the step that installs the service, so Keycloak only knows the services that exist.
 - `labadmin` administers the accounts of the lab, the realm `lab`. Another account, `admin`, administers Keycloak itself, on the page `/admin/`, which is reachable like the rest. Its password is in the vault.
 - Browsers reach Keycloak on the lab host's address, port 7143. The lab's servers call it on its own address inside the lab. Its certificate covers both. Proxmox VE accepts only the first one: a rule on the lab host passes its calls on to Keycloak.
 - OpenStack and Proxmox VE trust its certificate, which `./deploy` gives them.
