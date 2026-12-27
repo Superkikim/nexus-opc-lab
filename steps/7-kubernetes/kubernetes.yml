@@ -97,7 +97,7 @@
   hosts: "all:!{{ monitoring_vm }}"
   gather_facts: false
   become: true
-  vars_files: [../../common/vars.yml, ../6-monitoring/vars.yml, vars.yml]
+  vars_files: [../../common/vars.yml, ../4-monitoring/vars.yml, vars.yml]
 
   vars:
     cluster: "{{ lookup('file', kubernetes_nodes_file) | from_json }}"
@@ -359,7 +359,7 @@
   hosts: "{{ kubernetes_control_vm }}"
   gather_facts: false
   become: true
-  vars_files: [../../common/vars.yml, ../3-single-sign-on/vars.yml, ../4-ceph/vars.yml, vars.yml]
+  vars_files: [../../common/vars.yml, ../3-single-sign-on/vars.yml, ../5-ceph/vars.yml, vars.yml]
 
   vars:
     cluster: "{{ lookup('file', kubernetes_nodes_file) | from_json }}"
@@ -671,7 +671,7 @@
   hosts: "all:!{{ monitoring_vm }}"
   gather_facts: false
   become: true
-  vars_files: [../../common/vars.yml, ../6-monitoring/vars.yml, vars.yml]
+  vars_files: [../../common/vars.yml, ../4-monitoring/vars.yml, vars.yml]
 
   vars:
     cluster: "{{ lookup('file', kubernetes_nodes_file) | from_json }}"
@@ -694,7 +694,7 @@
   hosts: "{{ monitoring_vm }}"
   gather_facts: false
   become: true
-  vars_files: [../../common/vars.yml, ../6-monitoring/vars.yml]
+  vars_files: [../../common/vars.yml, ../4-monitoring/vars.yml]
 
   tasks:
     - name: Probe Kubernetes' web page too

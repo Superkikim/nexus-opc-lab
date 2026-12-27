@@ -102,4 +102,4 @@ If you change the lab host's address with `--ip`, run `./deploy`: certificates a
 
 ---
 
-Next: [Install Ceph](../4-ceph/README.md)
+Next: [Install monitoring](../4-monitoring/README.md)

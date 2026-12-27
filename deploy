@@ -3,8 +3,8 @@
 # Deploy the lab on one lab host. See docs/workflow.md.
 #
 # Boots the lab host with nexus-seed, installs Debian and Proxmox VE,
-# creates the virtual machines, then installs single sign-on, Ceph, OpenStack,
-# monitoring and Kubernetes.
+# creates the virtual machines, then installs single sign-on, monitoring, Ceph,
+# OpenStack and Kubernetes.
 # The disks of the lab host the lab uses are erased.
 
 set -euo pipefail
@@ -794,21 +794,21 @@ playbook "$lab_ssh" "$ADMIN_USER" 2-virtual-machines/vms.yml "$vms"
 step 3 "Single sign-on"
 playbook "$lab_ssh" "$ADMIN_USER" 3-single-sign-on/identity.yml "$IDENTITY_VM,$address"
 
-# --- Step 4: install Ceph --------------------------------------------------------
+# --- Step 4: install monitoring --------------------------------------------------
 
-step 4 "Ceph"
-playbook "$lab_ssh" "$ADMIN_USER" 4-ceph/ceph.yml "$ceph_vms"
+step 4 "Monitoring"
+playbook "$lab_ssh" "$ADMIN_USER" 4-monitoring/monitoring.yml "$MONITORING_VM,$vms,$address"
 
-# --- Step 5: install OpenStack ---------------------------------------------------
+# --- Step 5: install Ceph --------------------------------------------------------
 
-step 5 "OpenStack"
+step 5 "Ceph"
+playbook "$lab_ssh" "$ADMIN_USER" 5-ceph/ceph.yml "$ceph_vms"
+
+# --- Step 6: install OpenStack ---------------------------------------------------
+
+step 6 "OpenStack"
 mkdir -p "$openstack_dir"
-playbook "$lab_ssh" "$ADMIN_USER" 5-openstack/openstack.yml "$CONTROLLER_VM,$COMPUTE_VM,${ceph_vms%%,*}"
-
-# --- Step 6: install monitoring --------------------------------------------------
-
-step 6 "Monitoring"
-playbook "$lab_ssh" "$ADMIN_USER" 6-monitoring/monitoring.yml "$MONITORING_VM,$vms,$address"
+playbook "$lab_ssh" "$ADMIN_USER" 6-openstack/openstack.yml "$CONTROLLER_VM,$COMPUTE_VM,${ceph_vms%%,*}"
 
 # --- Step 7: install Kubernetes --------------------------------------------------
 

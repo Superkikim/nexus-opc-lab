@@ -175,7 +175,7 @@ When a copy is lost, Ceph makes a new one, if it finds a node that does not have
 - `standard` has three copies, so it needs a fourth node: a fourth hard disk.
 - `fast` has two copies, so it needs a third node with an SSD: an additional SSD.
 
-Otherwise, the storage works with a copy missing until the node is back. You can find how to try it in the [“See it handle a failure” section of Ceph](../steps/4-ceph/README.md#see-it-handle-a-failure).
+Otherwise, the storage works with a copy missing until the node is back. You can find how to try it in the [“See it handle a failure” section of Ceph](../steps/5-ceph/README.md#see-it-handle-a-failure).
 
 ### Why put the journals on the SSDs?
 
@@ -285,7 +285,7 @@ You need it most when something fails. On an instance, it would stop with the cl
 
 The first page of Grafana is a plan of the whole lab, with the state of each part. Every lab host has other disks and other network cards, and Grafana's own drawing tool only places fixed boxes. The plugin draws what the lab host really has.
 
-You can find what it shows in the [“The plan” section of Monitoring](../steps/6-monitoring/README.md#the-plan).
+You can find what it shows in the [“The plan” section of Monitoring](../steps/4-monitoring/README.md#the-plan).
 
 ## Deployment
 

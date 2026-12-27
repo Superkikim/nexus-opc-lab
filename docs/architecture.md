@@ -37,7 +37,7 @@ Three sets of tools serve all the layers:
 
 - **Identity:** Keycloak holds the accounts of people. One account opens every web page of the lab: this is [single sign-on](../steps/3-single-sign-on/README.md).
 - **Automation:** OpenTofu creates the virtual machines and the instances. Ansible installs and configures what runs on them, and the lab host itself.
-- **Monitoring:** Prometheus stores the metrics (numbers over time, such as the memory used), and Loki the logs (the messages of the programs). Grafana shows both, on one page for the whole lab. You can find how to read it in the [“The plan” section of Monitoring](../steps/6-monitoring/README.md#the-plan).
+- **Monitoring:** Prometheus stores the metrics (numbers over time, such as the memory used), and Loki the logs (the messages of the programs). Grafana shows both, on one page for the whole lab. You can find how to read it in the [“The plan” section of Monitoring](../steps/4-monitoring/README.md#the-plan).
 
 ### How the layers work together
 

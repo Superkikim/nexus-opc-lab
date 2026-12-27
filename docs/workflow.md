@@ -29,9 +29,9 @@ flowchart TD
     subgraph auto [Automatic]
         D["Debian and Proxmox VE"] --> E["Virtual machines"]
         E --> S["Single sign-on"]
-        S --> F["Ceph"]
-        F --> G["OpenStack"]
-        G --> H["Monitoring"]
+        S --> F["Monitoring"]
+        F --> G["Ceph"]
+        G --> H["OpenStack"]
         H --> I["Kubernetes"]
     end
     C2 --> D
@@ -55,7 +55,7 @@ After the confirmation, nothing is asked until the end.
 
 ## What it shows
 
-Each step has a title, `STEP 4/7: Ceph` for example. Under it, each title says which tool is working, with that tool's own words: **OpenTofu creates** the virtual machines and the instances of Kubernetes, **Ansible configures** them, and the lab host too.
+Each step has a title, `STEP 5/7: Ceph` for example. Under it, each title says which tool is working, with that tool's own words: **OpenTofu creates** the virtual machines and the instances of Kubernetes, **Ansible configures** them, and the lab host too.
 
 ```
 18:47:38 ANSIBLE TASK [Look for the cluster]
@@ -99,9 +99,9 @@ For example, its beginning:
   Debian and Proxmox VE       10 min   ok       Ansible 45
   Virtual machines             3 min   ok       Ansible 11, OpenTofu 10
   Single sign-on               2 min   ok       Ansible 13
+  Monitoring                   3 min   ok       Ansible 86
   Ceph                         7 min   ok       Ansible 21
   OpenStack                   25 min   ok       Ansible 27
-  Monitoring                   3 min   ok       Ansible 86
   Kubernetes                   9 min   ok       Ansible 71, OpenTofu 31
 ```
 

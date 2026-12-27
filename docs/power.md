@@ -65,7 +65,7 @@ These are the services of OpenStack. MariaDB is its database, RabbitMQ carries t
 | `compute`: the Nova service | | Keystone's and Nova's answers |
 | `monitoring`: OpenStack's exporter | | Keystone's answer |
 
-The waits of OpenStack's containers are `openstack_start`, in [`steps/5-openstack/vars.yml`](../steps/5-openstack/vars.yml).
+The waits of OpenStack's containers are `openstack_start`, in [`steps/6-openstack/vars.yml`](../steps/6-openstack/vars.yml).
 
 ## How the signal travels
 
@@ -98,7 +98,7 @@ After a start, the ended pods stay listed, and a volume can take a few minutes t
 
 After a start:
 
-- Grafana shows no problem. Give it ten minutes. You can find how to open it in the [“Check” section of Monitoring](../steps/6-monitoring/README.md#check).
+- Grafana shows no problem. Give it ten minutes. You can find how to open it in the [“Check” section of Monitoring](../steps/4-monitoring/README.md#check).
 - To see what happened during the last shutdown, on the lab host:
 
   ```sh

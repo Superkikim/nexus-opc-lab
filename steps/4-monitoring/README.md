@@ -1,4 +1,4 @@
-# Step 6: Install monitoring
+# Step 4: Install monitoring
 
 **Result:** one page shows how the whole lab is doing, and leads to everything in it.
 
@@ -13,11 +13,11 @@ Grafana shows both, on pages called *dashboards*. All of it runs in its own virt
 
 ## Before you start
 
-- [ ] [Step 5](../5-openstack/README.md) is done
+- [ ] [Step 3](../3-single-sign-on/README.md) is done
 
 ## Run
 
-This step runs automatically, after step 5 succeeds.
+This step runs automatically, after step 3 succeeds.
 
 ## Check
 
@@ -103,4 +103,4 @@ Problems are shown, not sent: the lab sends no mail. They cover the servers, Cep
 
 ---
 
-Next: [Install Kubernetes](../7-kubernetes/README.md)
+Next: [Install Ceph](../5-ceph/README.md)

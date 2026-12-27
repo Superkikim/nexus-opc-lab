@@ -18,7 +18,7 @@
   hosts: "{{ controller_vm }}"
   gather_facts: false
   become: true
-  vars_files: [../../common/vars.yml, ../1-debian-proxmox/vars.yml, ../5-openstack/vars.yml, vars.yml]
+  vars_files: [../../common/vars.yml, ../1-debian-proxmox/vars.yml, ../6-openstack/vars.yml, vars.yml]
 
   vars:
     kubernetes_project: kubernetes

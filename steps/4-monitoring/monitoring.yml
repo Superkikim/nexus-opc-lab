@@ -21,7 +21,7 @@
   hosts: "{{ monitoring_vm }}"
   gather_facts: false
   become: true
-  vars_files: [../../common/vars.yml, ../1-debian-proxmox/vars.yml, ../3-single-sign-on/vars.yml, ../4-ceph/vars.yml, ../5-openstack/vars.yml, vars.yml]
+  vars_files: [../../common/vars.yml, ../1-debian-proxmox/vars.yml, ../3-single-sign-on/vars.yml, ../5-ceph/vars.yml, ../6-openstack/vars.yml, vars.yml]
 
   vars:
     certificate_dir: "{{ monitoring_dir }}/certificate"

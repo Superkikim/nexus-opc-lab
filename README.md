@@ -51,9 +51,9 @@ In reading order. You need no knowledge of the software to begin.
 | 1 | ⚙️ | Debian and Proxmox VE are installed on the lab host | [Debian and Proxmox VE](steps/1-debian-proxmox/README.md) |
 | 2 | ⚙️ | The virtual machines, which are the servers of the lab, are created | [Virtual machines](steps/2-virtual-machines/README.md) |
 | 3 | ⚙️ | Keycloak is installed: one account for every web page | [Single sign-on](steps/3-single-sign-on/README.md) |
-| 4 | ⚙️ | Ceph is installed: redundant, multi-tier storage | [Ceph](steps/4-ceph/README.md) |
-| 5 | ⚙️ | OpenStack is installed: a private cloud | [OpenStack](steps/5-openstack/README.md) |
-| 6 | ⚙️ | Prometheus, Loki and Grafana are installed: one view of the whole lab | [Monitoring](steps/6-monitoring/README.md) |
+| 4 | ⚙️ | Prometheus, Loki and Grafana are installed: one view of the whole lab | [Monitoring](steps/4-monitoring/README.md) |
+| 5 | ⚙️ | Ceph is installed: redundant, multi-tier storage | [Ceph](steps/5-ceph/README.md) |
+| 6 | ⚙️ | OpenStack is installed: a private cloud | [OpenStack](steps/6-openstack/README.md) |
 | 7 | ⚙️ | Kubernetes is installed: a platform for your applications | [Kubernetes](steps/7-kubernetes/README.md) |
 
 ✋ Interactive · ⚙️ Automated
@@ -70,7 +70,7 @@ scripts/     the programs that deploy runs on your computer
 docs/        the pages that are not about one step
 ```
 
-The folder of a step is named after its number and its subject, such as `steps/4-ceph`. It holds what belongs to this step:
+The folder of a step is named after its number and its subject, such as `steps/5-ceph`. It holds what belongs to this step:
 
 | In the folder of a step | What it is |
 |---|---|

@@ -6,7 +6,7 @@
 
 Kubernetes runs applications in *containers*: programs packed with everything they need. You describe what you want, such as "three copies of this application, with a disk". Kubernetes chooses where each one runs, restarts it if it fails, and moves it if a machine stops.
 
-It runs on machines of a cloud, and asks this cloud for disks and load balancers. Here, the cloud is OpenStack, from step 5, and `./deploy` creates the machines there. This is the last layer: your applications go on top.
+It runs on machines of a cloud, and asks this cloud for disks and load balancers. Here, the cloud is OpenStack, from step 6, and `./deploy` creates the machines there. This is the last layer: your applications go on top.
 
 Some of its words, used below:
 
@@ -21,7 +21,7 @@ You can find why it is built this way in the [“Kubernetes” section of Decisi
 
 ## Before you start
 
-- [ ] [Step 6](../6-monitoring/README.md) is done
+- [ ] [Step 6](../6-openstack/README.md) is done
 
 ## Run
 
@@ -66,7 +66,7 @@ Their names, sizes and number are `kubernetes_nodes`, in [`common/vars.yml`](../
 
 ## Use it
 
-**A disk:** ask for a volume with the storage class `standard` (the default) or `fast`. You can find the difference in the [“What is created” section of Ceph](../4-ceph/README.md#what-is-created).
+**A disk:** ask for a volume with the storage class `standard` (the default) or `fast`. You can find the difference in the [“What is created” section of Ceph](../5-ceph/README.md#what-is-created).
 
 **A web application:** the *Gateway* is the front door of the cluster. Its name is `lab`, in the namespace `gateway`. Add it an `HTTPRoute`, the rule that says which requests go to your application. The lab host's port 7145 leads to that Gateway: Headlamp answers at its root, so give your application a path or a host name of its own.
 

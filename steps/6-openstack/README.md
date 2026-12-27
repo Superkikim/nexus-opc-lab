@@ -1,4 +1,4 @@
-# Step 5: Install OpenStack
+# Step 6: Install OpenStack
 
 **Result:** a private cloud, where you can start virtual machines: *instances*.
 
@@ -12,11 +12,11 @@ You can find why it is installed this way in the [“OpenStack” section of Dec
 
 ## Before you start
 
-- [ ] [Step 4](../4-ceph/README.md) is done
+- [ ] [Step 5](../5-ceph/README.md) is done
 
 ## Run
 
-This step runs automatically, after step 4 succeeds. It is the longest step.
+This step runs automatically, after step 5 succeeds. It is the longest step.
 
 ## Check
 
@@ -44,7 +44,7 @@ openstack --os-cloud lab service list
 | Image: the system an instance starts from | `debian` |
 | Sizes, called *flavors*: cores, memory and disk | `small`, `medium`, `large` |
 | Network to reach them | `external` |
-| Storage classes of the volumes (the disks you can add), called *types* | `fast`, `standard` (default). You can find the difference in the [“What is created” section of Ceph](../4-ceph/README.md#what-is-created) |
+| Storage classes of the volumes (the disks you can add), called *types* | `fast`, `standard` (default). You can find the difference in the [“What is created” section of Ceph](../5-ceph/README.md#what-is-created) |
 
 ## First instance
 
@@ -95,4 +95,4 @@ If you rebuild `compute`, the next `./deploy` installs OpenStack's services agai
 
 ---
 
-Next: [Install monitoring](../6-monitoring/README.md)
+Next: [Install Kubernetes](../7-kubernetes/README.md)

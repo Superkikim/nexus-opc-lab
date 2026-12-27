@@ -1,4 +1,4 @@
-# Step 4: Install Ceph
+# Step 5: Install Ceph
 
 **Result:** a storage cluster, ready for OpenStack.
 
@@ -12,11 +12,11 @@ You can find why Ceph is built this way in the [“Ceph” section of Decisions]
 
 ## Before you start
 
-- [ ] [Step 3](../3-single-sign-on/README.md) is done
+- [ ] [Step 4](../4-monitoring/README.md) is done
 
 ## Run
 
-This step runs automatically, after step 3 succeeds.
+This step runs automatically, after step 4 succeeds.
 
 ## Check
 
@@ -52,7 +52,7 @@ With three HDDs, Ceph has nowhere else to make the missing copy. With four or mo
 2. `cephadm` creates the cluster on `ceph1`, then adds the other Ceph virtual machines.
 3. Ceph takes its disks. A program runs each one: an *OSD* (Object Storage Daemon).
 4. Ansible creates the storage classes. In Ceph, each one is a *pool*: a space with its own disks and its own number of copies.
-5. Ceph gives its metrics, for [monitoring](../6-monitoring/README.md).
+5. Ceph gives its metrics, for [monitoring](../4-monitoring/README.md).
 
 ## The dashboard in detail
 
@@ -68,4 +68,4 @@ With three HDDs, Ceph has nowhere else to make the missing copy. With four or mo
 
 ---
 
-Next: [Install OpenStack](../5-openstack/README.md)
+Next: [Install OpenStack](../6-openstack/README.md)

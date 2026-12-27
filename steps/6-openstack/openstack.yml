@@ -89,7 +89,7 @@
   hosts: "{{ controller_vm }}"
   gather_facts: false
   become: true
-  vars_files: [../../common/vars.yml, ../2-virtual-machines/vars.yml, ../3-single-sign-on/vars.yml, ../4-ceph/vars.yml, vars.yml]
+  vars_files: [../../common/vars.yml, ../2-virtual-machines/vars.yml, ../3-single-sign-on/vars.yml, ../5-ceph/vars.yml, vars.yml]
 
   vars:
     # The interfaces of the controller: for OpenStack itself, and for its instances.
