@@ -45,16 +45,18 @@ In reading order. You need no knowledge of the software to begin.
 
 `./deploy` installs the lab in eight steps. Each one has its page:
 
-| Step | Page | Result |
-|---|---|---|
-| 0 | [Boot the lab host](docs/steps/boot.md) | The lab host can be controlled from your computer |
-| 1 | [Debian and Proxmox VE](docs/steps/debian-proxmox.md) | It can run virtual machines |
-| 2 | [Virtual machines](docs/steps/virtual-machines.md) | The servers of the lab |
-| 3 | [Single sign-on](docs/steps/identity.md) | One account for every web page |
-| 4 | [Ceph](docs/steps/ceph.md) | Redundant, multi-tier storage |
-| 5 | [OpenStack](docs/steps/openstack.md) | A private cloud |
-| 6 | [Monitoring](docs/steps/monitoring.md) | One page shows how the lab is doing |
-| 7 | [Kubernetes](docs/steps/kubernetes.md) | Applications can run |
+| Step | | What happens | Details |
+|---|:-:|---|---|
+| 0 | ✋ | You make the USB key, start the lab host on it, approve it and confirm the installation | [USB key and boot](docs/steps/boot.md) |
+| 1 | ⚙️ | Debian and Proxmox VE are installed on the lab host | [Debian and Proxmox VE](docs/steps/debian-proxmox.md) |
+| 2 | ⚙️ | The virtual machines, which are the servers of the lab, are created | [Virtual machines](docs/steps/virtual-machines.md) |
+| 3 | ⚙️ | Keycloak is installed: one account for every web page | [Single sign-on](docs/steps/identity.md) |
+| 4 | ⚙️ | Ceph is installed: redundant, multi-tier storage | [Ceph](docs/steps/ceph.md) |
+| 5 | ⚙️ | OpenStack is installed: a private cloud | [OpenStack](docs/steps/openstack.md) |
+| 6 | ⚙️ | Prometheus, Loki and Grafana are installed: one view of the whole lab | [Monitoring](docs/steps/monitoring.md) |
+| 7 | ⚙️ | Kubernetes is installed: a platform for your applications | [Kubernetes](docs/steps/kubernetes.md) |
+
+✋ Interactive: you have something to do · ⚙️ Automated: nothing to do
 
 ## Built with
 
