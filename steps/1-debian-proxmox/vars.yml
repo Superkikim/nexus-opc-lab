@@ -1,0 +1,21 @@
+# Debian and Proxmox VE, on the lab host.
+
+# The lab host's network card, under a fixed name, and its bridge to the local
+# network.
+lan_card: nic0
+lan_bridge: vmbr0
+
+# The lab's SSH settings on the lab host: debian.yml writes them, and
+# hardening.yml replaces them.
+ssh_settings: /etc/ssh/sshd_config.d/lab.conf
+
+# On the SSDs: the LVM group of the mirror, and the name of Ceph's partition.
+system_group: system
+ceph_partition: ceph
+
+# On the lab host: the serial numbers of the disks the lab leaves untouched.
+ignored_disks_file: /etc/lab-ignored-disks
+
+# On the SSDs' mirror: the storage of the system disks of the virtual machines, in
+# Proxmox VE.
+vms_storage: vms

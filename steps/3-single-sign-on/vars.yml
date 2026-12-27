@@ -1,0 +1,47 @@
+# Single sign-on.
+
+# Where Keycloak's certificate is, on its virtual machine: the services trust it.
+identity_dir: /opt/identity
+sso_certificate_file: "{{ identity_dir }}/certificate/{{ lab_host_address }}/cert.pem"
+
+# Single sign-on: Keycloak, with its database. One instance, for a lab. Its realm
+# holds the accounts of people; the group of a person gives its rights.
+# https://www.keycloak.org/server/configuration
+keycloak_version: 26.8.2
+postgres_version: 18.7-alpine
+sso_groups: { admins: lab-admins, viewers: lab-viewers }
+sso_email: "{{ sso_user }}@lab.internal"
+
+# The name of single sign-on in the services: Proxmox VE's realm, which ends the
+# names of its groups there, and OpenStack's domain.
+sso_id: sso
+
+# Keycloak's metrics, on its virtual machine.
+keycloak_management_port: 9000
+
+# The stages of a wait for a single sign-on address, sso_document, before it is
+# read. sso_ca: the option of curl for its certificate.
+sso_stages:
+  - name: its port is open
+    check: |
+      address={{ sso_document }}
+      address=${address#https://}
+      address=${address%%/*}
+      case $address in *:*) ;; *) address=$address:443 ;; esac
+      echo "no connection to $address yet"
+      timeout 3 bash -c 'exec 3<>"/dev/tcp/$1/$2"' _ "${address%:*}" "${address##*:}" 2>/dev/null
+    diagnose: |
+      ip route
+      getent hosts $(echo {{ sso_document }} | cut -d/ -f3 | cut -d: -f1)
+  - name: its certificate is trusted
+    check: |
+      curl -sS --max-time 10 {{ sso_ca }} -o /dev/null {{ sso_document }} 2>&1
+    diagnose: |
+      curl -sv --max-time 10 {{ sso_ca }} -o /dev/null {{ sso_document }}
+  - name: it answers
+    check: |
+      code=$(curl -s --max-time 10 {{ sso_ca }} -o /dev/null -w '%{http_code}' {{ sso_document }})
+      echo "HTTP $code"
+      [ "$code" = 200 ]
+    diagnose: |
+      curl -s --max-time 10 {{ sso_ca }} -i {{ sso_document }} | head -n 30

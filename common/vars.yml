@@ -1,9 +1,12 @@
-# Shared by the playbooks, and by OpenTofu: see vms-prepare.yml.
+# What several steps read. A value that one step brings, and that only it and the
+# steps after it read, is in its vars.yml. OpenTofu gets some of these values: see
+# vms-prepare.yml, of the virtual machines.
 
-# The lab host's network card, under a fixed name, and its bridge to the local
-# network.
-lan_card: nic0
-lan_bridge: vmbr0
+# This folder, and how a task waits: see templates/watch.sh.j2.
+common: "{{ playbook_dir }}/../../common"
+watch: "{{ lookup('template', common ~ '/templates/watch.sh.j2') }}"
+
+# --- Network ------------------------------------------------------------------
 
 # The internal network: the same in every lab. The lab host itself is its gateway.
 internal_prefix: 10.77.0
@@ -11,44 +14,16 @@ internal_network: "{{ internal_prefix }}.0/24"
 internal_gateway: "{{ internal_prefix }}.1"
 internal_bridge: vmbr1
 
-# The network card of the virtual machines, on the internal network.
-vm_interface: eth0
-
 # The lab's own firewall table, on the lab host and on the monitoring VM.
 firewall_table: inet lab
 
-# The lab's SSH settings on the lab host: debian.yml writes them, and
-# hardening.yml replaces them.
-ssh_settings: /etc/ssh/sshd_config.d/lab.conf
+# --- Virtual machines ---------------------------------------------------------
 
-# On the SSDs: the LVM group of the mirror, and the name of Ceph's partition.
-system_group: system
-ceph_partition: ceph
-
-# On the lab host: the serial numbers of the disks the lab leaves untouched.
-ignored_disks_file: /etc/lab-ignored-disks
-
-# The storages of the virtual machines in Proxmox VE: their system disks, on the
-# mirror, then Ceph's space on each SSD.
-vms_storage: vms
-ssd_storage_prefix: ssd
-ssd_storages: ["{{ ssd_storage_prefix }}1", "{{ ssd_storage_prefix }}2"]
-
-# Proxmox VE's own storage, which keeps the system images.
-images_storage: local
-
-# The system of the virtual machines, and of OpenStack's instances.
-debian_image:
-  url: https://cloud.debian.org/images/cloud/trixie/20261130-2678/debian-13-generic-amd64-20261130-2678.qcow2
-  sha512: 34df5beb4e112480ee30c205083cc0890ca2b9f27471b15dcf183799c3c5a547ce0b5fa75fcf1447a353ba077a9da1fee2820ef147027a977c57ffc3f8fe7af0
-
-# Its name in OpenStack.
-openstack_image: debian
+# The network card of the virtual machines, on the internal network.
+vm_interface: eth0
 
 # The virtual machines, as OpenTofu created them: vms_file, given by deploy.
-# Debian names their disks after their place in Proxmox VE, which OpenTofu chose.
 vms: "{{ lookup('file', vms_file) | from_json }}"
-disk_path: /dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-
 
 # Ceph's virtual machines have the HDDs, in the order of their addresses: by
 # name, ceph10 would come before ceph2. Their addresses all end with two
@@ -66,238 +41,76 @@ power_order:
   - { vms: ["{{ controller_vm }}"], settle: 120, stop: 180 }
   - { vms: ["{{ compute_vm }}"], settle: 0, stop: 420 }
 
-# Seconds the virtual machines have to start, besides the waits of power_order.
-# Past that, the install stops: something is stuck.
-power_on_margin: 900
-
-# Seconds OpenStack's instances have to shut down, within the compute node's.
-instances_stop: 300
-
 # Inside a virtual machine, a service starts only once what it needs answers
 # (lab-wait-for, from files/wait-for), and stops before it. It waits this long:
 # longer than the lab takes to start, so that a late start is not a failure.
 start_wait: 600
 
-# The ports they wait for, and OpenStack's public address.
-# "identity" is Keystone on OpenStack's public address: its load balancer listens
-# on the public port there, which is keystone_lan_port (see below).
-openstack_ports: { database: 3306, queue: 5672, identity: "{{ keystone_lan_port }}", compute: 8774, placement: 8780, database_metrics: 9104, queue_metrics: 15692 }
-openstack_api: "https://{{ openstack_ips.api }}"
+# --- OpenStack ----------------------------------------------------------------
 
-# OpenStack's containers that wait, in the order they start. Each one starts after
-# the groups above it on the same virtual machine, and stops before them. The
-# containers not listed here need nothing.
-#   waits  what a group needs before it starts
-openstack_start:
-  - vm: "{{ controller_vm }}"
-    containers: [keepalived, haproxy, mariadb, rabbitmq, memcached]
-    waits: []
-  # ProxySQL checks MariaDB as soon as it starts.
-  - vm: "{{ controller_vm }}"
-    containers: [proxysql]
-    waits: ["{{ vms[controller_vm].address }}:{{ openstack_ports.database }}"]
-  - vm: "{{ controller_vm }}"
-    containers: [keystone]
-    waits:
-      - "{{ openstack_ips.internal }}:{{ openstack_ports.database }}"
-      - "{{ vms[controller_vm].address }}:{{ openstack_ports.queue }}"
-  - vm: "{{ controller_vm }}"
-    containers:
-      - placement_api
-      - glance_api
-      - cinder_api
-      - cinder_scheduler
-      - cinder_volume
-      - neutron_server
-      - neutron_rpc_server
-      - neutron_periodic_worker
-      - neutron_ovn_maintenance_worker
-      - nova_api
-      - nova_metadata
-      - nova_novncproxy
-      - horizon
-      - octavia_api
-      - octavia_driver_agent
-      - octavia_health_manager
-      - octavia_housekeeping
-      - octavia_worker
-    waits: ["{{ openstack_api }}:{{ openstack_ports.identity }}"]
-  # They look for Placement as soon as they start.
-  - vm: "{{ controller_vm }}"
-    containers: [nova_scheduler, nova_conductor]
-    waits: ["{{ openstack_api }}:{{ openstack_ports.placement }}"]
-  - vm: "{{ compute_vm }}"
-    containers: [nova_compute]
-    waits:
-      - "{{ openstack_api }}:{{ openstack_ports.identity }}"
-      - "{{ openstack_api }}:{{ openstack_ports.compute }}"
-
-# Ceph, and its installer: https://docs.ceph.com/en/latest/releases/
-ceph_version: 20.2.5
-cephadm_sha256: 4cc603527d44ad8e753e1ed8a8e65cdcc05584fed74d1407425e0ae17ae13f55
-
-# Ceph's storage classes: their disks, and the number of copies. The default one
-# is also used for what is not a volume.
-ceph_classes:
-  fast: { disks: ssd, copies: 2 }
-  standard: { disks: hdd, copies: 3 }
-default_class: standard
-
-# OpenStack, the version of Kolla-Ansible that installs it, and its account in Ceph:
-# https://docs.openstack.org/releasenotes/kolla-ansible/
-openstack_release: "2026.1"
-# Where Kolla-Ansible and the openstack command are, on the controller.
-kolla_dir: /opt/kolla
-kolla_version: 22.2.0
-ceph_openstack_user: openstack
-
-# How to reach OpenStack from this computer, in the folder deploy gives.
-openstack_ca: "{{ openstack_dir }}/ca.pem"
-openstack_clouds: "{{ openstack_dir }}/clouds.yaml"
-
-# OpenStack's name in clouds.yaml, for the openstack command and the exporter.
-cloud_name: lab
-
-# OpenStack's addresses: for itself, to reach it, and those of the instances.
+# Its addresses: for itself, to reach it, and those of the instances.
 openstack_ips:
   internal: "{{ internal_prefix }}.9"
   api: "{{ internal_prefix }}.10"
   first: "{{ internal_prefix }}.100"
   last: "{{ internal_prefix }}.199"
 
-# The network that makes instances reachable: the internal network itself.
-instances_network: external
+# Its ports.
+# "identity" is Keystone on OpenStack's public address: its load balancer listens
+# on the public port there, which is keystone_lan_port (see below).
+openstack_ports: { database: 3306, queue: 5672, identity: "{{ keystone_lan_port }}", compute: 8774, placement: 8780, database_metrics: 9104, queue_metrics: 15692 }
 
-# The sizes of OpenStack's instances: CPU cores, memory and disk, in GiB.
-openstack_flavors:
-  small: { cores: 2, memory: 2, disk: 20 }
-  medium: { cores: 2, memory: 4, disk: 20 }
-  large: { cores: 4, memory: 8, disk: 40 }
+# Its public address.
+openstack_api: "https://{{ openstack_ips.api }}"
+
+# --- Web pages ----------------------------------------------------------------
+
+# The ports of the pages on their virtual machine.
+grafana_port: 443
+sso_port: 443
 
 # Port of OpenStack's web interface, on its public address.
 horizon_port: 443
 
-# Where Keycloak's certificate is, on its virtual machine: the services trust it.
-identity_dir: /opt/identity
-sso_certificate_file: "{{ identity_dir }}/certificate/{{ lab_host_address }}/cert.pem"
-# The folder of the monitoring's containers, on its virtual machine.
-monitoring_dir: /opt/monitoring
-
-# Single sign-on: Keycloak, with its database. One instance, for a lab. Its realm
-# holds the accounts of people; the group of a person gives its rights.
-# https://www.keycloak.org/server/configuration
-keycloak_version: 26.8.2
-postgres_version: 18.7-alpine
-sso_realm: lab
-sso_groups: { admins: lab-admins, viewers: lab-viewers }
-sso_email: "{{ sso_user }}@lab.internal"
-# Its port on its virtual machine, and on the lab host.
-sso_port: 443
+# Their ports on the lab host. Ceph keeps its own: otherwise it refuses what
+# Keycloak sends.
+grafana_lan_port: 7140
+horizon_lan_port: 7141
 sso_lan_port: 7143
-# Where browsers and services reach it: the same address for all, which is the
-# lab host's own. Keycloak accepts no other.
+
+# Keystone, OpenStack's identity service: browsers go through it to sign in.
+keystone_lan_port: 7144
+
+# Kubernetes' web pages: they all pass through its front door, the Gateway.
+kubernetes_lan_port: 7145
+
+# Where browsers find the pages, on the lab host (lab_host_address, given by
+# deploy).
+grafana_url: "https://{{ lab_host_address }}:{{ grafana_lan_port }}"
+horizon_url: "https://{{ lab_host_address }}:{{ horizon_lan_port }}"
+keystone_url: "https://{{ lab_host_address }}:{{ keystone_lan_port }}"
+ceph_url: "https://{{ lab_host_address }}:{{ ceph_port }}"
+kubernetes_url: "https://{{ lab_host_address }}:{{ kubernetes_lan_port }}"
+proxmox_url: "https://{{ lab_host_address }}:{{ proxmox_port }}"
+
+# Single sign-on's realm: the accounts of people.
+sso_realm: lab
+
+# Where browsers and services reach single sign-on: the same address for all, which
+# is the lab host's own. Keycloak accepts no other.
 sso_url: "https://{{ lab_host_address }}:{{ sso_lan_port }}"
 sso_issuer: "{{ sso_url }}/realms/{{ sso_realm }}"
+
 # Where the lab's own servers reach it, without leaving the lab: Keycloak answers
 # them with its endpoints on this address (hostname-backchannel-dynamic), and its
 # certificate covers it. Only browsers use the lab host's address.
 # Written as a client sends it: the default port of HTTPS is not part of the address.
 sso_internal_url: "https://{{ vms[identity_vm].address }}{{ '' if sso_port == 443 else ':' ~ sso_port }}"
 sso_internal_issuer: "{{ sso_internal_url }}/realms/{{ sso_realm }}"
-# Where browsers find the pages that use it, on the lab host (lab_host_address, given
-# by deploy). Ceph keeps its own port: otherwise it refuses what Keycloak sends.
-grafana_lan_port: 7140
-horizon_lan_port: 7141
-# Keystone, OpenStack's identity service: browsers go through it to sign in.
-keystone_lan_port: 7144
-# Kubernetes' web pages: they all pass through its front door, the Gateway.
-kubernetes_lan_port: 7145
-grafana_url: "https://{{ lab_host_address }}:{{ grafana_lan_port }}"
-horizon_url: "https://{{ lab_host_address }}:{{ horizon_lan_port }}"
-keystone_url: "https://{{ lab_host_address }}:{{ keystone_lan_port }}"
-ceph_url: "https://{{ lab_host_address }}:{{ ceph_port }}"
-kubernetes_url: "https://{{ lab_host_address }}:{{ kubernetes_lan_port }}"
+
 # Where Keycloak sends browsers back to Headlamp, and Kubernetes' client there.
 kubernetes_callback_url: "{{ kubernetes_url }}/oidc-callback"
 kubernetes_client: kubernetes
-proxmox_url: "https://{{ lab_host_address }}:{{ proxmox_port }}"
-# The name of single sign-on in the services: Proxmox VE's realm, which ends the
-# names of its groups there, and OpenStack's domain.
-sso_id: sso
-
-# Kubernetes, in OpenStack's instances: one control plane, and workers, in their
-# own project. See docs/steps/kubernetes.md.
-#   address  on the cluster's network    flavor  see openstack_flavors
-#   volume   the class of a volume to start from; without it, the disk is the
-#            instance's own, in the default class. The control plane's database
-#            (etcd) needs an SSD.
-kubernetes_prefix: 10.78.0
-kubernetes_network: "{{ kubernetes_prefix }}.0/24"
-kubernetes_nodes:
-  k8s-control: { role: control, address: "{{ kubernetes_prefix }}.11", flavor: medium, volume: fast }
-  k8s-worker1: { role: worker, address: "{{ kubernetes_prefix }}.21", flavor: large }
-  k8s-worker2: { role: worker, address: "{{ kubernetes_prefix }}.22", flavor: large }
-  k8s-worker3: { role: worker, address: "{{ kubernetes_prefix }}.23", flavor: large }
-# The front door of the web applications.
-kubernetes_front_door: { namespace: gateway, name: lab }
-# The addresses of the pods and of the services, inside the cluster.
-kubernetes_pod_network: 10.244.0.0/16
-kubernetes_service_network: 10.96.0.0/12
-kubernetes_api_port: 6443
-# The cluster's administrator, on the control plane; and the mark that it is made.
-kubernetes_admin_conf: /etc/kubernetes/admin.conf
-kubeadm_done: /etc/kubernetes/lab-made
-# Ports the services of type NodePort and LoadBalancer use on the nodes.
-kubernetes_node_ports: { first: 30000, last: 32767 }
-# Seconds a node gives its pods to stop, and among them its own, when it shuts down.
-kubernetes_shutdown: { pods: 60, system: 20 }
-# What the nodes' agents show to read the cluster's metrics: its account in
-# Kubernetes, where its token is kept, and the cluster's authority. The cluster's
-# metrics are many: read less often than metrics_interval.
-kubernetes_monitoring_account: lab-monitoring
-kubernetes_token_file: /etc/alloy/kubernetes-token
-kubernetes_ca: /etc/kubernetes/pki/ca.crt
-kubernetes_metrics_interval: 30s
-# What the project may use in OpenStack: more than its own nodes, for volumes and
-# load balancers.
-kubernetes_quota: { instances: 20, cores: 40, ram: 61440, volumes: 50, gigabytes: 1000 }
-
-# Versions: https://kubernetes.io/releases/ and each project's releases.
-kubernetes_version: 1.36.8
-kubernetes_minor: "{{ kubernetes_version.rsplit('.', 1)[0] }}"
-kubernetes_package: "{{ kubernetes_version }}-1.1"
-kubernetes_key_sha256: 7627818cf7bae52f9008c93e8b1f961f53dea11d40891778de216fb1b43be54d
-# containerd comes from Docker's repository: Debian's is too old for this Kubernetes.
-containerd_package: 2.4.3-1~debian.13~trixie
-containerd_key_sha256: 1500c1f56fa9e26b9b8f42452a553675796ade0807cdce11975eb98170b3a570
-helm_version: 4.3.3
-helm_sha256: 6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656
-# The front door's definitions (Gateway API), as Cilium's version expects them.
-gateway_api_version: 1.6.3
-gateway_api_sha256: 356c2b8e286a964dc20995435659ad1095386329974793af10bbfe3eff977fe5
-# The charts, installed with Helm: from where, and what they must be.
-kubernetes_charts:
-  cilium:
-    namespace: kube-system
-    url: https://helm.cilium.io/cilium-1.20.6.tgz
-    sha256: f7039072dc5b78e038aa6327deb37f6e74f9a0a659b9a2113e9616aab750d46a
-  openstack-ccm:
-    namespace: kube-system
-    url: https://github.com/kubernetes/cloud-provider-openstack/releases/download/openstack-cloud-controller-manager-2.37.1/openstack-cloud-controller-manager-2.37.1.tgz
-    sha256: 4ae1087addedf3d6efbcae2132c3cc27907a58ddb0645480d3438a8f56bf4deb
-  cinder-csi:
-    namespace: kube-system
-    url: https://github.com/kubernetes/cloud-provider-openstack/releases/download/openstack-cinder-csi-2.37.1/openstack-cinder-csi-2.37.1.tgz
-    sha256: 4a176fb5b5024d8cf609225ecf5a25624afb026c01ab9c05846f8e998736dcba
-  headlamp:
-    namespace: headlamp
-    url: https://github.com/kubernetes-sigs/headlamp/releases/download/headlamp-helm-0.46.0/headlamp-0.46.0.tgz
-    sha256: faa471a8c5c55125b3dceed1cf73000e1ced18f07e2088e5e12e75292fb9ae62
-
-  kube-state-metrics:
-    namespace: monitoring
-    url: https://github.com/prometheus-community/helm-charts/releases/download/kube-state-metrics-9.2.0/kube-state-metrics-9.2.0.tgz
-    sha256: d20822510b6199301adee2687163e22e7e81f68b845289ccb11f66a296e43a78
 
 # The lab host's address of the cluster's front door, once it exists: deploy gives
 # the file that holds it.
@@ -369,153 +182,32 @@ web_pages:
     path: "/admin/{{ sso_realm }}/console/"
     user: "{{ sso_user }}"
     password: sso_password
-# Monitoring: its versions, where it receives metrics and logs, and the dashboard
-# of the servers.
-prometheus_version: 3.16.0
-loki_version: 3.7.11
-grafana_version: 13.3.3
-openstack_exporter_version: 2.0.0-alpha
-nginx_version: 1.30.9
-blackbox_version: 0.30.0
-# Keycloak's metrics, on its virtual machine.
-keycloak_management_port: 9000
-# OpenStack's APIs, on its public address: the monitoring probes them.
-openstack_apis:
-  identity: { port: "{{ openstack_ports.identity }}", path: /v3 }
-  compute: { port: "{{ openstack_ports.compute }}", path: / }
-  placement: { port: "{{ openstack_ports.placement }}", path: / }
-  network: { port: 9696, path: / }
-  image: { port: 9292, path: / }
-  volume: { port: 8776, path: / }
-  load balancer: { port: 9876, path: / }
-# The Grafana plugin that draws the plan of the lab:
-# https://grafana.com/grafana/plugins/marcusolsson-dynamictext-panel/
-business_text_plugin: marcusolsson-dynamictext-panel
-business_text_version: 6.3.1
-business_text_sha256: ed6f7e8b07fa6bc6922c3e6a41948408833bb0c60a2a867579437048718dc5d5
-alloy_version: 1.22.0
-alloy_sha256: 29ca37327c02e30ff7cc3a1e0ff3779217f26092a1adc29ff4738f6a9e4370e3
-# The version of its package, as dpkg shows it.
-agent_package: "{{ alloy_version }}-1"
-agent_file: /var/tmp/alloy.deb
-agent_config: /etc/alloy/config.alloy
-# On a server that sends with a password.
-push_ca: /etc/alloy/push-ca.pem
-push_password_file: /etc/alloy/push-password
-prometheus_port: 9090
-loki_port: 3100
-grafana_port: 443
-# The entry for what may not read the lab's metrics and logs, such as
-# Kubernetes' nodes: it only accepts them, with a password.
-push_port: 9443
-push_user: kubernetes
-# The errors in the logs, on the plan of the lab: over how long they are counted,
-# and above how many it shows a problem. A restart of services makes hundreds.
-log_errors_window: 5m
-log_errors_warning: 100
-# How often the metrics are read, unless a source needs longer.
-metrics_interval: 15s
-# Ceph's dashboards need the same "cluster" label on Ceph's metrics and the
-# servers'.
-metrics_cluster: lab
-servers_dashboard:
-  uid: rYdddlPWk
-  revision: 46
-  sha256: e58ddc5dc535d4c901f94da9648bc3e3d5ae7b6f78e98e185bce8b289961cea3
 
-# The description of the lab host's disks, volumes and network cards, for the plan
-# of the lab: where the collector writes it for the agent, and how often.
-inventory_dir: /var/lib/lab-inventory
-inventory_seconds: 30
+# --- Kubernetes' nodes --------------------------------------------------------
 
-# The sources of metrics at step 6: the servers, Ceph, then OpenStack, its database
-# and its queue, the three tools of the monitoring, Keycloak, and each page and API
-# probed. Kubernetes' are not among them.
-metric_sources: >-
-  {{ groups.all | length + ceph_mgrs | length + ceph_vms | length + 3 + 3 + 1
-  + (web_pages | rejectattr('id', 'equalto', 'kubernetes') | list | length) + (openstack_apis | length) }}
+# Kubernetes, in OpenStack's instances: one control plane, and workers, in their
+# own project. See the README of its step.
+#   address  on the cluster's network    flavor  see openstack_flavors
+#   volume   the class of a volume to start from; without it, the disk is the
+#            instance's own, in the default class. The control plane's database
+#            (etcd) needs an SSD.
+kubernetes_prefix: 10.78.0
+kubernetes_nodes:
+  k8s-control: { role: control, address: "{{ kubernetes_prefix }}.11", flavor: medium, volume: fast }
+  k8s-worker1: { role: worker, address: "{{ kubernetes_prefix }}.21", flavor: large }
+  k8s-worker2: { role: worker, address: "{{ kubernetes_prefix }}.22", flavor: large }
+  k8s-worker3: { role: worker, address: "{{ kubernetes_prefix }}.23", flavor: large }
 
-# The dashboards the plan of the lab opens, by their identifier in Grafana. Those
-# of Ceph come with Ceph.
-plan_dashboards:
-  server: "{{ servers_dashboard.uid }}"
-  ceph_cluster: dn13KBeTv
-  ceph_host: rtOg0AiWz
-  ceph_disks: lo02I1Aiz
-  ceph_pools: z99hzWtmk
-  openstack: lab-openstack
-  openstack_services: lab-openstack-services
-  kubernetes_cluster: lab-kubernetes-cluster
-  kubernetes_workloads: lab-kubernetes-workloads
-  keycloak: lab-keycloak
-  monitoring: lab-monitoring
-  endpoints: lab-endpoints
+# --- Installing ---------------------------------------------------------------
 
 # apt, in seconds: how long to wait for another installation to finish, and how
 # old its list of packages may be.
 apt_lock_timeout: 600
 apt_cache_time: 86400
 
-# Waits: the pause between two looks, and the lines of the diagnosis shown on
-# failure. Each wait sets its own limits. See templates/watch.sh.j2.
-watch_pause: 5
-watch_report_lines: 60
-# Tries, 2 seconds apart, of a request whose answer is used, once a wait saw it
-# answer.
-answer_retries: 5
-
 # The longest one download may take, in seconds. How often one is tried again:
 # see deploy.
 download_limit: 1800
-# The longest one step of Kolla-Ansible may run, in seconds.
-kolla_step_limit: 5400
-# How long a step may change nothing: neither its log, nor the containers and the
-# disks of OpenStack's virtual machines.
-kolla_stall: 1200
-
-# The first stage of a wait for the containers of a compose project, in
-# compose_dir: they all run.
-containers_stage:
-  name: its containers run
-  check: |
-    cd {{ compose_dir }}
-    state=$(docker inspect -f {{ "'{{.Name}}={{.State.Status}},restarts={{.RestartCount}}'" }} $(docker compose ps -aq $(docker compose config --services)) | tr '\n' ' ')
-    echo "$state"
-    [ -n "$state" ] && ! echo "$state" | tr ' ' '\n' | grep = | grep -qv '=running,'
-  broken: |
-    cd {{ compose_dir }}
-    loop=$(docker inspect -f {{ "'{{.Name}} {{.RestartCount}}'" }} $(docker compose ps -aq) | awk '$2 >= 3 { print $1 }')
-    [ -n "$loop" ] && echo "restarts again and again: $loop"
-  diagnose: |
-    cd {{ compose_dir }}
-    docker compose ps -a
-    docker compose logs --no-color --tail 20
-# The stages of a wait for a single sign-on address, sso_document, before it is
-# read. sso_ca: the option of curl for its certificate.
-sso_stages:
-  - name: its port is open
-    check: |
-      address={{ sso_document }}
-      address=${address#https://}
-      address=${address%%/*}
-      case $address in *:*) ;; *) address=$address:443 ;; esac
-      echo "no connection to $address yet"
-      timeout 3 bash -c 'exec 3<>"/dev/tcp/$1/$2"' _ "${address%:*}" "${address##*:}" 2>/dev/null
-    diagnose: |
-      ip route
-      getent hosts $(echo {{ sso_document }} | cut -d/ -f3 | cut -d: -f1)
-  - name: its certificate is trusted
-    check: |
-      curl -sS --max-time 10 {{ sso_ca }} -o /dev/null {{ sso_document }} 2>&1
-    diagnose: |
-      curl -sv --max-time 10 {{ sso_ca }} -o /dev/null {{ sso_document }}
-  - name: it answers
-    check: |
-      code=$(curl -s --max-time 10 {{ sso_ca }} -o /dev/null -w '%{http_code}' {{ sso_document }})
-      echo "HTTP $code"
-      [ "$code" = 200 ]
-    diagnose: |
-      curl -s --max-time 10 {{ sso_ca }} -i {{ sso_document }} | head -n 30
 
 # A task that downloads is tried this many more times: deploy passes
 # download_tries, as text.
@@ -538,3 +230,32 @@ log_task: |
           sleep {{ download_pause }}
       done
   }
+
+# --- Waits --------------------------------------------------------------------
+
+# Waits: the pause between two looks, and the lines of the diagnosis shown on
+# failure. Each wait sets its own limits. See templates/watch.sh.j2.
+watch_pause: 5
+watch_report_lines: 60
+
+# Tries, 2 seconds apart, of a request whose answer is used, once a wait saw it
+# answer.
+answer_retries: 5
+
+# The first stage of a wait for the containers of a compose project, in
+# compose_dir: they all run.
+containers_stage:
+  name: its containers run
+  check: |
+    cd {{ compose_dir }}
+    state=$(docker inspect -f {{ "'{{.Name}}={{.State.Status}},restarts={{.RestartCount}}'" }} $(docker compose ps -aq $(docker compose config --services)) | tr '\n' ' ')
+    echo "$state"
+    [ -n "$state" ] && ! echo "$state" | tr ' ' '\n' | grep = | grep -qv '=running,'
+  broken: |
+    cd {{ compose_dir }}
+    loop=$(docker inspect -f {{ "'{{.Name}} {{.RestartCount}}'" }} $(docker compose ps -aq) | awk '$2 >= 3 { print $1 }')
+    [ -n "$loop" ] && echo "restarts again and again: $loop"
+  diagnose: |
+    cd {{ compose_dir }}
+    docker compose ps -a
+    docker compose logs --no-color --tail 20

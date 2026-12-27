@@ -1,0 +1,88 @@
+# OpenStack.
+
+# OpenStack, the version of Kolla-Ansible that installs it, and its account in Ceph:
+# https://docs.openstack.org/releasenotes/kolla-ansible/
+openstack_release: "2026.1"
+
+# Where Kolla-Ansible and the openstack command are, on the controller.
+kolla_dir: /opt/kolla
+kolla_version: 22.2.0
+ceph_openstack_user: openstack
+
+# How to reach OpenStack from this computer, in the folder deploy gives.
+openstack_ca: "{{ openstack_dir }}/ca.pem"
+openstack_clouds: "{{ openstack_dir }}/clouds.yaml"
+
+# OpenStack's name in clouds.yaml, for the openstack command and the exporter.
+cloud_name: lab
+
+# The image of the instances, in OpenStack: the system of the virtual machines
+# (debian_image).
+openstack_image: debian
+
+# The network that makes instances reachable: the internal network itself.
+instances_network: external
+
+# The sizes of OpenStack's instances: CPU cores, memory and disk, in GiB.
+openstack_flavors:
+  small: { cores: 2, memory: 2, disk: 20 }
+  medium: { cores: 2, memory: 4, disk: 20 }
+  large: { cores: 4, memory: 8, disk: 40 }
+
+# OpenStack's containers that wait, in the order they start. Each one starts after
+# the groups above it on the same virtual machine, and stops before them. The
+# containers not listed here need nothing.
+#   waits  what a group needs before it starts
+openstack_start:
+  - vm: "{{ controller_vm }}"
+    containers: [keepalived, haproxy, mariadb, rabbitmq, memcached]
+    waits: []
+  # ProxySQL checks MariaDB as soon as it starts.
+  - vm: "{{ controller_vm }}"
+    containers: [proxysql]
+    waits: ["{{ vms[controller_vm].address }}:{{ openstack_ports.database }}"]
+  - vm: "{{ controller_vm }}"
+    containers: [keystone]
+    waits:
+      - "{{ openstack_ips.internal }}:{{ openstack_ports.database }}"
+      - "{{ vms[controller_vm].address }}:{{ openstack_ports.queue }}"
+  - vm: "{{ controller_vm }}"
+    containers:
+      - placement_api
+      - glance_api
+      - cinder_api
+      - cinder_scheduler
+      - cinder_volume
+      - neutron_server
+      - neutron_rpc_server
+      - neutron_periodic_worker
+      - neutron_ovn_maintenance_worker
+      - nova_api
+      - nova_metadata
+      - nova_novncproxy
+      - horizon
+      - octavia_api
+      - octavia_driver_agent
+      - octavia_health_manager
+      - octavia_housekeeping
+      - octavia_worker
+    waits: ["{{ openstack_api }}:{{ openstack_ports.identity }}"]
+  # They look for Placement as soon as they start.
+  - vm: "{{ controller_vm }}"
+    containers: [nova_scheduler, nova_conductor]
+    waits: ["{{ openstack_api }}:{{ openstack_ports.placement }}"]
+  - vm: "{{ compute_vm }}"
+    containers: [nova_compute]
+    waits:
+      - "{{ openstack_api }}:{{ openstack_ports.identity }}"
+      - "{{ openstack_api }}:{{ openstack_ports.compute }}"
+
+# Seconds OpenStack's instances have to shut down, within the compute node's.
+instances_stop: 300
+
+# The longest one step of Kolla-Ansible may run, in seconds.
+kolla_step_limit: 5400
+
+# How long a step may change nothing: neither its log, nor the containers and the
+# disks of OpenStack's virtual machines.
+kolla_stall: 1200
