@@ -21,6 +21,7 @@ find_data_dir() {
     fi
 
     approved_file="$DATA_DIR/receiver/approved.json"  # the lab host, booted on the USB key
+    booted_file="$DATA_DIR/receiver/booted.json"  # there while it waits for your code
     usb_keys_dir="$DATA_DIR/receiver/keys"      # the USB keys made for this lab
     seed_ssh="$DATA_DIR/controller/ssh_config"  # how to reach the live system of the USB key
     address_file="$DATA_DIR/address"            # the lab host's address, once Debian is installed

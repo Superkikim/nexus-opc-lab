@@ -27,8 +27,8 @@ This system accepts orders only once you approve the lab host, on its own keyboa
    ```
 
 2. Follow the instructions to create the USB key and scan the QR code.
-3. Boot the lab host on the USB key.
-4. Type the code from your app on the lab host.
+3. Boot the lab host on the USB key. `./deploy` waits for it: `WAITING for a machine to boot on the USB key...`
+4. When it says `BOOTED`, type the code from your app on the lab host. The page in your browser follows this too.
 5. Read the lab host report, then answer the questions. You can find them in the [“Confirm the installation” section](#confirm-the-installation) below.
 
 ## Check
@@ -49,6 +49,19 @@ The report only advises: you decide whether to continue. This is a lab: old or w
 Leave the USB key plugged in until Debian is installed.
 
 The lab host keeps the address it receives from DHCP: reserve it on your DHCP server. To choose another one, you can find `--ip` in the [“Options” section](#options) below.
+
+### If it does not start on the USB key
+
+To install a lab again, `./deploy` can restart the lab host on the key. The lab host first stops its virtual machines, which takes a few minutes. Leave the key in it.
+
+If it starts on its installed system instead, `./deploy` says so, and why:
+
+| What `./deploy` says | What to do |
+|---|---|
+| The lab host does not see the key | Unplug the key and plug it in again, in another port if you can. The lab host then restarts on it by itself |
+| The key is in the lab host, but its firmware did not start on it | Restart the lab host, and choose the key in the firmware's boot menu |
+
+Nothing is erased meanwhile.
 
 ## Confirm the installation
 
@@ -115,6 +128,8 @@ The last question, here for an example machine:
 `--name` only works before Debian is installed, or when you choose to [redeploy from scratch](../../docs/workflow.md#run-it-again).
 
 ## How it works
+
+When the lab host starts on the key, it says so to nexus-seed, which waits on your computer and writes `receiver/booted.json`: `./deploy` then knows that only your code is missing. Meanwhile, it asks the installed system, if there is one, for the identifier Linux gives to each start: a new one means that the lab host did not start on the key.
 
 Once the lab host is approved, nexus-seed saves the lab host's description (address, disks, network cards) as `receiver/approved.json` in the [data directory](../../docs/workflow.md#where-your-data-goes), then stops. The rest of the installation reads that file.
 

@@ -49,7 +49,7 @@ If a lab is already installed, it first asks what to do with it. You can find th
 4. Only if there are additional SSDs: whether Ceph should use them.
 5. Only if the disks to use hold data: it lists them, then you type `ERASE`.
 
-A question is framed, in color, and waits after `>`. The page in your browser then says **Your turn**. Your answers are written in the log.
+A question is framed, in color, and waits after `>`. The page in your browser then says **Your turn**. While the lab host starts on the USB key, the page says what is waited for: the start, then your code. Your answers are written in the log.
 
 After the confirmation, nothing is asked until the end, unless you [change the password of the vault](#use-the-vault-during-a-run) meanwhile.
 
@@ -221,7 +221,7 @@ Before Debian is installed, it starts or continues, without asking. Once a lab i
 
 With 2 and 3, the lab is erased once you confirm: Enter, then `ERASE`. Its passwords, keys and state go with it, and the new lab has its own. The options and the logs stay.
 
-An installed lab host starts on its SSDs first. If it answers, `./deploy` can restart it on the USB key, for this time only. If the key is already in it, it asks you first. Otherwise, it restarts it as soon as you put the key in. If the lab host does not answer, or if you prefer to do it yourself, choose the key in the firmware's boot menu. Then type the code from your app: `./deploy` says when. With 3, `./deploy` first makes the new key, with a new QR code to scan. You can find how in the [“Run” section of Boot the lab host](../steps/0-boot/README.md#run).
+An installed lab host starts on its SSDs first. If it answers, `./deploy` can restart it on the USB key, for this time only. If the key is already in it, it asks you first. Otherwise, it restarts it as soon as you put the key in. If the lab host does not answer, or if you prefer to do it yourself, choose the key in the firmware's boot menu. If the lab host starts on its SSDs all the same, `./deploy` says so and what to do: you can find more in the [“If it does not start on the USB key” section of Boot the lab host](../steps/0-boot/README.md#if-it-does-not-start-on-the-usb-key). Then type the code from your app: `./deploy` says when. With 3, `./deploy` first makes the new key, with a new QR code to scan. You can find how in the [“Run” section of Boot the lab host](../steps/0-boot/README.md#run).
 
 ## Update the lab
 

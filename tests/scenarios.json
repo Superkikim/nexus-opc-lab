@@ -78,6 +78,14 @@
      "runs": [
        {"answers": ["install", "erase"], "status": 0, "result": "SUCCESS", "playbooks": "install"},
        {"answers": ["reinstall", "install", "erase"], "status": 0, "result": "SUCCESS", "playbooks": "install"}]},
+    {"name": "an installed lab, whose USB key is lost when it restarts on it",
+     "runs": [
+       {"answers": ["install", "erase"], "status": 0, "result": "SUCCESS", "playbooks": "install"},
+       {"answers": ["reinstall", "restart", "install", "erase"], "key_lost": true, "status": 0, "result": "SUCCESS",
+        "playbooks": "install", "stages": ["Waiting for the lab host to start on the USB key",
+          "The lab host started on its installed system, not on the USB key",
+          "Waiting for the lab host to start on the USB key",
+          "The lab host has started: type your code on its screen"]}]},
     {"name": "an installed lab, redeployed with a new USB key",
      "runs": [
        {"answers": ["install", "erase"], "status": 0, "result": "SUCCESS", "playbooks": "install"},

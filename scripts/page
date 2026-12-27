@@ -194,6 +194,7 @@ def data_of(run, result):
     listed = steps_of(found, declared, info.get("installed") or [], result)
 
     task, waiting, answers, lab_host, errors = None, None, [], None, []
+    follows = None      # where the wait stands, if it has stages
     for event in found:
         kind = event["kind"]
         if kind in ("step", "done", "ask", "answer"):
@@ -201,7 +202,9 @@ def data_of(run, result):
         if kind == "task":
             task = PLAIN.get(event["name"], event["name"])
         elif kind == "ask":
-            waiting = event["message"]
+            waiting, follows = event["message"], None
+        elif kind == "wait" and waiting:
+            follows = {"you": bool(event["you"]), "title": event["title"], "message": event["message"], "since": event["time"]}
         elif kind == "answer":
             waiting = None
             answers.append({"time": event["time"], "message": event["message"]})
@@ -236,6 +239,7 @@ def data_of(run, result):
         "steps": listed,
         "task": task,
         "waiting": waiting if result is None else None,
+        "follows": follows if result is None and waiting else None,
         "answers": answers,
         "lab_host": lab_host,
         "errors": stopped["failures"] if stopped else errors if result not in (None, "SUCCESS") else [],

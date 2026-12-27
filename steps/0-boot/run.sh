@@ -4,11 +4,31 @@
 
 usb_key="$step_folder/files/usb-key"
 
+# What the page that follows the run says of the start of the lab host.
+# Arguments: "you" if it is your turn, "" otherwise, a title, then what to do.
+boot_stage() {
+    event wait you "$1" title "$2" message "$3"
+}
+
+waits_for_boot="Waiting for the lab host to start on the USB key"
+boot_menu="choose the USB key in the boot menu of the lab host"
+
+# What tells one start of the installed lab host from another: nothing if it does
+# not answer.
+boot_id() {
+    local address="$installed_address"
+    on_lab_host "$lab_ssh" "$ADMIN_USER" cat /proc/sys/kernel/random/boot_id 2>/dev/null || true
+}
+
+find_key() {
+    "$usb_key" find "$lab_ssh" "$ADMIN_USER" "$installed_address" "$usb_keys_dir" 2>/dev/null
+}
+
 # Restart the installed lab host on the lab's USB key, to redeploy it: at once
-# if the key is in it, and you agree; as soon as you put it in otherwise.
+# if the key is in it, and you agree. Sets put_key if it is still to put in.
 restart_on_key() {
     local found device size label
-    if found="$("$usb_key" find "$lab_ssh" "$ADMIN_USER" "$installed_address" "$usb_keys_dir")"; then
+    if found="$(find_key)"; then
         read -r device size label <<<"$found"
         ask "no choice made." restart "$device" "$size" "$label" "$work_dir/restart"
         if [ "$(cat "$work_dir/restart")" = yes ]; then
@@ -16,40 +36,104 @@ restart_on_key() {
         fi
         return 0
     fi
+    put_key=1
     printf '\nPut the USB key in the lab host: it then restarts on it by itself.\n'
-    (
-        until found="$("$usb_key" find "$lab_ssh" "$ADMIN_USER" "$installed_address" "$usb_keys_dir" 2>/dev/null)"; do
-            sleep 5
-        done
-        restart_lab_host "${found%% *}"
-    ) &
-    key_watcher=$!
 }
 
+# Argument: the key's disk.
 restart_lab_host() {
     if "$usb_key" restart "$lab_ssh" "$ADMIN_USER" "$installed_address" "$1"; then
-        printf '\nThe lab host restarts on the USB key. If it does not, choose the key in its boot menu.\n'
+        restarted=1
+        printf '\nThe lab host restarts on the USB key: leave the key in it. It first stops its\nvirtual machines, which takes a few minutes.\n'
     else
-        printf '\nChoose the USB key in the boot menu of the lab host.\n'
+        printf '\nThe lab host cannot be restarted from here: %s.\n' "$boot_menu"
     fi
+}
+
+# Follow the lab host until it has started on the USB key: nexus-seed writes it in
+# $booted_file. Restart it when the key is put in, if put_key is set. If it starts
+# on its installed system instead, say so and what to do.
+# Argument: the boot_id of its installed system before that, if it has one.
+follow_boot() {
+    local known="$1" making="" now found
+    [ "$command" != create ] || making=1
+    until [ -f "$booted_file" ]; do
+        sleep 2
+        # nexus-seed writes the checksum of a key once it is ready to use.
+        if [ -n "$making" ] && ls "$DATA_DIR"/checksums/* >/dev/null 2>&1; then
+            making=""
+            announce_wait
+        fi
+        [ -n "$installed_address" ] || continue
+        if [ -n "$put_key" ] && found="$(find_key)"; then
+            put_key=""
+            restart_lab_host "${found%% *}"
+            announce_wait
+        fi
+        now="$(boot_id)"
+        if [ -z "$now" ] || [ "$now" = "$known" ]; then
+            continue
+        fi
+        # Without an answer before, nothing says that this start is a new one.
+        [ -z "$known" ] || started_without_key
+        known="$now"
+    done
+    boot_stage you "The lab host has started: type your code on its screen" \
+        "The code is in your authenticator app: \"nexus-seed: $(python3 -c 'import json, sys
+print(json.load(open(sys.argv[1]))["seed_id"])' "$booted_file")\"."
+}
+
+# Say on the page what is waited for.
+announce_wait() {
+    if [ -n "$restarted" ]; then
+        boot_stage "" "$waits_for_boot" "It restarts by itself, which takes a few minutes: leave the key in it. If it does not start on the key, $boot_menu."
+    elif [ -n "$put_key" ]; then
+        boot_stage you "$waits_for_boot" "Put the USB key in the lab host: it then restarts on it by itself."
+    else
+        boot_stage you "$waits_for_boot" "Start the lab host with the USB key in it. If it does not start on the key, $boot_menu."
+    fi
+}
+
+# The lab host started again, on its SSDs.
+started_without_key() {
+    local title="The lab host started on its installed system, not on the USB key" todo
+    if find_key >/dev/null; then
+        todo="The key is in it, but its firmware did not start on it. Restart the lab host, and $boot_menu."
+    else
+        put_key=1
+        restarted=""
+        todo="It does not see the key. Unplug the key and plug it in again, in another port if you can: the lab host then restarts on it by itself. If it comes back to its installed system again, restart it and $boot_menu."
+    fi
+    printf '\n⚠️  %s.\n%s\n\n' "$title" "$todo"
+    boot_stage you "$title" "$todo"
 }
 
 if [ "$state" != booted ]; then
+    put_key=""      # set while the key is to put in the installed lab host
+    restarted=""    # set once deploy restarted the lab host on the key
+    # Left by a run that was killed.
+    rm -f "$booted_file"
     # Create a USB key the first time only, then use the keys already created.
+    command=create
     if ls "$usb_keys_dir"/*.json >/dev/null 2>&1; then
         command=receiver
-        waiting="Start the lab host on the USB key, and type the code of your authenticator app on it."
-    else
-        command=create
-        waiting="Follow the terminal: make the USB key, start the lab host on it, and type the code of your authenticator app."
     fi
+    installed_boot=""
     if [ -n "$installed_address" ]; then
+        installed_boot="$(boot_id)"
         restart_on_key
     fi
-    event ask message "$waiting"
+    event ask message "Start the lab host on the USB key, and approve it with the code of your authenticator app."
+    if [ "$command" = create ]; then
+        boot_stage you "Your turn: make the USB key" "Follow the terminal, then start the lab host on the key."
+    else
+        announce_wait
+    fi
+    follow_boot "$installed_boot" &
+    boot_follower=$!
     nexus-seed/nexus-seed "$command" --once --data-dir "$DATA_DIR"
+    stop_boot_follower
     event answer message "The lab host is started on the USB key, and approved."
-    stop_key_watcher
 fi
 address="$(approved_address)"
 

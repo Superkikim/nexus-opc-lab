@@ -49,14 +49,14 @@ retry() {
 
 # The programs that run in the background, stopped when deploy ends.
 progress=""       # scripts/progress, during a playbook
-key_watcher=""    # what waits for the USB key, during the first step
+boot_follower=""  # what follows the start of the lab host, during the first step
 stop_progress() {
     stop_background "$progress"
     progress=""
 }
-stop_key_watcher() {
-    stop_background "$key_watcher"
-    key_watcher=""
+stop_boot_follower() {
+    stop_background "$boot_follower"
+    boot_follower=""
 }
 
 # Stop a program that runs in the background. Argument: its process, or nothing.

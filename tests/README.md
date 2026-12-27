@@ -23,7 +23,7 @@ The `opentofu` check downloads the providers, so it needs the Internet.
 | `links` | Every relative link of the documentation leads to a page and a heading that exist, and [`README.md`](../README.md) leads to every page. |
 | `steps` | Each folder of `steps/` has its files and a well-formed `step.yml`, and its code needs no later step, nor its passwords. |
 | `privacy` | No private key, token, e-mail address, home path, or address of a real network. |
-| `simulate` | The real `./deploy` goes from start to end: success, failure then continue, Ctrl-C, redeployment, no terminal. It runs the playbooks in order, gives each step the secrets of the steps so far and no other, fills the vault step by step, keeps what its owner adds during a run, asks for its password if it changed, keeps the logs, the report and the list of the installed steps, records each question with its answer, and leaves no process, temporary folder or password behind. The page that follows the run opens once, shows the run while it goes on and how it ended, even killed; a page that cannot be made does not stop `./deploy`. It does not run the page's JavaScript. |
+| `simulate` | The real `./deploy` goes from start to end: success, failure then continue, Ctrl-C, redeployment, a USB key lost at the restart, no terminal. It runs the playbooks in order, gives each step the secrets of the steps so far and no other, fills the vault step by step, keeps what its owner adds during a run, asks for its password if it changed, keeps the logs, the report and the list of the installed steps, records each question with its answer, and leaves no process, temporary folder or password behind. The page that follows the run opens once, shows the run while it goes on and how it ended, even killed; a page that cannot be made does not stop `./deploy`. It does not run the page's JavaScript. |
 
 In [`simulate`](simulate), Ansible, OpenTofu, `ssh`, nexus-seed and the browser are stubs:
 stand-ins that answer as a lab would. The scenarios, the order of the playbooks
@@ -32,7 +32,8 @@ and what each step brings to the vault are data, in
 last step that is installed after it (all of them if it is not given), and a
 `result` of `null` means that it stopped before step 1, and `live` then says how
 the page shows its end. `owner` is what you do in the vault while a playbook
-runs. The made-up values of
+runs. `key_lost` makes the lab host lose its USB key at the first restart on it,
+and `stages` is what the page then says, in order. The made-up values of
 the templates are in [`fixtures.yml`](fixtures.yml): a new variable that deploy
 gives, or that a playbook registers for a template, goes there.
 

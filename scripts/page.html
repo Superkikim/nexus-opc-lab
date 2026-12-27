@@ -298,6 +298,9 @@ function situation() {
   if (data.result === null) {
     if (silent()) return { kind: "warn", badge: "NOT HEARD", sign: "?", title: "Nothing heard from ./deploy since " + clock(data.beat),
       lines: ["It may have stopped, its terminal may be closed, or the computer went to sleep. Look at the terminal.", again] };
+    if (data.follows) return { kind: data.follows.you ? "turn" : "run", badge: data.follows.you ? "YOUR TURN" : "WAITING",
+      sign: data.follows.you ? "\u{1F449}" : "⏳", title: data.follows.title,
+      lines: [data.follows.message, "For " + duration(Math.max(0, now() - data.follows.since)) + "."] };
     if (data.waiting) return { kind: "turn", badge: "YOUR TURN", sign: "\u{1F449}", title: "Your turn: answer in the terminal", lines: [data.waiting] };
     // Between two steps, and after the last one, none is running.
     const ran = data.steps.filter((one) => one.status === "done");
@@ -327,7 +330,7 @@ function banner() {
       now_.failures ? el("ul", "", "", ...now_.failures.map((failure) => el("li", "", failure))) : null,
       ...now_.lines.filter((line) => line).map((line) => el("p", "", line))));
   // For a screen reader: said when it changes.
-  const said = now_.title + ". " + (now_.kind === "turn" ? data.waiting : "");
+  const said = now_.title + ". " + (data.follows ? data.follows.message : now_.kind === "turn" ? data.waiting : "");
   if ($("say").textContent !== said) $("say").textContent = said;
 
   if ($("result").textContent !== now_.badge) $("result").textContent = now_.badge;
@@ -430,7 +433,8 @@ function progressStep(step) {
   const body = el("div", "", "", el("h3", "", step.number + ". " + step.name), el("span", "state", label), el("p", "", sentence));
   if (again) body.append(el("p", "task", "It was installed before: deploy checks it, and applies what changed."));
   if (step.status === "running" && data.result === null) {
-    if (data.waiting) body.append(el("p", "task", "Waits for your answer in the terminal."));
+    if (data.follows) body.append(el("p", "task", data.follows.title + "."));
+    else if (data.waiting) body.append(el("p", "task", "Waits for your answer in the terminal."));
     else if (data.task) body.append(el("p", "task", (silent() ? "Last heard: " : "Now: ") + data.task));
   }
   // What the first step found and asked.

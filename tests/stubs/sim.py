@@ -34,6 +34,11 @@ def set_state(**values):
     (SIM / "state.json").write_text(json.dumps(dict(state(), **values)))
 
 
+def plan():
+    """The run, as scenarios.json describes it."""
+    return json.loads((SIM / "plan.json").read_text())
+
+
 def record(kind, **fields):
     with open(SIM / "record.jsonl", "a") as file:
         file.write(json.dumps(dict(fields, kind=kind)) + "\n")
@@ -62,7 +67,7 @@ def confirm(given):
 def debian(given):
     write(given["address_file"], ADDRESS + "\n")
     write(given["known_hosts_file"], "lab ssh-ed25519 AAAAsimulated\n")
-    set_state(installed=given["lab_host_name"], booted=False, admin=False)
+    set_state(installed=given["lab_host_name"], booted=False, admin=False, away=False)
 
 
 def admin(given):
@@ -193,13 +198,23 @@ def ssh(arguments):
     command = " ".join(rest[1:])
     now = state()
     live = "controller" in config     # nexus-seed's configuration, for its live system
-    up = now.get("booted") if live else now.get("installed")
+    up = now.get("booted") if live else now.get("installed") and not now.get("away")
     if not up:
         sys.exit(255)
     if "tail -n" in command:
         time.sleep(600)
     elif command == "hostname":
         print(now["installed"])
+    elif command.endswith("/boot_id"):
+        print("boot-%d" % now.get("boots", 1))
+    elif command.startswith("lsblk "):
+        if now.get("key", plan().get("key_lost")):
+            print('NAME="sdz" TRAN="usb" SIZE="8G" LABEL="NEXUS_SIMKEY"')
+    elif command.startswith("sudo -n sh -s -- "):
+        # The first restart loses the key and starts the installed system, the
+        # second one leaves that system.
+        lost = "boots" not in now
+        set_state(boots=2, key=not lost, away=not lost)
     elif command == "sudo -n true" and not live and user != "root" and not now.get("admin"):
         sys.exit(1)
     elif command.startswith("sh -s --"):
@@ -217,9 +232,29 @@ def ssh_keygen(arguments):
         write(path + ".pub", "ssh-ed25519 AAAAsimulated\n")
 
 
+def said():
+    """The events of the run so far."""
+    return Path(os.environ["LAB_EVENTS"]).read_text()
+
+
+def until(true):
+    """Wait for something to be true. LIMIT, in tests/simulate, ends a run that never sees it."""
+    while not true():
+        time.sleep(0.2)
+
+
 def nexus_seed(arguments):
     data = Path(arguments[arguments.index("--data-dir") + 1])
     record("nexus-seed", command=arguments[0])
+    booted = data / "receiver" / "booted.json"
+    if plan().get("key_lost"):
+        # You plug the key in again once deploy says that it is lost.
+        until(lambda: "It does not see the key" in said())
+        set_state(key=True)
+        until(lambda: state().get("away"))
+        write(booted, {"seed_id": "SIMKEY", "address": ADDRESS})
+        until(lambda: "type your code" in said())
+        booted.unlink()
     disks = [{"name": name, "size_bytes": size * 10 ** 9, "usb": False, "model": "Disk", "serial": "S-" + name}
              for name, size, _ in DISKS]
     write(data / "receiver" / "approved.json",

@@ -59,7 +59,7 @@ report() {
 # When deploy ends, however it ends. Argument: its exit status.
 finish() {
     local result=SUCCESS
-    stop_key_watcher
+    stop_boot_follower
     stop_progress
     if [ -z "$succeeded" ]; then
         # 130: stopped with Ctrl-C.

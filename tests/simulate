@@ -182,6 +182,9 @@ def check_events(events, run):
         talk.pop()
     if talk != ["ask", "answer"] * (len(talk) // 2) or len(talk) < 2 * len(given) or unanswered != (given[-1:] != run["answers"][-1:]):
         yield "the questions and answers are %s, for %s" % (talk, run["answers"])
+    stages = [event["title"] for event in events if event["kind"] == "wait"]
+    if stages != run.get("stages", stages):
+        yield "the start of the lab host went through %s, not %s" % (stages, run["stages"])
     said = [event["message"] for event in events if event["kind"] in ("ask", "answer")]
     if "password" in run.get("owner", {}).get("does", []) and "vault password" in run["answers"]:
         for message in ("The password of the vault changed: type the new one in the terminal", "Password typed"):

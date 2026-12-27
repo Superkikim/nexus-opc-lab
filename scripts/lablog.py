@@ -15,6 +15,9 @@ since 1970) and its "kind":
                                 "OpenTofu": a resource it changed, as task
     done     number             a step is finished, and checked
     ask      message            deploy waits for an answer on the terminal: which one
+    wait     you, title, message
+                                where the wait of the last "ask" stands, and what
+                                to do. you is empty if it is not your turn
     answer   message            what was answered, in words: never a code nor a password
     note     message            something worth reading, such as how long a wait took
     warning  message            a warning of Ansible
