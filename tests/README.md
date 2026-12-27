@@ -23,12 +23,14 @@ The `opentofu` check downloads the providers, so it needs the Internet.
 | `links` | Every relative link of the documentation leads to a page and a heading that exist, and [`README.md`](../README.md) leads to every page. |
 | `steps` | Each folder of `steps/` has its files and a well-formed `step.yml`, and its code needs no later step. |
 | `privacy` | No private key, token, e-mail address, home path, or address of a real network. |
-| `simulate` | The real `./deploy` goes from start to end: success, failure then continue, Ctrl-C, redeployment. It runs the playbooks in order, keeps the vault, the logs and the report, and leaves no process, temporary folder or password behind. |
+| `simulate` | The real `./deploy` goes from start to end: success, failure then continue, Ctrl-C, redeployment, no terminal. It runs the playbooks in order, keeps the vault, the logs, the report and the list of the installed steps, records each question with its answer, and leaves no process, temporary folder or password behind. |
 
 In [`simulate`](simulate), Ansible, OpenTofu, `ssh` and nexus-seed are stubs:
 stand-ins that answer as a lab would. The scenarios, the order of the playbooks
 and the expected entries of the vault are data, in
-[`scenarios.json`](scenarios.json): add a scenario there. The made-up values of
+[`scenarios.json`](scenarios.json): add a scenario there. In a run, `done` is the
+last step that is installed after it (all of them if it is not given), and a
+`result` of `null` means that it stopped before step 1. The made-up values of
 the templates are in [`fixtures.yml`](fixtures.yml): a new variable that deploy
 gives, or that a playbook registers for a template, goes there.
 

@@ -1,5 +1,6 @@
 {
   "playbooks": {
+    "none": [],
     "install": ["confirm.yml", "debian.yml", "admin.yml", "network.yml", "proxmox.yml", "hardening.yml",
                 "vms-prepare.yml", "lan-access.yml", "vms-disks.yml", "vms-power.yml", "vms-boot.yml", "vms.yml",
                 "identity.yml", "monitoring.yml", "ceph.yml", "openstack.yml", "kubernetes-project.yml",
@@ -19,6 +20,9 @@
     "erase": ["Type ERASE to continue >", "ERASE"],
     "continue": ["1, 2 or 3, Enter for 1 >", ""],
     "reinstall": ["1, 2 or 3, Enter for 1 >", "2"],
+    "new key": ["1, 2 or 3, Enter for 1 >", "3"],
+    "Ctrl-C": ["1, 2 or 3, Enter for 1 >", "\u0003"],
+    "refuse": ["Type ERASE to continue >", "no"],
     "restart": ["to do it yourself >", ""]
   },
   "scenarios": [
@@ -29,21 +33,34 @@
     {"name": "a failure in Ceph, then continued",
      "runs": [
        {"answers": ["install", "erase"], "fail": "ceph.yml", "status": 2, "result": "FAILED",
-        "playbooks": "install", "until": "ceph.yml"},
+        "playbooks": "install", "until": "ceph.yml", "done": 4},
        {"answers": ["continue"], "status": 0, "result": "SUCCESS", "playbooks": "continue"}]},
     {"name": "a failure while Debian is installed, then continued",
      "runs": [
        {"answers": ["install", "erase"], "fail": "debian.yml", "status": 2, "result": "FAILED",
-        "playbooks": "install", "until": "debian.yml"},
+        "playbooks": "install", "until": "debian.yml", "done": 0},
        {"answers": ["install", "erase"], "status": 0, "result": "SUCCESS", "playbooks": "install"}]},
     {"name": "Ctrl-C in OpenStack, then continued",
      "runs": [
        {"answers": ["install", "erase"], "interrupt": "openstack.yml", "status": 130, "result": "INTERRUPTED",
-        "playbooks": "install", "until": "openstack.yml"},
+        "playbooks": "install", "until": "openstack.yml", "done": 5},
        {"answers": ["continue"], "status": 0, "result": "SUCCESS", "playbooks": "continue"}]},
     {"name": "an installed lab, redeployed from scratch",
      "runs": [
        {"answers": ["install", "erase"], "status": 0, "result": "SUCCESS", "playbooks": "install"},
-       {"answers": ["reinstall", "install", "erase"], "status": 0, "result": "SUCCESS", "playbooks": "install"}]}
+       {"answers": ["reinstall", "install", "erase"], "status": 0, "result": "SUCCESS", "playbooks": "install"}]},
+    {"name": "an installed lab, redeployed with a new USB key",
+     "runs": [
+       {"answers": ["install", "erase"], "status": 0, "result": "SUCCESS", "playbooks": "install"},
+       {"answers": ["new key", "install", "erase"], "status": 0, "result": "SUCCESS", "playbooks": "install"}]},
+    {"name": "a question stopped with Ctrl-C, then continued without a terminal",
+     "runs": [
+       {"answers": ["install", "erase"], "status": 0, "result": "SUCCESS", "playbooks": "install"},
+       {"answers": ["Ctrl-C"], "status": 130, "result": null, "playbooks": "none"},
+       {"answers": [], "terminal": false, "status": 0, "result": "SUCCESS", "playbooks": "continue"}]},
+    {"name": "an erasure refused, then no terminal to confirm it",
+     "runs": [
+       {"answers": ["install", "refuse"], "status": 1, "result": null, "playbooks": "install", "until": "confirm.yml", "done": -1},
+       {"answers": [], "terminal": false, "status": 1, "result": null, "playbooks": "none", "done": -1}]}
   ]
 }

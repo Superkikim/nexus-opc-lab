@@ -29,6 +29,8 @@ lib.use_venv()
 from pykeepass import PyKeePass  # noqa: E402
 
 TESTS = Path(__file__).resolve().parent
+# How the name of the folder of a run ends.
+RESULTS = ("_SUCCESS", "_FAILED", "_INTERRUPTED")
 # Seconds one run of deploy may take.
 LIMIT = 120
 # The programs deploy must not reach for, or only as a stub.
@@ -80,6 +82,8 @@ def deploy(sim, repo, run, answers):
     if pid == 0:
         try:
             os.chdir(repo)
+            if not run.get("terminal", True):
+                os.dup2(os.open(os.devnull, os.O_RDONLY), 0)
             os.execve("/bin/bash", ["bash", "./deploy"], env)
         finally:
             os._exit(127)
@@ -149,6 +153,18 @@ def leftovers(group, sim):
     return [item[2] for item in alive]
 
 
+def check_events(events, run):
+    """What is wrong in the events: each step is done before the next one starts,
+    and each question is answered."""
+    started = [event["number"] for event in events if event["kind"] == "step"]
+    done = [event["number"] for event in events if event["kind"] == "done"]
+    if done != (started if run["result"] == "SUCCESS" else started[:-1]):
+        yield "the steps %s started, and %s are done" % (started, done)
+    talk = [event["kind"] for event in events if event["kind"] in ("ask", "answer")]
+    if talk != ["ask", "answer"] * (len(talk) // 2) or len(talk) < 2 * len(run["answers"]):
+        yield "the questions and answers are %s, for %s" % (talk, run["answers"])
+
+
 def check(sim, repo, run, data, status, group):
     """What is wrong after a run."""
     found = records(sim)
@@ -172,6 +188,19 @@ def check(sim, repo, run, data, status, group):
 
     lab = repo / "deploy_data" / "lab"
     logs = lab / "logs"
+    # The steps installed: all of them after a success.
+    numbers = sorted(int(path.name.split("-")[0]) for path in (repo / "steps").iterdir())
+    done = [number for number in numbers if number <= run.get("done", numbers[-1])]
+    path = lab / "steps.json"
+    kept = json.loads(path.read_text())["done"] if path.exists() else []
+    if kept != done:
+        yield "steps.json has the steps %s, not %s" % (kept, done)
+    if run["result"] is None:
+        # Nothing was installed: its folder is not kept.
+        for folder in logs.iterdir():
+            if folder.is_dir() and not folder.is_symlink() and not folder.name.endswith(RESULTS):
+                yield "the folder of the run is left: %s" % folder.name
+        return
     latest = logs / "latest"
     if not latest.exists():
         yield "no run in the logs"
@@ -181,6 +210,7 @@ def check(sim, repo, run, data, status, group):
         yield "the folder of the run is %s, not *_%s" % (folder.name, run["result"])
     if not (folder / "report.html").is_file():
         yield "no report.html"
+    yield from check_events([json.loads(line) for line in (folder / "events.jsonl").read_text().splitlines()], run)
 
     try:
         password = json.loads((lab / "secrets.json").read_text())["vault_password"]
