@@ -52,7 +52,9 @@ With three HDDs, Ceph has nowhere else to make the missing copy. With four or mo
 2. `cephadm` creates the cluster on `ceph1`, then adds the other Ceph virtual machines.
 3. Ceph takes its disks. A program runs each one: an *OSD* (Object Storage Daemon).
 4. Ansible creates the storage classes. In Ceph, each one is a *pool*: a space with its own disks and its own number of copies.
-5. Ceph gives its metrics, for [monitoring](../4-monitoring/README.md).
+5. Ansible adds Ceph to the [monitoring](../4-monitoring/README.md), and waits until its metrics arrive.
+
+**Monitoring:** Ceph gives its own metrics, on each of its virtual machines. In Grafana, the **Ceph** folder holds Ceph's own dashboards. On the Lab dashboard, the layer **Ceph storage** and the disks of its virtual machines show how full they are. The logs of these virtual machines arrive from step 4 on: if this step fails, look there first.
 
 ## The dashboard in detail
 

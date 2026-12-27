@@ -1,0 +1,8 @@
+# Written by nexus-opc-lab. OpenStack's web page, and its APIs.
+{% set page = web_pages | selectattr('id', 'equalto', 'openstack') | first %}
+- targets: ["https://[[ page.address ]]:[[ page.port ]]/"]
+  labels: { service: "[[ page.title ]]", group: web }
+{% for name, api in openstack_apis.items() %}
+- targets: ["[[ openstack_api ]]:[[ api.port ]][[ api.path ]]"]
+  labels: { service: "OpenStack [[ name ]]", group: openstack }
+{% endfor %}

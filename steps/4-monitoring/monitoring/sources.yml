@@ -1,0 +1,13 @@
+# Written by nexus-opc-lab. The monitoring watches itself.
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs: [{ targets: ["localhost:[[ prometheus_port ]]"] }]
+  - job_name: loki
+    static_configs: [{ targets: ["loki:[[ loki_port ]]"] }]
+  # Inside the containers' network: its certificate is for the lab's address.
+  - job_name: grafana
+    scheme: https
+    tls_config: { insecure_skip_verify: true }
+    basic_auth: { username: prometheus, password_file: /etc/prometheus/grafana-password }
+    static_configs: [{ targets: ["grafana:3000"] }]

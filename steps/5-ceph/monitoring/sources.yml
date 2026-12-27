@@ -1,0 +1,16 @@
+# Written by nexus-opc-lab. The metrics of Ceph.
+
+scrape_configs:
+  # The cluster, from its managers, then the details of each disk. Ceph's
+  # dashboards need "cluster".
+  - job_name: ceph
+    honor_labels: true
+    static_configs:
+      - targets:
+{% for name in ceph_mgrs %}
+          - [[ vms[name].address ]]:9283
+{% endfor %}
+{% for name in ceph_vms %}
+          - [[ vms[name].address ]]:9926
+{% endfor %}
+        labels: { cluster: [[ metrics_cluster ]] }

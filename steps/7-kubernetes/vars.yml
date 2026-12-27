@@ -25,7 +25,7 @@ kubernetes_shutdown: { pods: 60, system: 20 }
 # Kubernetes, where its token is kept, and the cluster's authority. The cluster's
 # metrics are many: read less often than metrics_interval.
 kubernetes_monitoring_account: lab-monitoring
-kubernetes_token_file: /etc/alloy/kubernetes-token
+kubernetes_token_file: "{{ agent_dir }}/kubernetes-token"
 kubernetes_ca: /etc/kubernetes/pki/ca.crt
 kubernetes_metrics_interval: 30s
 

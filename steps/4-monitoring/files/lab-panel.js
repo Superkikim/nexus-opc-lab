@@ -48,6 +48,11 @@ function size(bytes, base = 1024) {
   return `${bytes < 10 && unit > 1 ? bytes.toFixed(1) : Math.round(bytes)} ${units[unit]}`;
 }
 
+// A layer of a later step is not installed yet: it is neither down nor a problem.
+// Once it is, it is down if it does not answer.
+const installed = (layer) => one('layers', { layer }) !== undefined;
+const NOT_YET = 'not installed yet';
+
 const labHost = all('up', { role: 'lab_host' })[0]?.l.instance || 'lab-host';
 
 function serverState(name) {
@@ -119,9 +124,15 @@ function problemUrl({ where, hostname, instance, dashboard: uid }) {
   return '/alerting/list';
 }
 
+// Nothing to open for a layer before its step.
+const soon = [{ title: 'Not installed yet: its step comes later. It then shows here by itself.' }];
+for (const name of ['ceph', 'openstack', 'kubernetes']) {
+  if (!installed(name)) menus[name] = soon;
+}
+
 const active = all('alerts').map((s) => link(`${s.l.alertname} · ${s.l.where}`, problemUrl(s.l)));
 menus.problems = [
-  ...(active.length ? active : [{ title: `Nothing wrong. ${CONFIG.watched.length} rules are watched.` }]),
+  ...(active.length ? active : [{ title: `Nothing wrong. ${one('watched') ?? 0} rules are watched.` }]),
   link('All the rules', '/alerting/list'),
 ];
 
@@ -152,6 +163,12 @@ function tank(title, { sub = '', big = '', foot = '', fill, state, key, links, k
   return `<div class="box tank ${kind}"${clickable(key, links)}>${liquid(fill)}
     <div class="title">${dot(state)}${esc(title)}</div><div class="sub">${esc(sub)}</div>
     <div class="big">${esc(big)}</div><div class="sub">${esc(foot)}</div></div>`;
+}
+
+// A layer that is not installed yet, with what it will hold.
+function soonLayer(key, titles) {
+  const body = titles.map((title) => chip(title, NOT_YET, UNUSED, `${key} ${title}`, soon)).join('');
+  return { state: UNUSED, sub: NOT_YET, body, kind: 'soon' };
 }
 
 function layer(name, color, { sub = '', state, links, body, kind = '' }) {
@@ -189,6 +206,13 @@ function osds(vm, kind) {
   };
 }
 
+// Their state. Once installed, Ceph knows every disk it has: if it does not say,
+// that is a problem, but the disk itself may be fine.
+const osdState = (vm, kind) => osds(vm, kind)?.state ?? (installed('ceph') ? WARNING : UNUSED);
+
+// The link to them, once Ceph is installed.
+const cephDisks = () => (installed('ceph') ? [dashboard('Its disks in Ceph', CONFIG.dashboards.ceph_disks)] : []);
+
 // The space used in a partition, as far as the metrics tell.
 function partUsed(disk, part) {
   if (part.l.use === 'filesystem') return lab('part_used_bytes', { part: part.l.part })[0]?.v || 0;
@@ -205,12 +229,13 @@ function partUsed(disk, part) {
 // A disk's state: down when a Ceph daemon on it is, a problem when its mirror
 // misses a member.
 function diskState(disk) {
-  if (disk.vm) return osds(disk.vm, disk.kind)?.state ?? UNUSED;
+  if (disk.vm) return osdState(disk.vm, disk.kind);
   if (!disk.parts.length) return UNUSED;
-  const down = disk.parts.filter((p) => p.l.use === 'group').some((part) => lab('vm_disk_bytes', { group: part.l.group })
-    .some((v) => v.l.exported_role !== 'journal' && osds(v.l.vm, disk.kind)?.state === DOWN));
-  if (down) return DOWN;
-  return disk.parts.some((p) => p.l.use === 'mirror') && mirrorsMissing > 0 ? WARNING : OK;
+  const states = disk.parts.filter((p) => p.l.use === 'group').flatMap((part) => lab('vm_disk_bytes', { group: part.l.group })
+    .filter((v) => v.l.exported_role !== 'journal').map((v) => osdState(v.l.vm, disk.kind)));
+  if (states.includes(DOWN)) return DOWN;
+  const degraded = disk.parts.some((p) => p.l.use === 'mirror') && mirrorsMissing > 0;
+  return degraded || states.includes(WARNING) ? WARNING : OK;
 }
 
 function diskTile(disk) {
@@ -222,16 +247,15 @@ function diskTile(disk) {
     fill = percent(sum(disk.parts.map((part) => ({ v: partUsed(disk, part) }))), disk.bytes);
   }
   const state = diskState(disk);
+  const empty = !disk.vm ? 'not used' : installed('ceph') ? '?' : 'not used yet';
   // An NVMe drive's sensor has the name of its controller, without the namespace.
   const temperature = all('temperature').find((s) => disk.name.startsWith(`${s.l.chip.replace('nvme_', '')}n`))?.v;
   const rate = one('disk_rate', { device: disk.name });
   const foot = [temperature && `${Math.round(temperature)} °C`, rate !== undefined && `${size(rate, 1000)}/s`];
-  const links = disk.vm
-    ? [inProxmox(disk.vm), dashboard('Its disks in Ceph', CONFIG.dashboards.ceph_disks), ...menus.labHost]
-    : menus.labHost;
+  const links = disk.vm ? [inProxmox(disk.vm), ...cephDisks(), ...menus.labHost] : menus.labHost;
   return tank(disk.label, {
     sub: `${size(disk.bytes, 1000)} · ${disk.name}`,
-    big: fill === undefined ? 'not used' : `${round(fill)} %`,
+    big: fill === undefined ? empty : `${round(fill)} %`,
     foot: foot.filter(Boolean).join(' · '),
     fill, state, links, key: disk.label, kind: 'disk',
   });
@@ -345,7 +369,7 @@ function vmDisk(disk) {
       title: journal ? `${size(written)} of ${size(disk.bytes)} · ${round(fill)} % used` : `${round(fill)} % used`,
     }]),
     inProxmox(disk.vm),
-    ...(ceph || journal ? [dashboard('Its disks in Ceph', CONFIG.dashboards.ceph_disks)] : []),
+    ...(ceph || journal ? cephDisks() : []),
   ];
   return `<div class="vm-disk"${clickable(`disk ${disk.vm} ${disk.slot}`, links)}>${liquid(fill)}
     <span>${esc(`${name} ${size(disk.bytes, disk.base)}`)}</span></div>`;
@@ -358,7 +382,7 @@ function virtualMachines() {
       one('memory_total', { instance: name }) - one('memory_free', { instance: name }),
       one('memory_total', { instance: name }));
     const links = [inProxmox(name), metrics(name), logs('Its logs', `{host="${name}"}`)];
-    if (CONFIG.ceph_vms.includes(name)) {
+    if (installed('ceph') && CONFIG.ceph_vms.includes(name)) {
       links.push(dashboard('Seen by Ceph', CONFIG.dashboards.ceph_host, `?var-ceph_hosts=${name}`));
     }
     const gauge = (label, value) =>
@@ -372,8 +396,20 @@ function virtualMachines() {
   return { running, body: tiles.join('') };
 }
 
+// The name of a storage class, with what it is made of.
+function className(name) {
+  const kind = CONFIG.classes[name];
+  return kind ? `${name} · ${kind.disks.toUpperCase()} · ${kind.copies} copies` : name;
+}
+
 function ceph() {
-  const health = one('ceph_health') ?? DOWN;
+  const classes = Object.keys(CONFIG.classes);
+  if (!installed('ceph')) return soonLayer('pool', classes.map(className));
+  const health = one('ceph_health');
+  if (health === undefined) {
+    const body = classes.map((name) => chip(className(name), '?', DOWN, `pool ${name}`, menus.ceph)).join('');
+    return { state: DOWN, sub: 'does not answer', body };
+  }
   const up = all('osd_up');
   const pools = all('pool_stored')
     .filter((s) => !s.l.name.startsWith('.'))
@@ -381,8 +417,7 @@ function ceph() {
     .map((s) => {
       const free = one('pool_free', { name: s.l.name });
       const used = percent(s.v, s.v + free);
-      const kind = CONFIG.classes[s.l.name];
-      return tank(kind ? `${s.l.name} · ${kind.disks.toUpperCase()} · ${kind.copies} copies` : s.l.name, {
+      return tank(className(s.l.name), {
         big: `${round(used)} %`, foot: `${size(s.v)} of ${size(s.v + free)}`,
         fill: used, state: health, key: `pool ${s.l.name}`, links: menus.ceph, kind: 'pool',
       });
@@ -395,6 +430,7 @@ function ceph() {
 }
 
 function kubernetes() {
+  if (!installed('kubernetes')) return soonLayer('kubernetes', CONFIG.kubernetes_nodes);
   const states = CONFIG.kubernetes_nodes.map((name) => {
     if (one('kubernetes', { instance: name }) !== 1) return [name, DOWN, 'down'];
     const cpu = one('cpu', { instance: name });
@@ -416,6 +452,9 @@ function kubernetes() {
 }
 
 function openstack() {
+  if (!installed('openstack')) {
+    return soonLayer('openstack', ['Processors', 'Memory', 'Volumes', 'Floating IPs', 'Images']);
+  }
   const os = (name) => {
     const samples = all('openstack', { __name__: `openstack_${name}` });
     return samples.length ? sum(samples) : undefined;
@@ -453,14 +492,16 @@ function proxmox() {
 }
 
 function monitoring() {
-  const up = one('sources') ?? 0;
+  // The servers: the virtual machines, and the lab host.
+  const known = (one('sources_read') ?? 0) + Object.keys(CONFIG.vms).length + 1;
+  const up = one('sources_up') ?? 0;
   const hosts = one('log_hosts');
   const problems = all('alerts').length;
   const errors = one('log_errors') ?? 0;
   const down = one('monitoring_state') ?? DOWN;
   const probes = all('probes');
   return `<aside style="--c:#8593a8"><div class="title">${dot(down ? WARNING : OK)}Monitoring</div>
-    ${chip('Prometheus', `${up} of ${CONFIG.sources} sources`, up >= CONFIG.sources ? OK : WARNING, 'prometheus', menus.prometheus)}
+    ${chip('Prometheus', `${up} of ${known} sources`, up >= known ? OK : WARNING, 'prometheus', menus.prometheus)}
     ${chip('Loki', hosts === undefined ? 'no logs' : `${hosts} hosts`, hosts === undefined ? DOWN : OK, 'loki', menus.loki)}
     ${chip('Grafana', 'you are here', OK, 'grafana', menus.grafana)}
     ${chip('Keycloak', one('keycloak') === 1 ? 'single sign-on' : 'does not answer', one('keycloak') === 1 ? OK : DOWN, 'keycloak', menus.keycloak)}
@@ -515,7 +556,7 @@ const vms = virtualMachines();
 root.className = `lab ${context.grafana.theme.isDark ? 'dark' : 'light'}`;
 root.innerHTML = `<style>${CONFIG.styles}</style>
   <div class="legend"><span>${dot(OK)}fine</span><span>${dot(WARNING)}a problem</span><span>${dot(DOWN)}down</span>
-    <span>${dot(UNUSED)}not used</span><span>Click anything to manage it or to see more.</span></div>
+    <span>${dot(UNUSED)}not used, or not installed yet</span><span>Click anything to manage it or to see more.</span></div>
   <div class="stack"><div class="layers">
     ${layer('Kubernetes', '#326ce5', { links: menus.kubernetes, ...kubernetes() })}
     ${layer('OpenStack', '#7c3aed', { ...openstack(), links: menus.openstack })}
@@ -528,7 +569,7 @@ root.innerHTML = `<style>${CONFIG.styles}</style>
     ${layer('Debian', '#c4527a', { sub: 'storage layout', state: serverState(labHost), links: menus.labHost, body: storage() })}
   </div>${monitoring()}</div>
   ${layer('Bare metal', '#9aa0aa', {
-    sub: lab('cpu_info')[0]?.l.model.replace(/ \d+-Core Processor/, '') || '',
+    sub: lab('cpu_info')[0]?.l.model?.replace(/ \d+-Core Processor/, '') || '',
     state: serverState(labHost), links: menus.labHost, body: hardware(),
   })}
   <nav class="menu" hidden></nav>`;

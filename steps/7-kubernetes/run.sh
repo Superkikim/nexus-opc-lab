@@ -33,7 +33,7 @@ reach_servers openstack_compute_instance_v2.node "$kubernetes_nodes" "$kubernete
 # The control plane first: its long tasks are the ones deploy shows.
 nodes="$(python3 -c 'import json, sys; nodes = json.load(open(sys.argv[1]))["nodes"]; print(",".join(sorted(nodes, key=lambda name: (nodes[name]["role"] != "control", name))))' "$kubernetes_nodes")"
 kubernetes_control="${nodes%%,*}"
-playbook kubernetes.yml "$nodes,$MONITORING_VM"
+playbook kubernetes.yml "$nodes,$MONITORING_VM" "$MONITORING_VM"
 
 # Its front door has an address: show it on the lab host.
 lan_access="$(folder_of virtual-machines)/lan-access.yml"

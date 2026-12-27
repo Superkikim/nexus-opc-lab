@@ -1,0 +1,26 @@
+// Written by nexus-opc-lab. OpenStack's log files, sent with the logs of the server:
+// see config.alloy.
+
+local.file_match "openstack" {
+	path_targets = [{
+		__path__         = "/var/lib/docker/volumes/kolla_logs/_data/*/*.log",
+		__path_exclude__ = "/var/lib/docker/volumes/kolla_logs/_data/*/*-uwsgi.log",
+		host             = constants.hostname,
+		source           = "openstack",
+	}]
+}
+
+loki.source.file "openstack" {
+	targets    = local.file_match.openstack.targets
+	forward_to = [loki.relabel.openstack.receiver]
+}
+
+loki.relabel "openstack" {
+	forward_to = [loki.write.monitoring.receiver]
+
+	rule {
+		source_labels = ["filename"]
+		regex         = ".*/(.+)\\.log"
+		target_label  = "service_name"
+	}
+}

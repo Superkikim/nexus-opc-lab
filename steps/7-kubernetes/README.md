@@ -79,10 +79,11 @@ Their names, sizes and number are `kubernetes_nodes`, in [`common/vars.yml`](../
 3. Ansible installs containerd, which runs the containers, and kubeadm, the installer of Kubernetes. It makes the control plane, and joins the workers.
 4. It installs, with [Helm](https://helm.sh), a package manager for Kubernetes, Cilium, the OpenStack controller, Cinder CSI, Headlamp and kube-state-metrics.
 5. It passes the front door to the lab host's port 7145, and saves the administrator's file.
+6. It adds Kubernetes to the [monitoring](../4-monitoring/README.md), and waits until its metrics arrive.
 
 **Single sign-on:** Headlamp sends your browser to Keycloak, and Kubernetes believes the answer. Your group gives your rights. You can find the groups in the [“Add a person” section of Single sign-on](../3-single-sign-on/README.md#add-a-person). Headlamp itself has none.
 
-**Monitoring:** the nodes send their metrics and logs, and the logs of the applications, to an entry that only receives. You can find how it is protected in the [“Monitoring” section of Security](../../docs/security.md#monitoring). In Grafana, the **Kubernetes** folder shows the cluster and its pods, and the Lab dashboard shows each node. To read the cluster's metrics, the agents use an account of Kubernetes, `lab-monitoring`, which may read metrics and nothing else.
+**Monitoring:** the nodes are instances, which cannot reach Prometheus and Loki. They send their metrics and logs, and the logs of the applications, to an entry that only receives. You can find how it is protected in the [“Monitoring” section of Security](../../docs/security.md#monitoring). In Grafana, the **Kubernetes** folder shows the cluster and its pods, and the Lab dashboard shows each node. The nodes send theirs as soon as they exist. Once the cluster works, they also send what Kubernetes says of itself: its objects, its containers, its volumes, its API server and etcd. Only the metrics that the dashboards and the problems use are kept, every 30 seconds. To read them, the agents use an account of Kubernetes, `lab-monitoring`, which may read metrics and nothing else.
 
 ## Stops and restarts
 

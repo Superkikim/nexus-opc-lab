@@ -281,6 +281,14 @@ Three tools share the work: Prometheus stores the metrics (numbers over time, su
 
 You need it most when something fails. On an instance, it would stop with the cloud, and could not show why. It has its own virtual machine instead.
 
+### Why before Ceph?
+
+Its virtual machine needs neither Ceph nor OpenStack, so it can come first. You then see the other layers arrive, one by one. If the installation of one fails, the metrics and logs of its servers are already in Grafana, to find out why.
+
+Monitoring cannot know what is not there yet. So each step brings what there is to watch in its layer, and adds it when the layer works. Until then, the layer is grey on the plan, and nothing is reported as a problem.
+
+**The price:** what concerns monitoring is in several places. You can find how the parts fit together in the [“Each step brings its own monitoring” section of Monitoring](../steps/4-monitoring/README.md#each-step-brings-its-own-monitoring).
+
 ### Why draw the lab with a plugin?
 
 The first page of Grafana is a plan of the whole lab, with the state of each part. Every lab host has other disks and other network cards, and Grafana's own drawing tool only places fixed boxes. The plugin draws what the lab host really has.
