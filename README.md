@@ -23,7 +23,7 @@ A private cloud gives people computers, networks and disks on request, as a publ
 
 You can find the complete list of requirements in the [“What you need” section of Getting started](docs/getting-started.md#what-you-need).
 
-The installation takes a bit over an hour, almost all of it without you.
+The installation takes about an hour, depending on your hardware and Internet bandwidth, almost all of it without you.
 
 **[Get started](docs/getting-started.md)**
 

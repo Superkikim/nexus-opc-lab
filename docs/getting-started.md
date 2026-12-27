@@ -1,6 +1,6 @@
 # Getting started
 
-This page takes you from an empty computer to a running private cloud. You prepare a USB key, start the lab host on it and answer a few questions. The rest takes a bit over an hour, without you.
+This page takes you from an empty computer to a running private cloud. You prepare a USB key, start the lab host on it and answer a few questions. The rest takes about an hour, depending on your hardware and Internet bandwidth, without you.
 
 ## What you need
 

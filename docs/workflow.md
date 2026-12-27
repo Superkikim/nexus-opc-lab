@@ -37,7 +37,7 @@ flowchart TD
     C2 --> D
 ```
 
-Booting the lab host is step 0, and each automatic box is a step too. You can find the page of each step in the [“The steps” section of the README](../README.md#the-steps). A first run takes a bit over an hour, mostly for OpenStack, Ceph and Kubernetes.
+Booting the lab host is step 0, and each automatic box is a step too. You can find the page of each step in the [“The steps” section of the README](../README.md#the-steps). A first run takes about an hour, depending on your hardware and Internet bandwidth, mostly for OpenStack, Ceph and Kubernetes.
 
 ### What it asks you
 
