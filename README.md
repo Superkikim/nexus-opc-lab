@@ -68,6 +68,7 @@ steps/       one folder for each step
 common/      what several steps use
 scripts/     the programs that deploy runs on your computer, and its functions (scripts/lib)
 docs/        the pages that are not about one step
+tests/       the checks that need no lab
 ```
 
 The folder of a step is named after its number and its subject, such as `steps/5-ceph`: `./deploy` finds the steps by these names, and runs them in this order. It holds what belongs to this step:
@@ -80,6 +81,7 @@ The folder of a step is named after its number and its subject, such as `steps/5
 | `vars.yml` | Its versions and settings |
 | `*.yml` (the other ones) | Its *playbooks*: the lists of tasks that Ansible, the tool that configures the servers, runs |
 | `templates`, `files`, `tasks`, `opentofu`, `filter_plugins` | What its playbooks use, when it has some. [OpenTofu](https://opentofu.org) is the tool that creates the virtual machines |
+| `monitoring` | What there is to watch in what the step installs, when it has something |
 
 One rule keeps the steps apart: a step only uses what is in `common`, and what the steps with a lower number bring.
 
