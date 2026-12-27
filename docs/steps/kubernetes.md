@@ -25,9 +25,7 @@ You can find why it is built this way in the [“Kubernetes” section of Decisi
 
 ## Run
 
-Nothing to run: `./deploy` continues from step 6.
-
-If it stops, run it again: it continues where it stopped.
+This step runs automatically, after step 6 succeeds.
 
 ## Check
 

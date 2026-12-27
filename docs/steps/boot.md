@@ -29,6 +29,7 @@ This system accepts orders only once you approve the lab host, on its own keyboa
 2. Follow the instructions to create the USB key and scan the QR code.
 3. Boot the lab host on the USB key.
 4. Type the code from your app on the lab host.
+5. Read the lab host report, then answer the questions. You can find them in the [“Confirm the installation” section](#confirm-the-installation) below.
 
 ## Check
 
@@ -49,7 +50,58 @@ Leave the USB key plugged in until Debian is installed.
 
 The lab host keeps the address it receives from DHCP: reserve it on your DHCP server.
 
-If `./deploy` stops, run it again. You can find more in the [“If it stops” section of Workflow](../workflow.md#if-it-stops).
+## Confirm the installation
+
+After the report, `./deploy` asks up to three questions:
+
+1. Press Enter to install Debian, or Ctrl-C to stop.
+2. Only if the lab host has additional SSDs: whether Ceph should use them.
+3. Only if the disks to use hold data: it lists them, then you type `ERASE`.
+
+After that, nothing is asked until the end.
+
+The first question:
+
+```
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ❓ THE MACHINE IS READY. INSTALL DEBIAN?
+
+ Read the report above first.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ Enter to continue, Ctrl-C to stop >
+```
+
+### Additional SSDs
+
+The system takes two SSDs. Any other SSD of 500 GB or more is an *additional* one: Ceph can use it for its `fast` storage. `./deploy` then asks, here for an example machine:
+
+```
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ❓ ADD THE ADDITIONAL SSDs TO CEPH'S FAST STORAGE?
+
+   sdf       1000 GB  Example SSD 1TB                  S0000000001
+
+ Added, they are ERASED. Otherwise they are left untouched.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ y to add them, Enter to leave them >
+```
+
+| Your answer | What happens to the SSDs listed |
+|---|---|
+| `y` | They are erased, and given whole to Ceph. Each one needs about 2 GB more memory |
+| Enter | They are not touched, and the lab ignores them |
+
+- One answer is for all the SSDs listed.
+- Each one goes to a Ceph virtual machine that has no SSD yet. So the list holds at most the number of hard disks minus two: one SSD with three hard disks.
+- `./deploy` only asks while it installs the lab. To change your answer later, you redeploy from scratch.
+
+A third SSD for `fast` lets Ceph repair that storage by itself. You can find why in the [“When does Ceph repair itself?” section of Decisions](../decisions.md#when-does-ceph-repair-itself).
+
+### Disks that hold data
+
+The last question, here for an example machine:
+
+![The question before the disks are erased: a red frame lists each disk with its size, model and serial number, and waits for ERASE](../images/erase-question.svg)
 
 ## Options
 
@@ -65,6 +117,8 @@ If `./deploy` stops, run it again. You can find more in the [“If it stops” s
 ## How it works
 
 Once the lab host is approved, nexus-seed saves the lab host's description (address, disks, network cards) as `receiver/approved.json` in the [data directory](../workflow.md#where-your-data-goes), then stops. The next step reads that file.
+
+Ansible then looks at the disks, and `scripts/ask` asks you the questions: your answers are written in the log. With fewer than two SSDs of 500 GB or more, it stops and says why.
 
 ---
 

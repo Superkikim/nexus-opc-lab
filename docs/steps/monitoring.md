@@ -17,9 +17,7 @@ Grafana shows both, on pages called *dashboards*. All of it runs in its own virt
 
 ## Run
 
-Nothing to run: `./deploy` continues from step 5.
-
-If it stops, run it again: it continues where it stopped.
+This step runs automatically, after step 5 succeeds.
 
 ## Check
 

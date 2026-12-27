@@ -16,9 +16,7 @@ You can find why the lab uses Keycloak in the [“Single sign-on” section of D
 
 ## Run
 
-Nothing to run: `./deploy` continues from step 2.
-
-If it stops, run it again: it continues where it stopped.
+This step runs automatically, after step 2 succeeds.
 
 ## Check
 

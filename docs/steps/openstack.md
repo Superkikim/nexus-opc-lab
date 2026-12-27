@@ -16,9 +16,7 @@ You can find why it is installed this way in the [“OpenStack” section of Dec
 
 ## Run
 
-Nothing to run: `./deploy` continues from step 4. This is the longest step.
-
-If it stops, run it again: it continues where it stopped.
+This step runs automatically, after step 4 succeeds. It is the longest step.
 
 ## Check
 

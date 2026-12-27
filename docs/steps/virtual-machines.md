@@ -14,9 +14,7 @@ You can find why the lab uses virtual machines in the [â€œWhy virtual machines?â
 
 ## Run
 
-Nothing to run: `./deploy` continues from step 1.
-
-If it stops, run it again: it continues where it stopped.
+This step runs automatically, after step 1 succeeds.
 
 ## Check
 

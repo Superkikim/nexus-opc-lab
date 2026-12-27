@@ -16,9 +16,7 @@ You can find why Ceph is built this way in the [“Ceph” section of Decisions]
 
 ## Run
 
-Nothing to run: `./deploy` continues from step 3.
-
-If it stops, run it again: it continues where it stopped.
+This step runs automatically, after step 3 succeeds.
 
 ## Check
 
