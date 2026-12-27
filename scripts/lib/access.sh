@@ -4,15 +4,21 @@
 
 # Passwords are named, never shown.
 access() {
+    local vault_key="Its password is vault_password in $vault_store. You can
+  change it in KeePassXC, according to your security needs: deploy then asks
+  for it."
+    if ! grep -q vault_password "$vault_store"; then
+        vault_key="Its password is the one you chose. deploy does not keep it: it asks for it."
+    fi
     scripts/report --services "$services_file"
     cat <<EOF
 
   Passwords and keys are in the lab's vault, a KeePass database:
     $vault_file
   Open it with KeePassXC: https://keepassxc.org/download/
-  Its password is vault_password in $vault_store. Do not hesitate to
-  change it in KeePassXC, according to your security needs: deploy then asks
-  for it.
+  $vault_key
+  The lab is deployed: you may also change the passwords of its accounts, in each
+  service first, then in the vault.
   Every page also takes $SSO_USER, through single sign-on: it is the first
   entry of the vault. It manages the other accounts, in Keycloak. The accounts
   above stay, for the day single sign-on is down.

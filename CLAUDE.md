@@ -23,7 +23,14 @@ A service added to `./deploy` (Kubernetes, GitLab, a database console...) is not
 
 ## Every secret goes into the vault
 
-A new password or secret is one more line of `PASSWORDS` in [`scripts/vault`](scripts/vault); a new key or access file, one of `KEPT_FILES`. Nothing else keeps a password in the data directory. The vault does not depend on single sign-on: it serves when Keycloak is down.
+A new password or secret is one more line of `passwords` in the `step.yml` of the step that brings it; a new key or access file, one of `files`. [`scripts/vault`](scripts/vault) reads them:
+
+- when a step starts, its passwords are made and written in the vault, then given to Ansible, with those of the steps before
+- when it ends, its files and the addresses of its pages are added
+
+So a step only has the secrets of the steps up to its own. Nothing else keeps a password in the data directory. The vault does not depend on single sign-on: it serves when Keycloak is down.
+
+A secret never is an argument of a command, where the list of processes shows it: it goes through the standard input or the environment. A task that handles one has `no_log`, and a task after it says why it failed, without the secret.
 
 ## Every wait can be followed
 

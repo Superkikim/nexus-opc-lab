@@ -271,6 +271,12 @@ The installation makes many passwords and keys. It puts those you may need in on
 
 You can find what the vault holds in the [“Passwords and keys” section of Workflow](workflow.md#passwords-and-keys).
 
+### Why does the vault fill step by step?
+
+An entry then means that its service is installed, or being installed. A step only receives the passwords of the steps up to its own: if one is missing, the step needs something that comes later, and it shows at once.
+
+A password is written in the vault, and read back from it, before a service gets it. If the installation stops in between, no service has a password that nobody knows.
+
 ### Why `opc`, and not root?
 
 On Linux, root may do everything. Nobody can sign in as root from the network. You sign in as `opc`, which runs a command as root with `sudo`, and each one is logged.

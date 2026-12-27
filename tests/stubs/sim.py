@@ -10,12 +10,18 @@ import sys
 import time
 from pathlib import Path
 
+import testvault
+
 SIM = Path(os.environ["SIM"])
 ADDRESS = "192.0.2.10"          # an address for documentation: nothing answers there
 DISKS = [("nvme0n1", 500, False), ("nvme1n1", 500, False), ("sda", 2000, True), ("sdb", 2000, True), ("sdc", 2000, True)]
 VMS = {"controller": None, "compute": None, "monitoring": None, "identity": None,
        "ceph1": "disk-a", "ceph2": "disk-b", "ceph3": "disk-c"}
 NODES = {"k8s-control": "control", "k8s-worker1": "worker", "k8s-worker2": "worker", "k8s-worker3": "worker"}
+
+# The web pages of the lab: their port, and the name of their password.
+PAGES = {"grafana": (7140, "grafana_password"), "kubernetes": (7145, "sso_password"), "openstack": (7141, "openstack_password"),
+         "ceph": (8443, "ceph_password"), "proxmox": (8006, "proxmox_password"), "keycloak": (7143, "sso_password")}
 
 
 def state():
@@ -62,16 +68,15 @@ def admin(given):
     set_state(admin=True)
 
 
+def proxmox(given):
+    write(given["services_file"], {"lab_host": ADDRESS, "vault": given["vault_file"], "sso_user": given["sso_user"],
+                                   "pages": [{"id": name, "title": name, "lan_port": port, "user": "user", "password": password}
+                                             for name, (port, password) in PAGES.items()]})
+
+
 def vms_prepare(given):
-    write(given["token_file"], "simulated@pam!lab=simulated\n")
+    write(given["token_file"], "simulated@pam!lab=%f\n" % time.time())
     write(given["description_file"], {"node": "lab", "dns_servers": ["192.0.2.1"], "dns_domain": "lan"})
-
-
-def lan_access(given):
-    pages = [("Grafana", 7140, "grafana_password"), ("Proxmox VE", 8006, "proxmox_password"), ("Keycloak", 7143, "sso_password")]
-    write(given["services_file"], {"lab_host": ADDRESS,
-                                   "pages": [{"title": title, "lan_port": port, "user": "user", "password": password}
-                                             for title, port, password in pages]})
 
 
 def openstack(given):
@@ -90,13 +95,13 @@ def kubernetes(given):
     write(given["kubernetes_gateway_file"], "10.77.0.150")
 
 
-EFFECTS = {"confirm.yml": confirm, "debian.yml": debian, "admin.yml": admin, "vms-prepare.yml": vms_prepare,
-           "lan-access.yml": lan_access, "openstack.yml": openstack, "kubernetes-project.yml": kubernetes_project,
+EFFECTS = {"confirm.yml": confirm, "debian.yml": debian, "admin.yml": admin, "proxmox.yml": proxmox,
+           "vms-prepare.yml": vms_prepare, "openstack.yml": openstack, "kubernetes-project.yml": kubernetes_project,
            "kubernetes.yml": kubernetes}
 
 
 def ansible_playbook(arguments):
-    given, secrets, playbook, hosts, user = {}, [], "", [], ""
+    given, secrets, playbook, hosts, user = {}, {}, "", [], ""
     rest = iter(arguments)
     for argument in rest:
         if argument == "-i":
@@ -106,8 +111,7 @@ def ansible_playbook(arguments):
         elif argument == "-e":
             value = next(rest)
             if value.startswith("@"):
-                content = json.loads(Path(value[1:]).read_text())
-                secrets += list(content)
+                secrets.update(json.loads(Path(value[1:]).read_text()))
             elif value.startswith("{"):
                 given.update(json.loads(value))
         elif argument.endswith((".yml", ".yaml")):
@@ -116,8 +120,15 @@ def ansible_playbook(arguments):
     if not Path(playbook).is_file():
         sys.exit("ERROR: no playbook %s" % playbook)
     # The names of the secrets only, never their values.
-    record("playbook", name=name, hosts=hosts, user=user, secrets=sorted(secrets))
+    lab, step = Path(given["vault_file"]).parent, int(Path(playbook).resolve().parent.name.split("-")[0])
+    kept = testvault.entries(testvault.open_vault(lab, SIM)[0]) if step else {}
+    services = json.loads((lab / "services.json").read_text()) if (lab / "services.json").exists() else {"pages": []}
+    record("playbook", name=name, step=step, hosts=hosts, user=user, secrets=sorted(secrets), vault=sorted(kept),
+           others=sorted(key for key, value in secrets.items() if key not in kept or kept[key].password != value),
+           pages=sorted(page["id"] for page in services["pages"] if "entry" in page))
     plan = json.loads((SIM / "plan.json").read_text())
+    if plan.get("owner", {}).get("during") == name:
+        testvault.use(lab, SIM, plan["owner"]["does"])
 
     def event(kind, **fields):
         if os.environ.get("LAB_EVENTS"):

@@ -99,11 +99,13 @@ Its web interface and API are encrypted.
 
 ### The installation
 
-Ansible and Kolla-Ansible do not copy what their tasks receive, passwords included, to the servers' logs. Only root can read the installation logs on the servers.
+Each step only receives the passwords of the steps up to its own. Ansible and Kolla-Ansible do not copy what their tasks receive, passwords included, to the servers' logs. Only root can read the installation logs on the servers.
 
 ## Passwords and keys
 
-Those you may need are in [the vault](workflow.md#passwords-and-keys), in the [data directory](workflow.md#where-your-data-goes) on your computer. The passwords that OpenStack's services use between themselves stay on `controller`. Some keys and access files are also there as plain files, because `ssh`, `openstack` and `./deploy` use them. To protect them, keep this directory on an encrypted disk.
+Those you may need are in [the vault](workflow.md#passwords-and-keys), which fills step by step, in the [data directory](workflow.md#where-your-data-goes) on your computer. The passwords that OpenStack's services use between themselves stay on `controller`. Some keys and access files are also there as plain files, because `ssh`, `openstack` and `./deploy` use them. To protect them, keep this directory on an encrypted disk.
+
+The password of the vault is in a plain file too, `secrets.json`, until you change it. During a run, `./deploy` keeps it and the passwords in a temporary folder that only you can read, and removes it at the end.
 
 ## The limits
 

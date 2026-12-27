@@ -51,7 +51,7 @@ If a lab is already installed, it first asks what to do with it. You can find th
 
 A question is framed, in color, and waits after `>`. Your answers are written in the log.
 
-After the confirmation, nothing is asked until the end.
+After the confirmation, nothing is asked until the end, unless you [change the password of the vault](#use-the-vault-during-a-run) meanwhile.
 
 ## What it shows
 
@@ -237,6 +237,9 @@ Then tell the application to send its connections there, to the *SOCKS proxy* `l
 
 Its password is `vault_password` in `secrets.json`, next to it. It is the only password `./deploy` gives you.
 
+> [!IMPORTANT]
+> Do not change any password of the lab until it is successfully deployed: the steps to come use them. Only [the password of the vault itself](#use-the-vault-during-a-run) can change meanwhile.
+
 | In the vault | What |
 |---|---|
 | Top | [Single sign-on](../steps/3-single-sign-on/README.md), the account to use |
@@ -244,11 +247,40 @@ Its password is `vault_password` in `secrets.json`, next to it. It is the only p
 | Internal, never typed | What the services use between themselves |
 | Keys and files | The lab's SSH key, OpenStack's and OpenTofu's access, the keys of the USB key |
 
-**Change the vault's password** in KeePassXC if you wish: `./deploy` then asks for it, and `secrets.json` no longer keeps it. If you lose it, you lose the lab's passwords: run `./deploy`, and choose to [redeploy from scratch](#run-it-again).
+**Change the vault's password** in KeePassXC if you wish: `./deploy` then asks for it, and `secrets.json` does not keep it. If you lose it, you lose the lab's passwords: run `./deploy`, and choose to [redeploy from scratch](#run-it-again).
 
-Changing a password in the vault does not change it in the service. You can add your own entries: `./deploy` leaves them alone, unless you erase the lab.
+Changing a password in the vault does not change it in the service. Once the lab is deployed, change it in the service first, then in the vault. You can add your own entries: `./deploy` leaves them alone, unless you erase the lab.
 
 **A limit of the lab:** the vault does not protect the whole data directory. The SSH key, `clouds.yaml` and OpenTofu's token are still there as plain files, as `ssh`, `openstack` and `./deploy` use them.
+
+### It fills step by step
+
+`./deploy` makes the vault at the end of step 0, once you confirmed the disks. Then, at each step:
+
+1. **When the step starts,** its passwords are made and written in the vault, before any service gets them. If the step fails, they are there: the next run uses the same ones.
+2. **When it ends,** the keys and files it made are added, and the addresses of its web pages.
+
+So an entry appears when its service does. You can find what each step brings in its `step.yml`, such as [the one of Single sign-on](../steps/3-single-sign-on/step.yml).
+
+### Use the vault during a run
+
+You can open the vault in KeePassXC as soon as step 0 is done, and leave it open. `./deploy` reads it again before each change, and replaces the file at once: your own entries stay, with their attached files.
+
+- **When a step adds something,** KeePassXC sees that the file changed and loads it again: the new entries appear. This is its default setting, *Automatically reload the database when modified externally*. If it asks whether to load the changes, or to merge them with yours, accept.
+- **Save your own changes at once.** KeePassXC does so by default, after each one.
+- **If you change the password of the vault,** `./deploy` asks for the new one in the terminal, at the next step that starts or ends, and waits:
+
+  ```
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   ❓ THE PASSWORD OF THE VAULT CHANGED
+
+   Type the one you chose for vault.kdbx.
+   deploy forgets it at the end of this run.
+  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   Password of the vault >
+  ```
+
+  Nothing shows while you type. After three wrong passwords, or without a terminal, `./deploy` stops. Run it again: it continues, with the same passwords for the lab.
 
 ## Where your data goes
 

@@ -120,6 +120,8 @@ Once the lab host is approved, nexus-seed saves the lab host's description (addr
 
 Ansible then looks at the disks, and `scripts/ask` asks you the questions: your answers are written in the log. With fewer than two SSDs of 500 GB or more, it stops and says why.
 
+Once the disks are confirmed, `./deploy` makes the lab's vault, which will hold its passwords, and puts the files of the USB key in it. You can find how it fills in the [“Passwords and keys” section of Workflow](../../docs/workflow.md#passwords-and-keys).
+
 ---
 
 Next: [Install Debian and Proxmox VE](../1-debian-proxmox/README.md)

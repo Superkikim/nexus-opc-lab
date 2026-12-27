@@ -1,75 +1,69 @@
 #!/usr/bin/env python3
 """The lab's vault: a KeePass database with every password and key of the lab.
 
-Usage: vault open DATA_DIR OUT_FILE PASSWORD_FILE ADMIN_USER SSO_USER
-       vault collect DATA_DIR SERVICES_FILE PASSWORD_FILE
+Usage: vault create DATA_DIR PASSWORD_FILE
+       vault begin STEP DATA_DIR PASSWORD_FILE SECRETS_FILE ADMIN_USER SSO_USER
+       vault end STEP DATA_DIR PASSWORD_FILE
 
-"open" makes the vault, or opens it, adds the passwords that are missing, and
-gives them to Ansible in OUT_FILE. "collect", at the end of a deployment, adds the
-keys and files made meanwhile, and the addresses of the web pages.
+It fills step by step, with what the step.yml of each step declares.
+"create" makes the vault, unless it is there. "begin", before the step number
+STEP, adds the passwords of this step, then writes in SECRETS_FILE, for Ansible,
+those the vault has: of this step and the ones before it, and of the next ones if
+they were installed already. "end", after the step, adds the keys and files it
+made, and the addresses of its web pages.
 
-The vault is DATA_DIR/vault.kdbx. DATA_DIR/secrets.json holds its password: once
-you change it in KeePassXC, deploy asks for it instead. Both files are private.
+The vault is DATA_DIR/vault.kdbx. DATA_DIR/secrets.json holds its password, until
+you change it in KeePassXC: this program then asks for it. PASSWORD_FILE keeps it
+as long as deploy runs. All these files are private.
+
+You may use the vault during a run. It is read again before each change, and
+written at once: what you add stays.
 """
 
 import getpass
+import io
 import json
 import os
 import secrets
+import signal
 import sys
+import time
 from pathlib import Path
 
+import yaml
 from pykeepass import PyKeePass, create_database
 from pykeepass.exceptions import CredentialsError
 
+from frame import CYAN, frame, prompt
+from lablog import record
+
+STEPS = Path(__file__).resolve().parent.parent / "steps"
+
 VAULT = "vault.kdbx"
-# Where the password of the vault is kept, until you change it.
+# Where the password of the vault is kept, until you change it, and its name there.
 PASSWORD_STORE = "secrets.json"
+VAULT_PASSWORD = "vault_password"
+# The web pages of the lab, and the steps installed, as deploy saves them.
+SERVICES = "services.json"
+INSTALLED = "steps.json"
 # The entries of this program carry this property. It leaves the others alone.
 MARK = "lab"
 
-RESCUE = "Rescue accounts"
-INTERNAL = "Internal, never typed"
-FILES = "Keys and files"
+# The groups of the vault, in its order: the name a step.yml gives them, and their
+# title. "top" is the vault itself, "files" the group of the keys and files.
+GROUPS = {"top": None, "rescue": "Rescue accounts", "internal": "Internal, never typed", "files": "Keys and files"}
 
-# The passwords of the lab, in the order of the vault: the name Ansible knows,
-# the group, the title and the account. "admin_user" and "sso_user" are given by
-# deploy.
-PASSWORDS = [
-    ("sso_password", None, "Single sign-on, for every web interface", "{sso_user}"),
-    ("proxmox_password", RESCUE, "Proxmox VE", "{admin_user}"),
-    ("openstack_password", RESCUE, "OpenStack", "admin"),
-    ("grafana_password", RESCUE, "Grafana", "{admin_user}"),
-    ("ceph_password", RESCUE, "Ceph", "{admin_user}"),
-    ("keycloak_password", RESCUE, "Keycloak, all realms", "admin"),
-    ("root_password", RESCUE, "The lab host's console", "root"),
-    ("keycloak_database_password", INTERNAL, "Keycloak's database", "keycloak"),
-    ("grafana_client_secret", INTERNAL, "Grafana to Keycloak", "grafana"),
-    ("proxmox_client_secret", INTERNAL, "Proxmox VE to Keycloak", "proxmox"),
-    ("keystone_client_secret", INTERNAL, "OpenStack to Keycloak", "keystone"),
-    ("kubernetes_client_secret", INTERNAL, "Kubernetes to Keycloak", "kubernetes"),
-    ("kubernetes_openstack_password", INTERNAL, "Kubernetes' account in OpenStack", "kubernetes"),
-    ("push_password", INTERNAL, "Metrics and logs that are only received", "kubernetes"),
-    ("grafana_metrics_password", INTERNAL, "Grafana's own metrics", "prometheus"),
-]
-# Names used before, in secrets.json.
-FORMER_NAMES = {"proxmox_password": "opc_password"}
-
-# The files of the data directory worth keeping: a title, and where they are.
-KEPT_FILES = [
-    ("SSH key of the lab", ["ssh/id_ed25519", "ssh/id_ed25519.pub"]),
-    ("OpenStack's command line", ["openstack/clouds.yaml", "openstack/ca.pem"]),
-    ("OpenTofu's access to Proxmox VE", ["opentofu/token"]),
-    ("Kubernetes' administrator", ["kubernetes/kubeconfig"]),
-    ("Kubernetes' access to OpenStack", ["kubernetes/openstack.json"]),
-    ("USB key and live system (nexus-seed)",
-     ["receiver/keys/*.json", "receiver/cert.pem", "receiver/key.pem",
-      "controller/id_ed25519", "controller/id_ed25519.pub"]),
-]
+# How often to ask for the password, and to read a vault that something else is
+# writing, with the pause between two reads, in seconds.
+ASKED = 3
+READS = 5
+READ_PAUSE = 1
 
 
 def die(message):
-    sys.exit("vault: " + message)
+    """Stop, and tell why in the final report too."""
+    record("error", message=message)
+    sys.exit("deploy: error: " + message)
 
 
 def write_private(path, text):
@@ -80,91 +74,163 @@ def write_private(path, text):
     os.replace(new, path)
 
 
-def save(vault, path):
-    new = str(path) + ".new"
-    vault.save(filename=new)
-    os.chmod(new, 0o600)
-    os.replace(new, path)
+def read_json(path):
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
+def write_json(path, content):
+    write_private(path, json.dumps(content, indent=4) + "\n")
+
+
+def steps():
+    """What each step declares in its step.yml, by number, in order."""
+    found = {}
+    for path in STEPS.glob("*/step.yml"):
+        found[int(path.parent.name.split("-")[0])] = yaml.safe_load(path.read_text())
+    return dict(sorted(found.items()))
+
+
+# --- Opening and writing -------------------------------------------------------
+
+class Vault:
+    """The vault on the disk, and its password."""
+
+    def __init__(self, data, password_file):
+        self.path = data / VAULT
+        self.new = data / (VAULT + ".new")
+        self.store = data / PASSWORD_STORE
+        self.password_file = password_file
+
+    def create(self):
+        if self.path.exists():
+            return
+        password = read_json(self.store).get(VAULT_PASSWORD) or secrets.token_urlsafe(18)
+        # Before the vault: a crash must not lose its password.
+        write_json(self.store, {VAULT_PASSWORD: password})
+        vault = create_database(self.new, password=password)
+        for title in filter(None, GROUPS.values()):
+            vault.add_group(vault.root_group, title)
+        self.save(vault)
+        os.replace(self.new, self.path)
+
+    def save(self, vault):
+        """Write the vault beside the one in place, which it then replaces at once."""
+        vault.save(filename=self.new)
+        os.chmod(self.new, 0o600)
+
+    def change(self, change):
+        """Change the vault, and return it as read back from the disk. change is
+        given the vault, and tells whether it had something to change."""
+        for _ in range(READS):
+            content, vault = self.open()
+            if not change(vault):
+                self.new.unlink(missing_ok=True)
+                return vault
+            self.save(vault)
+            # You may have saved it meanwhile: then start again from yours.
+            if self.path.read_bytes() == content:
+                os.replace(self.new, self.path)
+        self.new.unlink(missing_ok=True)
+        die("cannot write %s: another program changes it at the same time." % self.path)
+
+    def open(self):
+        """The content of the file, and the vault in it, opened with the password
+        kept, or asked."""
+        if not self.path.exists():
+            die("%s is missing, and with it the passwords of this lab. Restore it, "
+                "or run ./deploy again and choose to redeploy from scratch." % self.path)
+        kept = read_json(self.store).get(VAULT_PASSWORD)
+        used = self.password_file.read_text() if self.password_file.exists() else None
+        for password in filter(None, [used, kept]):
+            opened = self.try_password(password)
+            if opened:
+                if password != used:
+                    write_private(self.password_file, password)
+                return opened
+        password, opened = self.ask("changed" if used or kept else "is needed")
+        write_private(self.password_file, password)
+        # The password you chose is not kept anywhere after the run.
+        if kept:
+            write_json(self.store, {})
+        return opened
+
+    def try_password(self, password):
+        """The content of the file and the vault, or None if the password is wrong."""
+        for attempt in range(READS):
+            try:
+                content = self.path.read_bytes()
+                return content, PyKeePass(io.BytesIO(content), password=password)
+            except CredentialsError:
+                return None
+            # The library has many errors for a file that is not whole.
+            except Exception as error:
+                problem = error
+                time.sleep(READ_PAUSE)
+        die("cannot read %s: is it damaged? (%s)" % (self.path, type(problem).__name__))
+
+    def ask(self, why):
+        """Ask for the password on the terminal, which is not where the output goes
+        during a run. Returns it, with what it opens."""
+        if not sys.stdin.isatty():
+            die("the password of the vault %s, and there is no terminal to ask for it. "
+                "Run ./deploy again in a terminal." % why)
+        record("ask", message="The password of the vault %s: type %s in the terminal"
+               % (why, "the new one" if why == "changed" else "it"))
+        question = frame(CYAN, "❓ THE PASSWORD OF THE VAULT %s" % why.upper(),
+                         ["Type the one you chose for %s." % self.path.name,
+                          "deploy forgets it at the end of this run."]) + "\n"
+        for _ in range(ASKED):
+            password = getpass.getpass(question + prompt(CYAN, "Password of the vault"))
+            opened = self.try_password(password)
+            if opened:
+                record("answer", message="Password typed")
+                return password, opened
+            question = " Wrong password.\n"
+        die("cannot open the vault: %d wrong passwords. Run ./deploy again to type it." % ASKED)
 
 
 def entries(vault):
-    """The entries of this program, by their mark."""
-    return {entry.get_custom_property(MARK): entry for entry in vault.entries if entry.get_custom_property(MARK)}
+    """The entries of this program, by their mark. If you copied one, the first."""
+    found = {}
+    for entry in vault.entries:
+        found.setdefault(entry.get_custom_property(MARK), entry)
+    found.pop(None, None)
+    return found
 
 
-def group(vault, name):
-    if name is None:
-        return vault.root_group
-    return vault.find_groups(name=name, group=vault.root_group, recursive=False, first=True) \
-        or vault.add_group(vault.root_group, name)
-
-
-def add(vault, mark, group_name, title, user, password):
-    entry = vault.add_entry(group(vault, group_name), title, user, password, force_creation=True)
+def add(vault, mark, group, title, user="", password=""):
+    parent = vault.root_group
+    if GROUPS[group]:
+        parent = vault.find_groups(name=GROUPS[group], group=vault.root_group, recursive=False, first=True) \
+            or vault.add_group(vault.root_group, GROUPS[group])
+    entry = vault.add_entry(parent, title, user, password, force_creation=True)
     entry.set_custom_property(MARK, mark)
     return entry
 
 
-def unlock(path, password):
-    """Open the vault with the password kept, or ask for it. Returns both, and
-    whether it was asked."""
-    if password:
-        try:
-            return PyKeePass(str(path), password=password), password, False
-        except CredentialsError:
-            pass
-    if not sys.stdin.isatty():
-        die("the password of the vault is needed, and there is no terminal to ask it.")
-    for _ in range(3):
-        password = getpass.getpass("Password of the lab's vault (%s): " % path)
-        try:
-            return PyKeePass(str(path), password=password), password, True
-        except CredentialsError:
-            print("Wrong password.")
-    die("cannot open the vault.")
+# --- Around each step ------------------------------------------------------------
 
+def begin(number, vault, secrets_file, users):
+    declared = steps()
+    # What the steps before got in this run: an entry that disappeared meanwhile
+    # comes back with the same password.
+    given = read_json(secrets_file)
 
-def open_vault(data, out, password_file, admin_user, sso_user):
-    path, store = data / VAULT, data / PASSWORD_STORE
-    kept = json.loads(store.read_text()) if store.exists() else {}
-    password = kept.get("vault_password")
-    changed = False
-    if path.exists():
-        vault, password, asked = unlock(path, password)
-        # The password you chose is not kept anywhere.
-        if asked and "vault_password" in kept:
-            del kept["vault_password"]
-            write_private(store, json.dumps(kept, indent=2) + "\n")
-    else:
-        if (data / "address").exists() and not any(name in kept for name, *_ in PASSWORDS):
-            die("%s is missing, and with it the passwords of this lab. Restore it, "
-                "or run ./deploy again and choose to redeploy from scratch." % path)
-        password = password or secrets.token_urlsafe(18)
-        # Before the vault: a crash must not lose its password.
-        kept["vault_password"] = password
-        write_private(store, json.dumps(kept, indent=2) + "\n")
-        vault = create_database(str(path) + ".new", password=password)
-        changed = True
+    def add_passwords(opened):
+        found = entries(opened)
+        missing = [password for step, content in declared.items() if step <= number
+                   for password in content.get("passwords", [])
+                   if password["name"] not in found and (step == number or password["name"] in given)]
+        for password in missing:
+            name = password["name"]
+            given.setdefault(name, secrets.token_urlsafe(18))
+            add(opened, name, password["group"], password["title"], password["user"].format(**users), given[name])
+        return missing
 
-    found = entries(vault)
-    for name, group_name, title, user in PASSWORDS:
-        if name in found:
-            continue
-        # A lab made before the vault keeps its passwords.
-        value = kept.get(name) or kept.get(FORMER_NAMES.get(name)) or secrets.token_urlsafe(18)
-        add(vault, name, group_name, title, user.format(admin_user=admin_user, sso_user=sso_user), value)
-        changed = True
-    if changed:
-        save(vault, path)
-
-    # Read back what was written, before taking the passwords out of the store.
-    found = entries(PyKeePass(str(path), password=password))
-    values = {name: found[name].password for name, *_ in PASSWORDS}
-    if set(kept) - {"vault_password"}:
-        write_private(store, json.dumps({"vault_password": kept["vault_password"]} if "vault_password" in kept else {},
-                                        indent=2) + "\n")
-    write_private(out, json.dumps(values))
-    write_private(password_file, password)
+    # Only what was read back from the disk is given to Ansible.
+    found = entries(vault.change(add_passwords))
+    names = [password["name"] for content in declared.values() for password in content.get("passwords", [])]
+    write_private(secrets_file, json.dumps({name: found[name].password for name in names if name in found}))
 
 
 def attach(vault, entry, name, content):
@@ -173,58 +239,67 @@ def attach(vault, entry, name, content):
         if attachment.filename == name:
             if attachment.data == content:
                 return False
-            vault.delete_binary(attachment.id)
+            # Not what it refers to: another entry of yours may share it.
+            attachment.delete()
             break
     entry.add_attachment(vault.add_binary(content), name)
     return True
 
 
-def collect(data, services_file, password_file):
-    path = data / VAULT
-    vault = PyKeePass(str(path), password=password_file.read_text())
-    changed = False
-    found = entries(vault)
+def end(number, data, vault):
+    declared = steps()
+    services = read_json(data / SERVICES)
+    installed = {*read_json(data / INSTALLED).get("done", []), number}
+    # Several pages can share the entry of single sign-on: it has the address of
+    # the first one installed.
+    first_page, reached = {}, []
+    pages = {page["id"]: page for page in services.get("pages", [])}
+    for step, content in declared.items():
+        for page in (pages[name] for name in content.get("pages", []) if name in pages):
+            first_page.setdefault(page["password"], page)
+            if step in installed:
+                reached.append(page)
 
-    for title, patterns in KEPT_FILES:
-        files = [file for pattern in patterns for file in sorted(data.glob(pattern))]
-        if not files:
-            continue
-        mark = "files: " + title
-        entry = found.get(mark)
-        if entry is None:
-            entry = add(vault, mark, FILES, title, "", "")
-            changed = True
-        for file in files:
-            # Two of them have the same name: keep their folder.
-            name = str(file.relative_to(data)).replace("/", "_")
-            changed = attach(vault, entry, name, file.read_bytes()) or changed
+    def add_files_and_addresses(opened):
+        found, changed = entries(opened), False
+        # Those of the steps before too: an entry that disappeared comes back.
+        for kept in (item for step, content in declared.items() if step <= number for item in content.get("files", [])):
+            files = [file for pattern in kept["paths"] for file in sorted(data.glob(pattern))]
+            mark = "files: " + kept["title"]
+            if files and mark not in found:
+                found[mark] = add(opened, mark, "files", kept["title"])
+                changed = True
+            for file in files:
+                # Two of them have the same name: keep their folder.
+                name = str(file.relative_to(data)).replace("/", "_")
+                changed = attach(opened, found[mark], name, file.read_bytes()) or changed
+        for page in reached:
+            entry = found.get(page["password"])
+            url = "https://%s:%s%s" % (services["lab_host"], page["lan_port"], page.get("path", ""))
+            if entry is not None and first_page[page["password"]] is page and entry.url != url:
+                entry.url = url
+                changed = True
+        return changed
 
-    services = json.loads(services_file.read_text())
-    # Pages behind single sign-on share its entry, which keeps the first address.
-    addressed = set()
-    for page in services["pages"]:
-        entry = found.get(page["password"])
-        if entry is None:
-            continue
-        url = "https://%s:%s%s" % (services["lab_host"], page["lan_port"], page.get("path", ""))
-        if page["password"] not in addressed and entry.url != url:
-            entry.url = url
-            changed = True
-        addressed.add(page["password"])
-        page["entry"] = entry.title
-    if changed:
-        save(vault, path)
-    services["vault"] = str(path)
-    write_private(services_file, json.dumps(services, indent=4) + "\n")
+    found = entries(vault.change(add_files_and_addresses))
+    for page in reached:
+        if page["password"] in found:
+            page["entry"] = found[page["password"]].title
+    if services:
+        write_json(data / SERVICES, services)
 
 
 def main():
-    arguments = sys.argv[1:]
-    if len(arguments) == 6 and arguments[0] == "open":
-        data, out, password_file = (Path(argument) for argument in arguments[1:4])
-        open_vault(data, out, password_file, *arguments[4:])
-    elif len(arguments) == 4 and arguments[0] == "collect":
-        collect(*(Path(argument) for argument in arguments[1:]))
+    command, *arguments = sys.argv[1:] or [""]
+    if command == "create" and len(arguments) == 2:
+        Vault(*map(Path, arguments)).create()
+    elif command == "begin" and len(arguments) == 6:
+        number, data, password_file, secrets_file, admin_user, sso_user = arguments
+        begin(int(number), Vault(Path(data), Path(password_file)), Path(secrets_file),
+              {"admin_user": admin_user, "sso_user": sso_user})
+    elif command == "end" and len(arguments) == 3:
+        number, data, password_file = arguments
+        end(int(number), Path(data), Vault(Path(data), Path(password_file)))
     else:
         sys.exit(__doc__)
 
@@ -233,4 +308,8 @@ if __name__ == "__main__":
     try:
         main()
     except KeyboardInterrupt:
-        sys.exit(130)
+        # Ends by its signal, so that deploy stops too.
+        signal.signal(signal.SIGINT, signal.SIG_DFL)
+        os.kill(os.getpid(), signal.SIGINT)
+    except EOFError:
+        die("no password typed.")
