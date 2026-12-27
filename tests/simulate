@@ -1,0 +1,245 @@
+#!/usr/bin/env python3
+"""Run the real deploy without a lab, through the scenarios of scenarios.json.
+
+Usage: simulate [-v] [WORD...]
+
+deploy runs in a temporary copy of the repository, on a pseudo-terminal which
+answers its questions. Ansible, OpenTofu, ssh and nexus-seed are stubs: see
+stubs/sim.py. WORD runs only the scenarios whose name has it. -v shows what
+deploy says.
+"""
+
+import json
+import os
+import pty
+import re
+import select
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+import lib  # noqa: E402
+
+lib.use_venv()
+from pykeepass import PyKeePass  # noqa: E402
+
+TESTS = Path(__file__).resolve().parent
+# Seconds one run of deploy may take.
+LIMIT = 120
+# The programs deploy must not reach for, or only as a stub.
+STUBS = ["ssh", "ssh-keygen", "ping", "mktemp", "open", "xdg-open", "osascript", "browser", "curl", "scp", "pip", "ansible"]
+
+
+def script(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("#!/bin/sh\n" + text + "\n")
+    path.chmod(0o755)
+
+
+def prepare(sim):
+    """The copy of the repository, its made-up tools, and the stubs."""
+    tree = lib.Tree(TESTS.parent)
+    repo = sim / "repo"
+    for path in tree.files:
+        target = repo / path.relative_to(tree.root)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, target)
+    python = lib.venv() / "python"
+    stub = 'exec "%s" "%s" %%s "$@"' % (python, TESTS / "stubs" / "sim.py")
+    for name in STUBS:
+        script(sim / "bin" / name, stub % name)
+    (sim / "bin" / "python3").symlink_to(shutil.which("python3"))
+    tools = repo / "deploy_data" / "tools"
+    script(tools / "venv" / "bin" / "python", 'exec "%s" "$@"' % python)
+    script(tools / "venv" / "bin" / "ansible-playbook", stub % "ansible-playbook")
+    # What deploy takes as installed, so that nothing is downloaded.
+    requirements = next(p for p in tree.files if p.name == "requirements.txt" and "ansible-core" in p.read_text())
+    shutil.copy(requirements, tools / "venv" / "requirements.txt")
+    version = re.search(r"^version=(\S+)", (repo / "scripts" / "get-opentofu").read_text(), re.M)[1]
+    script(tools / "opentofu" / "tofu", stub % "tofu")
+    (tools / "opentofu" / "version").write_text(version + "\n")
+    script(repo / "nexus-seed" / "nexus-seed", stub % "nexus-seed")
+    (sim / "home").mkdir()
+    return repo
+
+
+def deploy(sim, repo, run, answers):
+    """Run deploy on a pseudo-terminal. Returns its status, what it said, and its
+    process group."""
+    env = {"SIM": str(sim), "HOME": str(sim / "home"), "PATH": "%s:/usr/bin:/bin:/usr/sbin:/sbin" % (sim / "bin"),
+           "PYTHONPATH": str(TESTS / "stubs"), "PYTHONDONTWRITEBYTECODE": "1", "NO_COLOR": "1", "LANG": "en_US.UTF-8",
+           "BROWSER": str(sim / "bin" / "browser") + " %s", "TERM": "dumb"}
+    (sim / "plan.json").write_text(json.dumps(run))
+    (sim / "interrupt-now").unlink(missing_ok=True)
+    pid, terminal = pty.fork()
+    if pid == 0:
+        try:
+            os.chdir(repo)
+            os.execve("/bin/bash", ["bash", "./deploy"], env)
+        finally:
+            os._exit(127)
+    output, asked, interrupted = b"", 0, False
+    waiting = [answers[name] for name in run["answers"]]
+    deadline = time.monotonic() + LIMIT
+    status = None
+    while status is None:
+        if time.monotonic() > deadline:
+            os.killpg(pid, signal.SIGKILL)
+            os.waitpid(pid, 0)
+            return "no end after %d seconds" % LIMIT, output.decode("utf-8", "replace"), pid
+        if select.select([terminal], [], [], 0.1)[0]:
+            try:
+                output += os.read(terminal, 65536)
+            except OSError:
+                time.sleep(0.05)
+        if waiting:
+            prompt, answer = waiting[0]
+            found = output.find(prompt.encode(), asked)
+            if found >= 0:
+                asked = found + len(prompt)
+                waiting.pop(0)
+                time.sleep(0.2)
+                os.write(terminal, (answer + "\n").encode())
+        if not interrupted and (sim / "interrupt-now").exists():
+            interrupted = True
+            os.killpg(pid, signal.SIGINT)
+        done, code = os.waitpid(pid, os.WNOHANG)
+        if done:
+            status = os.waitstatus_to_exitcode(code)
+    while select.select([terminal], [], [], 0.2)[0]:
+        try:
+            chunk = os.read(terminal, 65536)
+        except OSError:
+            break
+        if not chunk:
+            break
+        output += chunk
+    os.close(terminal)
+    if waiting:
+        status = "%s, and it never asked: %s" % (status, waiting[0][0])
+    return status, output.decode("utf-8", "replace"), pid
+
+
+def records(sim):
+    path = sim / "record.jsonl"
+    found = [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+    path.unlink(missing_ok=True)
+    return found
+
+
+def leftovers(group, sim):
+    """The processes of a run that still live, after a moment to end. Killed."""
+    for _ in range(30):
+        lines = subprocess.run(["ps", "-ax", "-o", "pid=,pgid=,command="], capture_output=True, text=True).stdout.splitlines()
+        alive = [line.split(None, 2) for line in lines]
+        alive = [item for item in alive if len(item) == 3 and (int(item[1]) == group or str(sim) in item[2])]
+        if not alive:
+            return []
+        time.sleep(0.1)
+    for item in alive:
+        try:
+            os.kill(int(item[0]), signal.SIGKILL)
+        except OSError:
+            pass
+    return [item[2] for item in alive]
+
+
+def check(sim, repo, run, data, status, group):
+    """What is wrong after a run."""
+    found = records(sim)
+    if status != run["status"]:
+        yield "exit status %s, not %s" % (status, run["status"])
+    played = [item["name"] for item in found if item["kind"] == "playbook"]
+    expected = data["playbooks"][run["playbooks"]]
+    if "until" in run:
+        expected = expected[:expected.index(run["until"]) + 1]
+    if played != expected:
+        yield "playbooks run:\n  %s\nnot:\n  %s" % (" ".join(played), " ".join(expected))
+    for item in found:
+        if item["kind"] == "unexpected":
+            yield "it ran %s" % item["name"]
+    for left in leftovers(group, sim):
+        yield "a process is left: %s" % left
+    for item in found:
+        if item["kind"] == "mktemp" and os.path.exists(item["path"]):
+            yield "%s is left" % item["path"]
+            shutil.rmtree(item["path"], ignore_errors=True)
+
+    lab = repo / "deploy_data" / "lab"
+    logs = lab / "logs"
+    latest = logs / "latest"
+    if not latest.exists():
+        yield "no run in the logs"
+        return
+    folder = latest.resolve()
+    if not folder.name.endswith("_" + run["result"]):
+        yield "the folder of the run is %s, not *_%s" % (folder.name, run["result"])
+    if not (folder / "report.html").is_file():
+        yield "no report.html"
+
+    try:
+        password = json.loads((lab / "secrets.json").read_text())["vault_password"]
+        vault = PyKeePass(str(lab / "vault.kdbx"), password=password)
+    except Exception as error:
+        yield "the vault does not open with the password kept: %r" % error
+        return
+    entries = {entry.get_custom_property("lab"): entry for entry in vault.entries if entry.get_custom_property("lab")}
+    given = {name for item in found if item["kind"] == "playbook" for name in item["secrets"]}
+    wanted = set(given)
+    if run["result"] == "SUCCESS":
+        wanted |= set(data["passwords"]) | {"files: " + title for title in data["files"]}
+        for name in set(data["passwords"]) - given:
+            yield "no playbook was given %s" % name
+    for name in sorted(wanted - set(entries)):
+        yield "the vault has no entry %s" % name
+    secret = {entry.password for entry in entries.values() if entry.password} | {password}
+    for path in logs.rglob("*"):
+        if path.is_file():
+            text = path.read_text(errors="replace")
+            if any(value in text for value in secret):
+                yield "a password is in %s" % path.relative_to(logs)
+
+
+def scenario(spec, data, verbose):
+    """Run one scenario. Returns what is wrong."""
+    with tempfile.TemporaryDirectory(prefix="labtest-") as folder:
+        sim = Path(folder).resolve()
+        repo = prepare(sim)
+        for number, run in enumerate(spec["runs"], 1):
+            # The folder of a run is named after its second.
+            if number > 1:
+                time.sleep(1)
+            status, output, group = deploy(sim, repo, run, data["answers"])
+            problems = list(check(sim, repo, run, data, status, group))
+            if verbose:
+                print(output)
+            if problems:
+                tail = "\n".join(output.replace("\r", "").split("\n")[-25:])
+                return ["run %d: %s" % (number, problem) for problem in problems] + ["deploy said, at the end:\n" + tail]
+    return []
+
+
+def main():
+    arguments = sys.argv[1:]
+    verbose = "-v" in arguments
+    words = [word for word in arguments if word != "-v"]
+    data = json.loads((TESTS / "scenarios.json").read_text())
+    failed = False
+    for spec in data["scenarios"]:
+        if words and not any(word in spec["name"] for word in words):
+            continue
+        problems = scenario(spec, data, verbose)
+        failed = failed or bool(problems)
+        print("%-5s %s" % ("FAIL" if problems else "ok", spec["name"]), flush=True)
+        for problem in problems:
+            print("      " + problem.replace("\n", "\n      "))
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()
