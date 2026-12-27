@@ -1,0 +1,39 @@
+# Tests
+
+Checks of the repository that need no lab. Run them before each commit:
+
+```sh
+tests/run              # everything, a few minutes
+tests/run links steps  # only these
+tests/simulate -v Ceph # the scenarios whose name has "Ceph", with what deploy says
+```
+
+They use the tools `./deploy` installs in `deploy_data/tools` (Ansible and
+OpenTofu). Without them, or to use another copy, set `LAB_TOOLS` to that folder.
+The `opentofu` check downloads the providers, so it needs the Internet.
+
+## What each check proves
+
+| Check | Proves |
+|---|---|
+| `syntax` | Every Bash and Python script, JSON and YAML file can be read. |
+| `ansible` | Every playbook passes `--syntax-check` (Ansible reads it without running it), every include is there, and every play loads the variables it uses. |
+| `templates` | Every template (a file Ansible fills with variables) renders with made-up values, with no undefined variable, into valid YAML, JSON or Bash. |
+| `opentofu` | Each OpenTofu folder is formatted and passes `tofu validate`. |
+| `links` | Every relative link of the documentation leads to a page and a heading that exist, and [`README.md`](../README.md) leads to every page. |
+| `steps` | Each folder of `steps/` has its files and a well-formed `step.yml`, and its code needs no later step. |
+| `privacy` | No private key, token, e-mail address, home path, or address of a real network. |
+| `simulate` | The real `./deploy` goes from start to end: success, failure then continue, Ctrl-C, redeployment. It runs the playbooks in order, keeps the vault, the logs and the report, and leaves no process, temporary folder or password behind. |
+
+In [`simulate`](simulate), Ansible, OpenTofu, `ssh` and nexus-seed are stubs:
+stand-ins that answer as a lab would. The scenarios, the order of the playbooks
+and the expected entries of the vault are data, in
+[`scenarios.json`](scenarios.json): add a scenario there. The made-up values of
+the templates are in [`fixtures.yml`](fixtures.yml): a new variable that deploy
+gives, or that a playbook registers for a template, goes there.
+
+## What nothing here proves
+
+Only a real lab host shows that the lab works: that packages and images
+download, that the services start and answer, that the waits see their stages,
+that the SSH and OpenTofu calls are right, and that the USB key boots.
