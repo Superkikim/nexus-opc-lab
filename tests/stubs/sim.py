@@ -4,6 +4,7 @@ by. It keeps the state of the made-up lab in $SIM, and records what deploy asked
 
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -127,6 +128,14 @@ def ansible_playbook(arguments):
     print("\nANSIBLE PLAY [%s]" % name, flush=True)
     event("play", name=name)
     event("task", name="Simulated " + name)
+    # What the live page holds while this playbook runs.
+    if plan.get("peek") == name:
+        time.sleep(2.5)
+        shutil.copy(Path(os.environ["LAB_EVENTS"]).parent.parent / "live.js", SIM / "peek.js")
+    if plan.get("kill") == name:
+        time.sleep(2.5)
+        (SIM / "kill-now").write_text("")
+        time.sleep(10)
     if plan.get("interrupt") == name:
         (SIM / "interrupt-now").write_text("")
         time.sleep(60)

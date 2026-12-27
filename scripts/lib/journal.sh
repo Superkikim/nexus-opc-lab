@@ -1,5 +1,5 @@
 # The journal of a run: its folder in the logs, its events, the log of what deploy
-# shows, and the final report.
+# shows, the final report and the page of the run.
 #
 # shellcheck shell=bash disable=SC2034,SC2154 # variables shared with the other files
 
@@ -81,7 +81,7 @@ finish() {
 end_run() {
     local waited=0 open="" folder="${run_dir}_$1"
     if [ -z "$recording" ]; then
-        stop_live_page "$1" ""
+        stop_live_page "$1" "$run_dir"
         rm -rf "$run_dir"
         return 0
     fi
@@ -89,7 +89,6 @@ end_run() {
     if [ -f "$services_file" ]; then
         cp "$services_file" "$run_dir/services.json"
     fi
-    stop_live_page "$1" "$folder"
     exec >&- 2>&-
     # Wait for the end of the log, but not for ever.
     while kill -0 "$recorder" 2>/dev/null && [ "$waited" -lt 50 ]; do
@@ -98,10 +97,12 @@ end_run() {
     done
     mv "$run_dir" "$folder"
     ln -sfn "$(basename "$folder")" "$logs_dir/latest"
-    # The page of the run opens in the browser, unless it was stopped.
-    if [ -n "$interactive" ] && [ "$1" != INTERRUPTED ]; then
+    # Without the live page, the page of the run opens in the browser, unless it
+    # was stopped.
+    if [ -z "$live_made" ] && [ -n "$interactive" ] && [ "$1" != INTERRUPTED ]; then
         open=--open
     fi
     # shellcheck disable=SC2086 # no argument if it is empty
     scripts/page "$logs_dir" --run "$(basename "$folder")" $open >/dev/null 2>&1 || true
+    stop_live_page "$1" "$folder"
 }
