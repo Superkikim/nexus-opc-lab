@@ -37,7 +37,7 @@ With three hard disks, the virtual machines have 20 virtual cores on a lab host 
 - **Virtualization, even inside a virtual machine:** instances are virtual machines, and they run inside `compute`, which is one too.
 - **The level x86-64-v3,** a set of instructions that most processors since 2015 have. OpenStack's programs come in Rocky Linux 10, a Linux system that needs it.
 
-The lab host report checks both before anything is installed. You can find what it looks like in the [“Check” section of Boot the lab host](steps/boot.md#check).
+The lab host report checks both before anything is installed. You can find what it looks like in the [“Check” section of Boot the lab host](../steps/0-boot/README.md#check).
 
 ### Why 96 GB of memory, and 128 GB if possible?
 
@@ -123,7 +123,7 @@ It gives the lab all it needs to manage them:
 
 ### Why one role for each?
 
-As on real servers, a problem in one role then stays away from the others. The roles are storage (one virtual machine per hard disk), `controller`, `compute`, `monitoring` and `identity`. You can find their sizes in the [“What is created” section of Virtual machines](steps/virtual-machines.md#what-is-created).
+As on real servers, a problem in one role then stays away from the others. The roles are storage (one virtual machine per hard disk), `controller`, `compute`, `monitoring` and `identity`. You can find their sizes in the [“What is created” section of Virtual machines](../steps/2-virtual-machines/README.md#what-is-created).
 
 ## Network
 
@@ -175,7 +175,7 @@ When a copy is lost, Ceph makes a new one, if it finds a node that does not have
 - `standard` has three copies, so it needs a fourth node: a fourth hard disk.
 - `fast` has two copies, so it needs a third node with an SSD: an additional SSD.
 
-Otherwise, the storage works with a copy missing until the node is back. You can find how to try it in the [“See it handle a failure” section of Ceph](steps/ceph.md#see-it-handle-a-failure).
+Otherwise, the storage works with a copy missing until the node is back. You can find how to try it in the [“See it handle a failure” section of Ceph](../steps/4-ceph/README.md#see-it-handle-a-failure).
 
 ### Why put the journals on the SSDs?
 
@@ -233,7 +233,7 @@ Production clusters have several control planes, to survive the loss of one. Her
 
 To ask the cloud for something, Kubernetes needs a credential, which is stored in the cluster. If someone takes it, they reach the project of Kubernetes, and nothing else.
 
-You can find what is created and how to use it on the [Kubernetes page](steps/kubernetes.md).
+You can find what is created and how to use it on the [Kubernetes page](../steps/7-kubernetes/README.md).
 
 ## Single sign-on
 
@@ -243,7 +243,7 @@ With single sign-on, a person has one account for every web page of the lab. Eac
 
 Keycloak is that place: it holds the accounts, and says who signs in. Each account is in a group, such as `lab-admins`, which gives its rights. A page asks it "who is this?" in one of two standard languages: OpenID Connect, which Proxmox VE, OpenStack, Kubernetes and Grafana understand, and SAML, for Ceph.
 
-**The price:** Ceph does not read the groups. Each person also needs an account there. You can find how to create it in the [“Add a person” section of Single sign-on](steps/identity.md#add-a-person).
+**The price:** Ceph does not read the groups. Each person also needs an account there. You can find how to create it in the [“Add a person” section of Single sign-on](../steps/3-single-sign-on/README.md#add-a-person).
 
 ### Why does it have its own virtual machine?
 
@@ -255,7 +255,7 @@ Your browser is outside the lab, so it reaches Keycloak through the lab host. Th
 
 ### Why does each service keep its own administrator?
 
-Single sign-on can fail like the rest, and you must still get in to repair it. You can find how in the [“Get in without single sign-on” section of Single sign-on](steps/identity.md#get-in-without-single-sign-on).
+Single sign-on can fail like the rest, and you must still get in to repair it. You can find how in the [“Get in without single sign-on” section of Single sign-on](../steps/3-single-sign-on/README.md#get-in-without-single-sign-on).
 
 ## Passwords and accounts
 
@@ -285,7 +285,7 @@ You need it most when something fails. On an instance, it would stop with the cl
 
 The first page of Grafana is a plan of the whole lab, with the state of each part. Every lab host has other disks and other network cards, and Grafana's own drawing tool only places fixed boxes. The plugin draws what the lab host really has.
 
-You can find what it shows in the [“The plan” section of Monitoring](steps/monitoring.md#the-plan).
+You can find what it shows in the [“The plan” section of Monitoring](../steps/6-monitoring/README.md#the-plan).
 
 ## Deployment
 
@@ -339,9 +339,9 @@ This part is for people who change the lab. A step that fails must say where and
 - **A stale state is read again.** For minutes, Ceph keeps what it last saw of its services and disks: an old failure would look like a current one.
 - **The log of the run has the time of each stage.** Limits can be set on what was measured, and a stage that slows down shows before it fails.
 - **A virtual machine that starts is watched from the lab host.** Before its SSH server answers, only the lab host sees it: its state, what it sends, its address, its port.
-- **The waits of Ansible share one mechanism,** [`ansible/templates/watch.sh.j2`](../ansible/templates/watch.sh.j2). A task only lists its stages.
+- **The waits of Ansible share one mechanism,** [`common/templates/watch.sh.j2`](../common/templates/watch.sh.j2). A task only lists its stages.
 - **Some waits only have the limit of their tool.** Kolla-Ansible is followed by what it changes, because each of its steps is one long command. OpenTofu, the image upload, the downloads and the stop of the instances cannot be split into stages.
 
 ---
 
-Next: [Boot the lab host](steps/boot.md)
+Next: [Boot the lab host](../steps/0-boot/README.md)

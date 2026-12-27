@@ -8,11 +8,11 @@ OpenStack turns servers into a cloud. Until now, someone had to create each virt
 
 It is not one program but a set of services, each with its own job. You can find them in the [“How it works” section](#how-it-works) below. It stores everything in Ceph, from the previous step. Kubernetes, the last step, runs on it.
 
-You can find why it is installed this way in the [“OpenStack” section of Decisions](../decisions.md#openstack).
+You can find why it is installed this way in the [“OpenStack” section of Decisions](../../docs/decisions.md#openstack).
 
 ## Before you start
 
-- [ ] [Step 4](ceph.md) is done
+- [ ] [Step 4](../4-ceph/README.md) is done
 
 ## Run
 
@@ -22,7 +22,7 @@ This step runs automatically, after step 4 succeeds. It is the longest step.
 
 `./deploy` shows OpenStack's address when it ends: `https://<lab host address>:7141`. Open it in a browser, and accept its certificate: the login page appears.
 
-Choose **Single sign-on**, and sign in as [`labadmin`](identity.md). OpenStack also keeps its own account: choose **Keystone Credentials**, the user is `admin`, and its password is the entry **OpenStack** of [the vault](../workflow.md#passwords-and-keys).
+Choose **Single sign-on**, and sign in as [`labadmin`](../3-single-sign-on/README.md). OpenStack also keeps its own account: choose **Keystone Credentials**, the user is `admin`, and its password is the entry **OpenStack** of [the vault](../../docs/workflow.md#passwords-and-keys).
 
 There is also a command line, on the controller:
 
@@ -44,7 +44,7 @@ openstack --os-cloud lab service list
 | Image: the system an instance starts from | `debian` |
 | Sizes, called *flavors*: cores, memory and disk | `small`, `medium`, `large` |
 | Network to reach them | `external` |
-| Storage classes of the volumes (the disks you can add), called *types* | `fast`, `standard` (default). You can find the difference in the [“What is created” section of Ceph](ceph.md#what-is-created) |
+| Storage classes of the volumes (the disks you can add), called *types* | `fast`, `standard` (default). You can find the difference in the [“What is created” section of Ceph](../4-ceph/README.md#what-is-created) |
 
 ## First instance
 
@@ -83,11 +83,11 @@ In the web interface, or with the `openstack` command:
 
    A load balancer is one address that shares the traffic between several servers. Octavia makes them with OVN too: a load balancer is made of network rules, not of a virtual machine. It handles TCP and UDP, not HTTP. Kubernetes uses it.
 
-3. Ansible creates what the instances need, and the groups of single sign-on, with their roles in the `admin` project. You can find these groups in the [“Add a person” section of Single sign-on](identity.md#add-a-person).
+3. Ansible creates what the instances need, and the groups of single sign-on, with their roles in the `admin` project. You can find these groups in the [“Add a person” section of Single sign-on](../3-single-sign-on/README.md#add-a-person).
 
-When the lab host shuts down, the instances shut down first. They start again with it. You can find the details on the [Power off and on page](../power.md).
+When the lab host shuts down, the instances shut down first. They start again with it. You can find the details on the [Power off and on page](../../docs/power.md).
 
-If you rebuild `compute`, the next `./deploy` installs OpenStack's services again: a full Kolla-Ansible run. Only the images of `compute` are downloaded again. You can find how to rebuild a virtual machine in the [“How it works” section of Virtual machines](virtual-machines.md#how-it-works).
+If you rebuild `compute`, the next `./deploy` installs OpenStack's services again: a full Kolla-Ansible run. Only the images of `compute` are downloaded again. You can find how to rebuild a virtual machine in the [“How it works” section of Virtual machines](../2-virtual-machines/README.md#how-it-works).
 
 ### The images are downloaded once
 
@@ -95,4 +95,4 @@ If you rebuild `compute`, the next `./deploy` installs OpenStack's services agai
 
 ---
 
-Next: [Install monitoring](monitoring.md)
+Next: [Install monitoring](../6-monitoring/README.md)

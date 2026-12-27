@@ -51,7 +51,7 @@ The number of Ceph virtual machines depends on the number of HDDs.
 
 ## Inside a virtual machine
 
-A virtual machine that is on is not ready yet: its services need each other too. Each one starts only once what it needs answers, and stops before it. [`lab-wait-for`](../ansible/files/wait-for) does the waiting, for ten minutes at most. A service that waits writes why in its log: `journalctl -u <service>`.
+A virtual machine that is on is not ready yet: its services need each other too. Each one starts only once what it needs answers, and stops before it. [`lab-wait-for`](../common/files/wait-for) does the waiting, for ten minutes at most. A service that waits writes why in its log: `journalctl -u <service>`.
 
 These are the services of OpenStack. MariaDB is its database, RabbitMQ carries the messages between its services, and Keystone checks who may do what: almost all the others need them. ProxySQL passes the requests on to the database. In Nova, which runs the instances, the scheduler chooses where each one goes. It asks Placement, which knows the room left.
 
@@ -65,7 +65,7 @@ These are the services of OpenStack. MariaDB is its database, RabbitMQ carries t
 | `compute`: the Nova service | | Keystone's and Nova's answers |
 | `monitoring`: OpenStack's exporter | | Keystone's answer |
 
-The waits of OpenStack's containers are `openstack_start`, in [`ansible/vars.yml`](../ansible/vars.yml).
+The waits of OpenStack's containers are `openstack_start`, in [`steps/5-openstack/vars.yml`](../steps/5-openstack/vars.yml).
 
 ## How the signal travels
 
@@ -86,19 +86,19 @@ At start, the same path in reverse. The instances that were running start again.
 
 A virtual machine that takes longer is cut off. An instance has 5 minutes.
 
-The order and these times are `power_order`, in [`ansible/vars.yml`](../ansible/vars.yml).
+The order and these times are `power_order`, in [`common/vars.yml`](../common/vars.yml).
 
 ## Kubernetes
 
-The nodes of Kubernetes are instances: they shut down and start with the other instances. Each node first stops its pods, which have a minute (`kubernetes_shutdown`, in [`ansible/vars.yml`](../ansible/vars.yml)).
+The nodes of Kubernetes are instances: they shut down and start with the other instances. Each node first stops its pods, which have a minute (`kubernetes_shutdown`, in [`steps/7-kubernetes/vars.yml`](../steps/7-kubernetes/vars.yml)).
 
-After a start, the ended pods stay listed, and a volume can take a few minutes to move to another node. You can find more in the [“Stops and restarts” section of Kubernetes](steps/kubernetes.md#stops-and-restarts).
+After a start, the ended pods stay listed, and a volume can take a few minutes to move to another node. You can find more in the [“Stops and restarts” section of Kubernetes](../steps/7-kubernetes/README.md#stops-and-restarts).
 
 ## Check
 
 After a start:
 
-- Grafana shows no problem. Give it ten minutes. You can find how to open it in the [“Check” section of Monitoring](steps/monitoring.md#check).
+- Grafana shows no problem. Give it ten minutes. You can find how to open it in the [“Check” section of Monitoring](../steps/6-monitoring/README.md#check).
 - To see what happened during the last shutdown, on the lab host:
 
   ```sh

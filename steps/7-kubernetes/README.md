@@ -17,11 +17,11 @@ Some of its words, used below:
 | **Service** | One address for all the pods of an application |
 | **Namespace** | A folder for the objects of the cluster, to keep applications apart |
 
-You can find why it is built this way in the [“Kubernetes” section of Decisions](../decisions.md#kubernetes).
+You can find why it is built this way in the [“Kubernetes” section of Decisions](../../docs/decisions.md#kubernetes).
 
 ## Before you start
 
-- [ ] [Step 6](monitoring.md) is done
+- [ ] [Step 6](../6-monitoring/README.md) is done
 
 ## Run
 
@@ -29,7 +29,7 @@ This step runs automatically, after step 6 succeeds.
 
 ## Check
 
-Open `https://<lab host address>:7145`, accept the certificate, and sign in: this is [Headlamp](https://headlamp.dev), the web interface of the cluster. [`labadmin`](identity.md) may do everything.
+Open `https://<lab host address>:7145`, accept the certificate, and sign in: this is [Headlamp](https://headlamp.dev), the web interface of the cluster. [`labadmin`](../3-single-sign-on/README.md) may do everything.
 
 From the command line, on the control plane:
 
@@ -37,7 +37,7 @@ From the command line, on the control plane:
 ssh -F deploy_data/lab/ssh/config k8s-control sudo kubectl --kubeconfig /etc/kubernetes/admin.conf get nodes
 ```
 
-Or from your computer, with [`kubectl`](https://kubernetes.io/docs/tasks/tools/), its command line. The cluster's API is inside the lab: open the [tunnel](../workflow.md#reach-the-lab), then:
+Or from your computer, with [`kubectl`](https://kubernetes.io/docs/tasks/tools/), its command line. The cluster's API is inside the lab: open the [tunnel](../../docs/workflow.md#reach-the-lab), then:
 
 ```sh
 HTTPS_PROXY=socks5://localhost:1080 kubectl --kubeconfig deploy_data/lab/kubernetes/kubeconfig get nodes
@@ -45,7 +45,7 @@ HTTPS_PROXY=socks5://localhost:1080 kubectl --kubeconfig deploy_data/lab/kuberne
 
 ## The administrator without single sign-on
 
-`deploy_data/lab/kubernetes/kubeconfig` holds the cluster's own administrator, which does not need Keycloak. It is also in [the vault](../workflow.md#passwords-and-keys). **Whoever has this file controls the cluster.**
+`deploy_data/lab/kubernetes/kubeconfig` holds the cluster's own administrator, which does not need Keycloak. It is also in [the vault](../../docs/workflow.md#passwords-and-keys). **Whoever has this file controls the cluster.**
 
 ## What is created
 
@@ -54,7 +54,7 @@ HTTPS_PROXY=socks5://localhost:1080 kubectl --kubeconfig deploy_data/lab/kuberne
 | `k8s-control` | Control plane: the cluster's brain | 2 | 4 GiB | 20 GiB, a volume on `fast` |
 | `k8s-worker1` to `k8s-worker3` | Workers: run the applications | 4 | 8 GiB | 40 GiB |
 
-Their names, sizes and number are `kubernetes_nodes`, in [`ansible/vars.yml`](../../ansible/vars.yml). They live in their own OpenStack project, `kubernetes`, on their own network, behind a router on `external`.
+Their names, sizes and number are `kubernetes_nodes`, in [`common/vars.yml`](../../common/vars.yml). They live in their own OpenStack project, `kubernetes`, on their own network, behind a router on `external`.
 
 | In the cluster | What it does |
 |---|---|
@@ -66,11 +66,11 @@ Their names, sizes and number are `kubernetes_nodes`, in [`ansible/vars.yml`](..
 
 ## Use it
 
-**A disk:** ask for a volume with the storage class `standard` (the default) or `fast`. You can find the difference in the [“What is created” section of Ceph](ceph.md#what-is-created).
+**A disk:** ask for a volume with the storage class `standard` (the default) or `fast`. You can find the difference in the [“What is created” section of Ceph](../4-ceph/README.md#what-is-created).
 
 **A web application:** the *Gateway* is the front door of the cluster. Its name is `lab`, in the namespace `gateway`. Add it an `HTTPRoute`, the rule that says which requests go to your application. The lab host's port 7145 leads to that Gateway: Headlamp answers at its root, so give your application a path or a host name of its own.
 
-**Another service (TCP or UDP):** a `Service` of type `LoadBalancer` gets an address of the `external` network. It is reached through the [tunnel](../workflow.md#reach-the-lab), not directly from your computer.
+**Another service (TCP or UDP):** a `Service` of type `LoadBalancer` gets an address of the `external` network. It is reached through the [tunnel](../../docs/workflow.md#reach-the-lab), not directly from your computer.
 
 ## How it works
 
@@ -80,13 +80,13 @@ Their names, sizes and number are `kubernetes_nodes`, in [`ansible/vars.yml`](..
 4. It installs, with [Helm](https://helm.sh), a package manager for Kubernetes, Cilium, the OpenStack controller, Cinder CSI, Headlamp and kube-state-metrics.
 5. It passes the front door to the lab host's port 7145, and saves the administrator's file.
 
-**Single sign-on:** Headlamp sends your browser to Keycloak, and Kubernetes believes the answer. Your group gives your rights. You can find the groups in the [“Add a person” section of Single sign-on](identity.md#add-a-person). Headlamp itself has none.
+**Single sign-on:** Headlamp sends your browser to Keycloak, and Kubernetes believes the answer. Your group gives your rights. You can find the groups in the [“Add a person” section of Single sign-on](../3-single-sign-on/README.md#add-a-person). Headlamp itself has none.
 
-**Monitoring:** the nodes send their metrics and logs, and the logs of the applications, to an entry that only receives. You can find how it is protected in the [“Monitoring” section of Security](../security.md#monitoring). In Grafana, the **Kubernetes** folder shows the cluster and its pods, and the Lab dashboard shows each node. To read the cluster's metrics, the agents use an account of Kubernetes, `lab-monitoring`, which may read metrics and nothing else.
+**Monitoring:** the nodes send their metrics and logs, and the logs of the applications, to an entry that only receives. You can find how it is protected in the [“Monitoring” section of Security](../../docs/security.md#monitoring). In Grafana, the **Kubernetes** folder shows the cluster and its pods, and the Lab dashboard shows each node. To read the cluster's metrics, the agents use an account of Kubernetes, `lab-monitoring`, which may read metrics and nothing else.
 
 ## Stops and restarts
 
-The nodes shut down and start with the lab. Each one stops its pods before it shuts down. You can find more in the [“Kubernetes” section of Power off and on](../power.md#kubernetes).
+The nodes shut down and start with the lab. Each one stops its pods before it shuts down. You can find more in the [“Kubernetes” section of Power off and on](../../docs/power.md#kubernetes).
 
 - **Ended pods stay listed** after a shutdown. To delete them:
 
@@ -98,4 +98,4 @@ The nodes shut down and start with the lab. Each one stops its pods before it sh
 
 ---
 
-Next: [Workflow](../workflow.md)
+Next: [Workflow](../../docs/workflow.md)

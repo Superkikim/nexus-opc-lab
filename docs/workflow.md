@@ -43,7 +43,7 @@ Booting the lab host is step 0, and each automatic box is a step too. You can fi
 
 If a lab is already installed, it first asks what to do with it. You can find the choices in the [“Run it again” section](#run-it-again).
 
-1. The first time only: which USB key to erase, then to scan a QR code with your authenticator app. You can find more on the [Boot the lab host page](steps/boot.md).
+1. The first time only: which USB key to erase, then to scan a QR code with your authenticator app. You can find more on the [Boot the lab host page](../steps/0-boot/README.md).
 2. On the lab host: the code from your app.
 3. After the lab host report: Enter to install Debian.
 4. Only if there are additional SSDs: whether Ceph should use them.
@@ -198,7 +198,7 @@ Before Debian is installed, it starts or continues, without asking. Once a lab i
 
 With 2 and 3, the lab is erased once you confirm: Enter, then `ERASE`. Its passwords, keys and state go with it, and the new lab has its own. The options and the logs stay.
 
-An installed lab host starts on its SSDs first. If it answers, `./deploy` offers to restart it on the USB key, for this time only; with a new key, it does so as soon as you put the key in it. Otherwise, choose the key in the firmware's boot menu. Then type the code from your app: `./deploy` says when. With 3, `./deploy` first makes the new key, with a new QR code to scan. You can find how in the [“Run” section of Boot the lab host](steps/boot.md#run).
+An installed lab host starts on its SSDs first. If it answers, `./deploy` offers to restart it on the USB key, for this time only; with a new key, it does so as soon as you put the key in it. Otherwise, choose the key in the firmware's boot menu. Then type the code from your app: `./deploy` says when. With 3, `./deploy` first makes the new key, with a new QR code to scan. You can find how in the [“Run” section of Boot the lab host](../steps/0-boot/README.md#run).
 
 ## Update an installed lab
 
@@ -209,8 +209,8 @@ git pull --recurse-submodules
 
 Choose **Continue**, the first choice of the [“Run it again” section](#run-it-again). It adds what is new, and keeps the lab host and its data. On a lab installed before:
 
-- **[Single sign-on](steps/identity.md) (step 3):** `./deploy` creates the `identity` virtual machine with memory taken from `compute`, and installs OpenStack's services again. `compute` only gives that memory back once it is shut down: when the run ends, turn the lab off and on. You can find how on the [Power off and on page](power.md).
-- **[Kubernetes](steps/kubernetes.md) (step 7):** `./deploy` installs OpenStack's services again, to add its load balancers (Octavia).
+- **[Single sign-on](../steps/3-single-sign-on/README.md) (step 3):** `./deploy` creates the `identity` virtual machine with memory taken from `compute`, and installs OpenStack's services again. `compute` only gives that memory back once it is shut down: when the run ends, turn the lab off and on. You can find how on the [Power off and on page](power.md).
+- **[Kubernetes](../steps/7-kubernetes/README.md) (step 7):** `./deploy` installs OpenStack's services again, to add its load balancers (Octavia).
 
 Installing OpenStack's services again is a full Kolla-Ansible run: it takes a while.
 
@@ -218,7 +218,7 @@ Installing OpenStack's services again is a full Kolla-Ansible run: it takes a wh
 
 The lab's web pages are on the lab host's own address, each on its own port. **Nothing is added on your computer:** open them in a browser, and accept their certificates, which are the lab's own.
 
-`./deploy` shows the web addresses when it ends. You can also find them in the [“Sign in” section of Getting started](getting-started.md#5-sign-in). Every page accepts `labadmin`, through [single sign-on](steps/identity.md). For the day it is down, each service keeps another account. You can find them in the [“Get in without single sign-on” section of Single sign-on](steps/identity.md#get-in-without-single-sign-on).
+`./deploy` shows the web addresses when it ends. You can also find them in the [“Sign in” section of Getting started](getting-started.md#5-sign-in). Every page accepts `labadmin`, through [single sign-on](../steps/3-single-sign-on/README.md). For the day it is down, each service keeps another account. You can find them in the [“Get in without single sign-on” section of Single sign-on](../steps/3-single-sign-on/README.md#get-in-without-single-sign-on).
 
 SSH to the virtual machines goes through the lab host. Use their name, such as `ceph1`:
 
@@ -244,7 +244,7 @@ Its password is `vault_password` in `secrets.json`, next to it. It is the only p
 
 | In the vault | What |
 |---|---|
-| Top | [Single sign-on](steps/identity.md), the account to use |
+| Top | [Single sign-on](../steps/3-single-sign-on/README.md), the account to use |
 | Rescue accounts | The account of each service, for the day single sign-on is down |
 | Internal, never typed | What the services use between themselves |
 | Keys and files | The lab's SSH key, OpenStack's and OpenTofu's access, the keys of the USB key |

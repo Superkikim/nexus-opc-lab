@@ -6,11 +6,11 @@
 
 Ceph and OpenStack are made to run on several servers. This step creates these servers, as virtual machines. Each one has its own Debian, and one role, so that you can break or rebuild one without the others.
 
-You can find why the lab uses virtual machines in the [“Why virtual machines?” section of Decisions](../decisions.md#why-virtual-machines).
+You can find why the lab uses virtual machines in the [“Why virtual machines?” section of Decisions](../../docs/decisions.md#why-virtual-machines).
 
 ## Before you start
 
-- [ ] [Step 1](debian-proxmox.md) is done
+- [ ] [Step 1](../1-debian-proxmox/README.md) is done
 
 ## Run
 
@@ -45,9 +45,9 @@ Two tools share the work. OpenTofu creates what is described in its files, and r
 
 1. Ansible prepares Proxmox VE: the space for Ceph on the SSDs, and a limited account for OpenTofu.
 2. OpenTofu creates the virtual machines from a Debian image. They start with their address and the lab's SSH key.
-3. Ansible sets what the local network reaches on the internal network: only what is meant for people. You can find the list in the [“Access” section of Security](../security.md#access).
+3. Ansible sets what the local network reaches on the internal network: only what is meant for people. You can find the list in the [“Access” section of Security](../../docs/security.md#access).
 4. Ansible gives each HDD to its Ceph virtual machine.
-5. Ansible tells Proxmox VE in which order to start and stop them. You can find this order in the [“The order” section of Power off and on](../power.md#the-order).
+5. Ansible tells Proxmox VE in which order to start and stop them. You can find this order in the [“The order” section of Power off and on](../../docs/power.md#the-order).
 
 The hardware is read once, the first time: if a disk fails later, the virtual machines stay as they are.
 
@@ -55,4 +55,4 @@ OpenTofu never erases a virtual machine. To rebuild one, remove it in Proxmox VE
 
 ---
 
-Next: [Install single sign-on](identity.md)
+Next: [Install single sign-on](../3-single-sign-on/README.md)

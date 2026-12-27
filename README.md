@@ -47,16 +47,40 @@ In reading order. You need no knowledge of the software to begin.
 
 | Step | | What happens | Details |
 |---|:-:|---|---|
-| 0 | ✋ | You make the USB key, start the lab host on it, approve it and confirm the installation | [USB key and boot](docs/steps/boot.md) |
-| 1 | ⚙️ | Debian and Proxmox VE are installed on the lab host | [Debian and Proxmox VE](docs/steps/debian-proxmox.md) |
-| 2 | ⚙️ | The virtual machines, which are the servers of the lab, are created | [Virtual machines](docs/steps/virtual-machines.md) |
-| 3 | ⚙️ | Keycloak is installed: one account for every web page | [Single sign-on](docs/steps/identity.md) |
-| 4 | ⚙️ | Ceph is installed: redundant, multi-tier storage | [Ceph](docs/steps/ceph.md) |
-| 5 | ⚙️ | OpenStack is installed: a private cloud | [OpenStack](docs/steps/openstack.md) |
-| 6 | ⚙️ | Prometheus, Loki and Grafana are installed: one view of the whole lab | [Monitoring](docs/steps/monitoring.md) |
-| 7 | ⚙️ | Kubernetes is installed: a platform for your applications | [Kubernetes](docs/steps/kubernetes.md) |
+| 0 | ✋ | You make the USB key, start the lab host on it, approve it and confirm the installation | [USB key and boot](steps/0-boot/README.md) |
+| 1 | ⚙️ | Debian and Proxmox VE are installed on the lab host | [Debian and Proxmox VE](steps/1-debian-proxmox/README.md) |
+| 2 | ⚙️ | The virtual machines, which are the servers of the lab, are created | [Virtual machines](steps/2-virtual-machines/README.md) |
+| 3 | ⚙️ | Keycloak is installed: one account for every web page | [Single sign-on](steps/3-single-sign-on/README.md) |
+| 4 | ⚙️ | Ceph is installed: redundant, multi-tier storage | [Ceph](steps/4-ceph/README.md) |
+| 5 | ⚙️ | OpenStack is installed: a private cloud | [OpenStack](steps/5-openstack/README.md) |
+| 6 | ⚙️ | Prometheus, Loki and Grafana are installed: one view of the whole lab | [Monitoring](steps/6-monitoring/README.md) |
+| 7 | ⚙️ | Kubernetes is installed: a platform for your applications | [Kubernetes](steps/7-kubernetes/README.md) |
 
 ✋ Interactive · ⚙️ Automated
+
+### How the repository is organised
+
+`./deploy` installs the lab step by step, and the repository follows the same cut:
+
+```
+deploy       the command: it runs the steps, in order
+steps/       one folder for each step
+common/      what several steps use
+scripts/     the programs that deploy runs on your computer
+docs/        the pages that are not about one step
+```
+
+The folder of a step is named after its number and its subject, such as `steps/4-ceph`. It holds what belongs to this step:
+
+| In the folder of a step | What it is |
+|---|---|
+| `README.md` | Its page of this documentation |
+| `step.yml` | What it brings: its title, and its passwords, files and web pages |
+| `vars.yml` | Its versions and settings |
+| `*.yml` (the other ones) | Its *playbooks*: the lists of tasks that Ansible, the tool that configures the servers, runs |
+| `templates`, `files`, `tasks`, `opentofu`, `filter_plugins` | What its playbooks use, when it has some. [OpenTofu](https://opentofu.org) is the tool that creates the virtual machines |
+
+One rule keeps the steps apart: a step only uses what is in `common`, and what the steps with a lower number bring.
 
 ## Built with
 
@@ -71,7 +95,7 @@ In reading order. You need no knowledge of the software to begin.
 - [nexus-seed](https://github.com/Superkikim/nexus-seed)
 - [KeePass](https://keepass.info)'s format for the vault, with [pykeepass](https://github.com/libkeepass/pykeepass)
 
-Exact versions are pinned in the code, mostly in [`ansible/vars.yml`](ansible/vars.yml).
+Exact versions are pinned in the code, mostly in the `vars.yml` file of each step, in [`steps`](steps).
 
 ## License
 

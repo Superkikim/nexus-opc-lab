@@ -15,8 +15,8 @@ How the lab is protected: the best that stays simple, for a lab on a home networ
 
 | Account | SSH | Web pages | Lab host's keyboard and screen |
 |---|---|---|---|
-| `labadmin`, for every day | No | All, through [single sign-on](steps/identity.md) | No |
-| `opc`, the administrator of the lab host | With the lab's key only | Some, with a password for each, for the day single sign-on is down. You can find which in the [“Get in without single sign-on” section of Single sign-on](steps/identity.md#get-in-without-single-sign-on) | With its password |
+| `labadmin`, for every day | No | All, through [single sign-on](../steps/3-single-sign-on/README.md) | No |
+| `opc`, the administrator of the lab host | With the lab's key only | Some, with a password for each, for the day single sign-on is down. You can find which in the [“Get in without single sign-on” section of Single sign-on](../steps/3-single-sign-on/README.md#get-in-without-single-sign-on) | With its password |
 | `root` | No | No | With its password, as a last resort |
 
 `opc` becomes root with `sudo`, without password. To connect to the lab host:
@@ -41,7 +41,7 @@ The virtual machines, Ceph and OpenStack are on the internal network, and the la
 | Proxmox VE | 8006 | The lab host itself |
 | Keycloak | 7143 | The `identity` virtual machine, 443 |
 
-The ports 7140 to 7149 are not assigned by IANA, which keeps the list of known ports, and no common software uses them. Ceph keeps its own port: behind another one, single sign-on fails, as Ceph refuses the answer of Keycloak. They are in `web_pages`, in [`ansible/vars.yml`](../ansible/vars.yml), where the firewall and the report take them from.
+The ports 7140 to 7149 are not assigned by IANA, which keeps the list of known ports, and no common software uses them. Ceph keeps its own port: behind another one, single sign-on fails, as Ceph refuses the answer of Keycloak. They are in `web_pages`, in [`common/vars.yml`](../common/vars.yml), where the firewall and the report take them from.
 
 `./deploy` adds no route on your computer. Someone on your local network can add one themselves, to send their traffic for the internal network through the lab host. The firewall then lets through these only:
 

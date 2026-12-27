@@ -8,11 +8,11 @@ Ceph joins the disks of several servers into one storage. It writes each piece o
 
 OpenStack, the next step, keeps everything it stores there: its images, its volumes and the disks of its instances. That is why Ceph comes first.
 
-You can find why Ceph is built this way in the [“Ceph” section of Decisions](../decisions.md#ceph).
+You can find why Ceph is built this way in the [“Ceph” section of Decisions](../../docs/decisions.md#ceph).
 
 ## Before you start
 
-- [ ] [Step 3](identity.md) is done
+- [ ] [Step 3](../3-single-sign-on/README.md) is done
 
 ## Run
 
@@ -26,7 +26,7 @@ ssh -F deploy_data/lab/ssh/config ceph1 sudo ceph -s
 
 Look for `HEALTH_OK`.
 
-Ceph also has a web interface, the *dashboard*: `https://<lab host address>:8443`. Accept its certificate: it sends you to [single sign-on](identity.md), where you sign in as `labadmin`.
+Ceph also has a web interface, the *dashboard*: `https://<lab host address>:8443`. Accept its certificate: it sends you to [single sign-on](../3-single-sign-on/README.md), where you sign in as `labadmin`.
 
 ## What is created
 
@@ -44,7 +44,7 @@ Two copies are never in the same virtual machine: the storage still works if one
 1. Stop `ceph3` in Proxmox VE, then run the check again. It shows `HEALTH_WARN`: some data is *degraded*, with one copy missing. The storage still works.
 2. Start `ceph3` again. Ceph catches up, and returns to `HEALTH_OK`.
 
-With three HDDs, Ceph has nowhere else to make the missing copy. With four or more, it makes the one of `standard` again by itself, on another virtual machine. For `fast`, that takes a third one with an SSD. You can find more in the [“When does Ceph repair itself?” section of Decisions](../decisions.md#when-does-ceph-repair-itself).
+With three HDDs, Ceph has nowhere else to make the missing copy. With four or more, it makes the one of `standard` again by itself, on another virtual machine. For `fast`, that takes a third one with an SSD. You can find more in the [“When does Ceph repair itself?” section of Decisions](../../docs/decisions.md#when-does-ceph-repair-itself).
 
 ## How it works
 
@@ -52,20 +52,20 @@ With three HDDs, Ceph has nowhere else to make the missing copy. With four or mo
 2. `cephadm` creates the cluster on `ceph1`, then adds the other Ceph virtual machines.
 3. Ceph takes its disks. A program runs each one: an *OSD* (Object Storage Daemon).
 4. Ansible creates the storage classes. In Ceph, each one is a *pool*: a space with its own disks and its own number of copies.
-5. Ceph gives its metrics, for [monitoring](monitoring.md).
+5. Ceph gives its metrics, for [monitoring](../6-monitoring/README.md).
 
 ## The dashboard in detail
 
-- **It does not read the groups of Keycloak.** Each person also needs an account in Ceph, with the same name and their own role. `./deploy` creates the one of `labadmin`; you can find how to create the others in the [“Add a person” section of Single sign-on](identity.md#add-a-person).
+- **It does not read the groups of Keycloak.** Each person also needs an account in Ceph, with the same name and their own role. `./deploy` creates the one of `labadmin`; you can find how to create the others in the [“Add a person” section of Single sign-on](../3-single-sign-on/README.md#add-a-person).
 - **If Keycloak is down,** turn its own login form back on:
 
   ```sh
   ssh -F deploy_data/lab/ssh/config ceph1 sudo ceph dashboard sso disable
   ```
 
-  Then sign in as `opc`: the password is the entry **Ceph** of [the vault](../workflow.md#passwords-and-keys). The next `./deploy` turns single sign-on on again.
-- **If the page does not load,** the dashboard may have moved from `ceph1` to `ceph2`: it runs on one of them, and changes if that one stops. Your computer has no route to `ceph2`. Open its address, `https://10.77.0.42:8443`, through the [tunnel](../workflow.md#reach-the-lab), and sign in as `opc`, after the command above: single sign-on only works through the lab host's address.
+  Then sign in as `opc`: the password is the entry **Ceph** of [the vault](../../docs/workflow.md#passwords-and-keys). The next `./deploy` turns single sign-on on again.
+- **If the page does not load,** the dashboard may have moved from `ceph1` to `ceph2`: it runs on one of them, and changes if that one stops. Your computer has no route to `ceph2`. Open its address, `https://10.77.0.42:8443`, through the [tunnel](../../docs/workflow.md#reach-the-lab), and sign in as `opc`, after the command above: single sign-on only works through the lab host's address.
 
 ---
 
-Next: [Install OpenStack](openstack.md)
+Next: [Install OpenStack](../5-openstack/README.md)

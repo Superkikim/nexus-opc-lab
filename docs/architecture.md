@@ -28,16 +28,16 @@ From the bottom up:
 | **Bare metal** | The hardware, before any software | The lab host |
 | **Debian** | A Linux system | The system of the lab host |
 | **Proxmox VE** | A *hypervisor*: software that runs virtual machines | Divides the lab host into virtual machines |
-| **Virtual machines** | The servers of the lab | They play the part of the physical servers of a larger installation. Each has one role: you can find them in the [“What is created” section of Virtual machines](steps/virtual-machines.md#what-is-created) |
+| **Virtual machines** | The servers of the lab | They play the part of the physical servers of a larger installation. Each has one role: you can find them in the [“What is created” section of Virtual machines](../steps/2-virtual-machines/README.md#what-is-created) |
 | **Ceph** | Software that joins the disks of several servers into one storage, with the speed and redundancy required | Holds the disks and images of the cloud |
 | **OpenStack** | Software that turns servers into a cloud | Makes instances, networks and disks on request. Each group of people works in its own project, isolated from the others |
 | **Kubernetes** | Software that runs applications in *containers* (programs packed with everything they need) on several machines | Runs on instances of OpenStack |
 
 Three sets of tools serve all the layers:
 
-- **Identity:** Keycloak holds the accounts of people. One account opens every web page of the lab: this is [single sign-on](steps/identity.md).
+- **Identity:** Keycloak holds the accounts of people. One account opens every web page of the lab: this is [single sign-on](../steps/3-single-sign-on/README.md).
 - **Automation:** OpenTofu creates the virtual machines and the instances. Ansible installs and configures what runs on them, and the lab host itself.
-- **Monitoring:** Prometheus stores the metrics (numbers over time, such as the memory used), and Loki the logs (the messages of the programs). Grafana shows both, on one page for the whole lab. You can find how to read it in the [“The plan” section of Monitoring](steps/monitoring.md#the-plan).
+- **Monitoring:** Prometheus stores the metrics (numbers over time, such as the memory used), and Loki the logs (the messages of the programs). Grafana shows both, on one page for the whole lab. You can find how to read it in the [“The plan” section of Monitoring](../steps/6-monitoring/README.md#the-plan).
 
 ### How the layers work together
 
@@ -62,7 +62,7 @@ The lab host is dedicated to the lab. You can find its requirements in the [“T
 | Hard disks (HDDs) | All of them hold the data of Ceph. Each one makes a Ceph node, with 4 GB of memory, or 6 if it also has an SSD disk |
 | Network card | One is used |
 
-The virtual machines are sized for a lab with a few accounts, from what they use at rest. You can find the sizes in [`opentofu/sizing.json`](../opentofu/sizing.json). The minimum requirements have not been tested on a real lab host yet.
+The virtual machines are sized for a lab with a few accounts, from what they use at rest. You can find the sizes in [`common/sizing.json`](../common/sizing.json). The minimum requirements have not been tested on a real lab host yet.
 
 ## Storage
 

@@ -2,16 +2,24 @@
 
 nexus-opc-lab deploys a private cloud on one lab host. Start with [docs/workflow.md](docs/workflow.md).
 
+## One folder is one step
+
+`steps/<number>-<subject>/` holds all that belongs to a step: its page (`README.md`), what it declares (`step.yml`), its variables, playbooks, templates and files. What several steps use is in `common/`.
+
+A step uses only `common/` and the steps with a lower number: their files, variables, secrets and services. What two steps use, and the first does not own, goes to `common/`.
+
+A playbook lists in `vars_files` the `vars.yml` files it reads, and no other.
+
 ## Every service uses single sign-on
 
 A service added to `./deploy` (Kubernetes, GitLab, a database console...) is not finished until it uses single sign-on:
 
-- it has its own client in Keycloak, in [`ansible/templates/identity/setup.sh`](ansible/templates/identity/setup.sh), with its secret in the vault
+- it has its own client in Keycloak, in [`steps/3-single-sign-on/templates/setup.sh`](steps/3-single-sign-on/templates/setup.sh), with its secret in the vault
 - the groups `lab-admins` and `lab-viewers` give its rights
 - it keeps a local administrator, for the day Keycloak is down
-- if it has a web page, it is in `web_pages`, in [`ansible/vars.yml`](ansible/vars.yml)
+- if it has a web page, it is in `web_pages`, in [`common/vars.yml`](common/vars.yml)
 - its step comes after single sign-on in `deploy`
-- [docs/steps/identity.md](docs/steps/identity.md) says how to sign in to it
+- [steps/3-single-sign-on/README.md](steps/3-single-sign-on/README.md) says how to sign in to it
 
 ## Every secret goes into the vault
 
@@ -24,5 +32,5 @@ A wait lists the stages of what it waits for, each with its proof and its diagno
 ## Rules of the repository
 
 - Public: English, and nothing specific to one lab (addresses, names, secrets). Those stay in the data directory.
-- Each value is defined once, mostly in `ansible/vars.yml`. Versions are pinned.
+- Each value is defined once: in the `vars.yml` of its step, or in `common/vars.yml` when steps before it read it too. Versions are pinned.
 - A change of the code updates the documentation with it.

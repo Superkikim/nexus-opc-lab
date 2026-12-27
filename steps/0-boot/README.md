@@ -10,10 +10,10 @@ This system accepts orders only once you approve the lab host, on its own keyboa
 
 ## Before you start
 
-- [ ] Your computer is ready, with the lab's code. You can find how in the [“Your computer” section of Getting started](../getting-started.md#your-computer)
+- [ ] Your computer is ready, with the lab's code. You can find how in the [“Your computer” section of Getting started](../../docs/getting-started.md#your-computer)
 - [ ] **A lab host dedicated to the lab: the next steps erase the disks it uses**
 - [ ] A USB key that can be erased
-- [ ] An authenticator app on your phone. You can find suggestions in the [“A USB key and an authenticator app” section of Getting started](../getting-started.md#a-usb-key-and-an-authenticator-app)
+- [ ] An authenticator app on your phone. You can find suggestions in the [“A USB key and an authenticator app” section of Getting started](../../docs/getting-started.md#a-usb-key-and-an-authenticator-app)
 - [ ] A screen and a keyboard on the lab host
 - [ ] The lab host and your computer on the same network, with a cable on the lab host
 - [ ] In the lab host's firmware (BIOS/UEFI): UEFI boot on, Secure Boot off, virtualization on
@@ -35,14 +35,14 @@ This system accepts orders only once you approve the lab host, on its own keyboa
 
 The lab host's screen shows `APPROVED`. Your computer then shows the **lab host report**. Here, for an example machine:
 
-![The lab host report: a verdict, the requirements with what was found on a colored background, the memory, the disks and their health, then recommendations](../images/lab-host-report.svg)
+![The lab host report: a verdict, the requirements with what was found on a colored background, the memory, the disks and their health, then recommendations](../../docs/images/lab-host-report.svg)
 
 It says:
 
-- Whether the lab host meets the requirements: CPU cores and level, memory, SSDs, HDDs, virtualization, UEFI and Internet access. You can find them in the [“The lab host” section of Getting started](../getting-started.md#the-lab-host).
+- Whether the lab host meets the requirements: CPU cores and level, memory, SSDs, HDDs, virtualization, UEFI and Internet access. You can find them in the [“The lab host” section of Getting started](../../docs/getting-started.md#the-lab-host).
 - The health of its disks, from SMART, what each disk records about its own wear and errors. A disk with many replaced or any unreadable sectors is to be watched. One that reports itself as failing is shown in red: replace it.
 
-It is saved as `lab-host-report.md` in the [data directory](../workflow.md#where-your-data-goes).
+It is saved as `lab-host-report.md` in the [data directory](../../docs/workflow.md#where-your-data-goes).
 
 The report only advises: you decide whether to continue. This is a lab: old or worn disks are welcome.
 
@@ -95,13 +95,13 @@ The system takes two SSDs. Any other SSD of 500 GB or more is an *additional* on
 - Each one goes to a Ceph virtual machine that has no SSD yet. So the list holds at most the number of hard disks minus two: one SSD with three hard disks.
 - `./deploy` only asks while it installs the lab. To change your answer later, you redeploy from scratch.
 
-A third SSD for `fast` lets Ceph repair that storage by itself. You can find why in the [“When does Ceph repair itself?” section of Decisions](../decisions.md#when-does-ceph-repair-itself).
+A third SSD for `fast` lets Ceph repair that storage by itself. You can find why in the [“When does Ceph repair itself?” section of Decisions](../../docs/decisions.md#when-does-ceph-repair-itself).
 
 ### Disks that hold data
 
 The last question, here for an example machine:
 
-![The question before the disks are erased: a red frame lists each disk with its size, model and serial number, and waits for ERASE](../images/erase-question.svg)
+![The question before the disks are erased: a red frame lists each disk with its size, model and serial number, and waits for ERASE](../../docs/images/erase-question.svg)
 
 ## Options
 
@@ -112,14 +112,14 @@ The last question, here for an example machine:
 
 `./deploy` remembers them: give them only once.
 
-`--name` only works before Debian is installed, or when you choose to [redeploy from scratch](../workflow.md#run-it-again).
+`--name` only works before Debian is installed, or when you choose to [redeploy from scratch](../../docs/workflow.md#run-it-again).
 
 ## How it works
 
-Once the lab host is approved, nexus-seed saves the lab host's description (address, disks, network cards) as `receiver/approved.json` in the [data directory](../workflow.md#where-your-data-goes), then stops. The next step reads that file.
+Once the lab host is approved, nexus-seed saves the lab host's description (address, disks, network cards) as `receiver/approved.json` in the [data directory](../../docs/workflow.md#where-your-data-goes), then stops. The next step reads that file.
 
 Ansible then looks at the disks, and `scripts/ask` asks you the questions: your answers are written in the log. With fewer than two SSDs of 500 GB or more, it stops and says why.
 
 ---
 
-Next: [Install Debian and Proxmox VE](debian-proxmox.md)
+Next: [Install Debian and Proxmox VE](../1-debian-proxmox/README.md)
