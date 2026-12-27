@@ -2,11 +2,11 @@
   "playbooks": {
     "install": ["confirm.yml", "debian.yml", "admin.yml", "network.yml", "proxmox.yml", "hardening.yml",
                 "vms-prepare.yml", "lan-access.yml", "vms-disks.yml", "vms-power.yml", "vms-boot.yml", "vms.yml",
-                "identity.yml", "ceph.yml", "openstack.yml", "monitoring.yml", "kubernetes-project.yml",
+                "identity.yml", "monitoring.yml", "ceph.yml", "openstack.yml", "kubernetes-project.yml",
                 "kubernetes.yml", "lan-access.yml"],
     "continue": ["network.yml", "proxmox.yml", "hardening.yml", "vms-prepare.yml", "lan-access.yml",
-                 "vms-disks.yml", "vms-power.yml", "vms-boot.yml", "vms.yml", "identity.yml", "ceph.yml",
-                 "openstack.yml", "monitoring.yml", "kubernetes-project.yml", "kubernetes.yml", "lan-access.yml"]
+                 "vms-disks.yml", "vms-power.yml", "vms-boot.yml", "vms.yml", "identity.yml", "monitoring.yml", "ceph.yml",
+                 "openstack.yml", "kubernetes-project.yml", "kubernetes.yml", "lan-access.yml"]
   },
   "passwords": ["sso_password", "proxmox_password", "openstack_password", "grafana_password", "ceph_password",
                 "keycloak_password", "root_password", "keycloak_database_password", "grafana_client_secret",
