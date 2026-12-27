@@ -172,7 +172,7 @@ web_pages:
     lan_port: "{{ ceph_port }}"
     user: "{{ admin_user }}"
     password: ceph_password
-    user_note: first run "ceph dashboard sso disable" as root on {{ ceph_vms | first }}
+    user_note: first run "ceph dashboard sso disable" as root on ceph1
   - id: proxmox
     title: Proxmox VE
     what: The lab host and its virtual machines
