@@ -21,7 +21,7 @@ The `opentofu` check downloads the providers, so it needs the Internet.
 | `templates` | Every template (a file Ansible fills with variables) renders with made-up values, with no undefined variable, into valid YAML, JSON or Bash. |
 | `opentofu` | Each OpenTofu folder is formatted and passes `tofu validate`. |
 | `links` | Every relative link of the documentation leads to a page and a heading that exist, and [`README.md`](../README.md) leads to every page. |
-| `steps` | Each folder of `steps/` has its files and a well-formed `step.yml`, and its code needs no later step. |
+| `steps` | Each folder of `steps/` has its files and a well-formed `step.yml`, and its code needs no later step, nor its passwords. |
 | `privacy` | No private key, token, e-mail address, home path, or address of a real network. |
 | `simulate` | The real `./deploy` goes from start to end: success, failure then continue, Ctrl-C, redeployment, no terminal. It runs the playbooks in order, gives each step the secrets of the steps so far and no other, fills the vault step by step, keeps what its owner adds during a run, asks for its password if it changed, keeps the logs, the report and the list of the installed steps, records each question with its answer, and leaves no process, temporary folder or password behind. |
 

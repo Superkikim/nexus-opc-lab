@@ -305,6 +305,9 @@ def steps(tree):
     common = [path for path in tree.vars_files if "web_pages" in tree.parsed[path]]
     pages = {page["id"] for path in common for page in tree.parsed[path]["web_pages"]}
     passwords = {}
+    # The step that brings each password: Ansible only gets those of the steps so far.
+    brought = {entry["name"]: number for number, folder in folders.items()
+               for entry in (tree.parsed.get(folder / "step.yml") or {}).get("passwords") or []}
     for number, folder in sorted(folders.items()):
         where = tree.relative(folder)
         for name in ("README.md", "step.yml", "run.sh"):
@@ -320,6 +323,9 @@ def steps(tree):
                     for match in re.finditer(r"(?:steps/|\.\./)(\d+)-[a-z]", text):
                         if int(match[1]) > number:
                             yield "%s:%d: refers to step %s, which comes after" % (tree.relative(path), line, match[1])
+                    for word in re.findall(r"\w+", text):
+                        if brought.get(word, number) > number:
+                            yield "%s:%d: uses %s, which step %d brings" % (tree.relative(path), line, word, brought[word])
 
 
 def declaration(where, declared, pages, passwords):
