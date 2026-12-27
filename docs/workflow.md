@@ -134,7 +134,7 @@ It lists the runs, and opens the one you choose: the last one by default. No lab
 
 ### Waits and downloads
 
-A wait shows the stage it is at, such as `Keycloak 2/3`. If it fails, the message names the stage and shows the logs of what is stuck. A download that fails is tried again.
+A wait shows the stage it is at, such as `Keycloak 2/4`. If it fails, the message names the stage and shows the logs of what is stuck. A download that fails is tried again.
 
 ## The log and the pages
 
@@ -221,7 +221,7 @@ Before Debian is installed, it starts or continues, without asking. Once a lab i
 
 With 2 and 3, the lab is erased once you confirm: Enter, then `ERASE`. Its passwords, keys and state go with it, and the new lab has its own. The options and the logs stay.
 
-An installed lab host starts on its SSDs first. If it answers, `./deploy` offers to restart it on the USB key, for this time only; with a new key, it does so as soon as you put the key in it. Otherwise, choose the key in the firmware's boot menu. Then type the code from your app: `./deploy` says when. With 3, `./deploy` first makes the new key, with a new QR code to scan. You can find how in the [“Run” section of Boot the lab host](../steps/0-boot/README.md#run).
+An installed lab host starts on its SSDs first. If it answers, `./deploy` can restart it on the USB key, for this time only. If the key is already in it, it asks you first. Otherwise, it restarts it as soon as you put the key in. If the lab host does not answer, or if you prefer to do it yourself, choose the key in the firmware's boot menu. Then type the code from your app: `./deploy` says when. With 3, `./deploy` first makes the new key, with a new QR code to scan. You can find how in the [“Run” section of Boot the lab host](../steps/0-boot/README.md#run).
 
 ## Update the lab
 
@@ -246,13 +246,15 @@ ssh -F deploy_data/lab/ssh/config ceph1
 
 ### The tunnel, for the rest
 
-Some things are not reachable this way: the command lines and APIs of OpenStack and Kubernetes from your computer, the console of an instance, and what runs in the instances. For these, open a *tunnel*: SSH carries the connections of an application to the lab host, which makes them from inside the lab. It lasts as long as this command runs:
+Some things are not reachable this way: the API of Kubernetes, which its command line `kubectl` uses, the console of an instance, and what runs in the instances. For these, open a *tunnel*: SSH carries the connections of an application to the lab host, which makes them from inside the lab. It lasts as long as this command runs:
 
 ```sh
 ssh -F deploy_data/lab/ssh/config -D 1080 -N <lab host address>
 ```
 
 Then tell the application to send its connections there, to the *SOCKS proxy* `localhost:1080`. A browser has a setting for it. For a command, use `https_proxy=socks5h://localhost:1080`.
+
+The OpenStack client needs a route instead of the tunnel. You can find why in the [“Check” section of OpenStack](../steps/6-openstack/README.md#check).
 
 ## Passwords and keys
 
@@ -268,7 +270,7 @@ Its password is `vault_password` in `secrets.json`, next to it. It is the only p
 | Top | [Single sign-on](../steps/3-single-sign-on/README.md), the account to use |
 | Rescue accounts | The account of each service, for the day single sign-on is down |
 | Internal, never typed | What the services use between themselves |
-| Keys and files | The lab's SSH key, OpenStack's and OpenTofu's access, the keys of the USB key |
+| Keys and files | The lab's SSH key, the access files of OpenTofu, OpenStack and Kubernetes, the keys of the USB key |
 
 **Change the vault's password** in KeePassXC if you wish: `./deploy` then asks for it, and `secrets.json` does not keep it. If you lose it, you lose the lab's passwords: run `./deploy`, and choose to [redeploy from scratch](#run-it-again).
 

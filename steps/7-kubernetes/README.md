@@ -37,10 +37,10 @@ From the command line, on the control plane:
 ssh -F deploy_data/lab/ssh/config k8s-control sudo kubectl --kubeconfig /etc/kubernetes/admin.conf get nodes
 ```
 
-Or from your computer, with [`kubectl`](https://kubernetes.io/docs/tasks/tools/), its command line. The cluster's API is inside the lab: open the [tunnel](../../docs/workflow.md#reach-the-lab), then:
+Or from your computer, with [`kubectl`](https://kubernetes.io/docs/tasks/tools/), its command line. The cluster's API is inside the lab: open the [tunnel](../../docs/workflow.md#the-tunnel-for-the-rest). The access file that the command reads already sends `kubectl` through it:
 
 ```sh
-HTTPS_PROXY=socks5://localhost:1080 kubectl --kubeconfig deploy_data/lab/kubernetes/kubeconfig get nodes
+kubectl --kubeconfig deploy_data/lab/kubernetes/kubeconfig get nodes
 ```
 
 ## The administrator without single sign-on
@@ -81,9 +81,9 @@ Their names, sizes and number are `kubernetes_nodes`, in [`common/vars.yml`](../
 5. It passes the front door to the lab host's port 7145, and saves the administrator's file.
 6. It adds Kubernetes to the [monitoring](../4-monitoring/README.md), and waits until its metrics arrive.
 
-**Single sign-on:** Headlamp sends your browser to Keycloak, and Kubernetes believes the answer. Your group gives your rights. You can find the groups in the [“Add a person” section of Single sign-on](../3-single-sign-on/README.md#add-a-person). Headlamp itself has none.
+**Single sign-on:** Headlamp sends your browser to Keycloak, and Kubernetes believes the answer. Your group gives your rights. You can find the groups in the [“Add a person” section of Single sign-on](../3-single-sign-on/README.md#add-a-person). Headlamp itself has no rights of its own.
 
-**Monitoring:** the nodes are instances, which cannot reach Prometheus and Loki. They send their metrics and logs, and the logs of the applications, to an entry that only receives. You can find how it is protected in the [“Monitoring” section of Security](../../docs/security.md#monitoring). In Grafana, the **Kubernetes** folder shows the cluster and its pods, and the Lab dashboard shows each node. The nodes send theirs as soon as they exist. Once the cluster works, they also send what Kubernetes says of itself: its objects, its containers, its volumes, its API server and etcd. Only the metrics that the dashboards and the problems use are kept, every 30 seconds. To read them, the agents use an account of Kubernetes, `lab-monitoring`, which may read metrics and nothing else.
+**Monitoring:** the nodes are instances, which cannot reach Prometheus and Loki. They send their metrics and logs, and the logs of the applications, to an entry that only receives. You can find how it is protected in the [“Monitoring” section of Security](../../docs/security.md#monitoring). In Grafana, the **Kubernetes** folder shows the cluster and its pods, and the Lab dashboard shows each node. The nodes send theirs as soon as they exist. Once the cluster works, they also send what Kubernetes says of itself: its objects, its containers, its volumes, its API server and its database, etcd. Only the metrics that the dashboards and the problems use are kept, every 30 seconds. To read them, the agents use an account of Kubernetes, `lab-monitoring`, which may read metrics and nothing else.
 
 ## Stops and restarts
 

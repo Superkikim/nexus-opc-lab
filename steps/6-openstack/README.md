@@ -4,7 +4,7 @@
 
 ## What it is
 
-OpenStack turns servers into a cloud. Until now, someone had to create each virtual machine. With OpenStack, people ask for what they need, in a web page or with a command, and get it: instances, networks, disks. Each group of people works in its own *project*, and does not see the others.
+OpenStack turns servers into a cloud. Without one, someone has to create each virtual machine. With OpenStack, people ask for what they need, in a web page or with a command, and get it: instances, networks, disks. Each group of people works in its own *project*, and does not see the others.
 
 It is not one program but a set of services, each with its own job. You can find them in the [“How it works” section](#how-it-works) below. It stores everything in Ceph, from the previous step. Kubernetes, the last step, runs on it.
 
@@ -30,7 +30,9 @@ There is also a command line, on the controller:
 ssh -F deploy_data/lab/ssh/config controller sudo openstack service list
 ```
 
-Or from your computer, with the OpenStack client (for example: `pipx install python-openstackclient`). `./deploy` saved its access, the cloud `lab`, in the data directory:
+Or from your computer, with the OpenStack client (for example: `pipx install python-openstackclient`). OpenStack's API is inside the lab, so first add a route on your computer to the internal network, `10.77.0.0/24`, through the lab host. The [tunnel](../../docs/workflow.md#the-tunnel-for-the-rest) is not enough: from the lab host, the client cannot reach the address that Keystone, OpenStack's accounts, gives it. You can find what the route opens in the [“What your local network reaches” section of Security](../../docs/security.md#what-your-local-network-reaches).
+
+`./deploy` saved the access of the client, the cloud `lab`, in the data directory:
 
 ```sh
 export OS_CLIENT_CONFIG_FILE=deploy_data/lab/openstack/clouds.yaml
@@ -64,7 +66,7 @@ In the web interface, or with the `openstack` command:
 
 ## How it works
 
-1. Ansible prepares the controller and the compute node, and gives OpenStack an account in Ceph.
+1. Ansible prepares the controller and the compute node, gives OpenStack an account in Ceph, and creates its client in Keycloak, for single sign-on.
 2. Kolla-Ansible, the OpenStack project's own set of playbooks for Ansible, runs on the controller. It installs OpenStack's services in containers:
 
    | Service | Role | Runs on |
@@ -74,6 +76,7 @@ In the web interface, or with the `openstack` command:
    | Neutron | Networks | `controller`, `compute` |
    | Cinder | Volumes | `controller` |
    | Nova | Instances | `controller`, `compute` |
+   | Placement | Keeps count of the room left for instances | `controller` |
    | Octavia | Load balancers | `controller` |
    | Horizon | Web interface | `controller` |
 
