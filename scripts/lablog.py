@@ -19,6 +19,9 @@ since 1970) and its "kind":
     note     message            something worth reading, such as how long a wait took
     warning  message            a warning of Ansible
     error    message            what stopped deploy itself
+    lab_host verdict, requirements
+                                what the report of the lab host says: see
+                                steps/0-boot/files/lab-host-report
 
 Python 3 standard library only.
 """

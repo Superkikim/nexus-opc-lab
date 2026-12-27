@@ -5,7 +5,7 @@ How to use `./deploy` once you know the lab: follow a run, find out why it stopp
 | You want to | See |
 |---|---|
 | Know what a run does | [What a run does](#what-a-run-does) |
-| Read what it shows | [What it shows](#what-it-shows), [The log and the page](#the-log-and-the-page) |
+| Read what it shows | [What it shows](#what-it-shows), [The log and the pages](#the-log-and-the-pages) |
 | Repair a run that stopped | [If it stops](#if-it-stops) |
 | Continue, apply a change, or start over | [Run it again](#run-it-again) |
 | Get a newer version of the lab | [Update the lab](#update-the-lab) |
@@ -49,11 +49,30 @@ If a lab is already installed, it first asks what to do with it. You can find th
 4. Only if there are additional SSDs: whether Ceph should use them.
 5. Only if the disks to use hold data: it lists them, then you type `ERASE`.
 
-A question is framed, in color, and waits after `>`. Your answers are written in the log.
+A question is framed, in color, and waits after `>`. The page in your browser then says **Your turn**. Your answers are written in the log.
 
 After the confirmation, nothing is asked until the end, unless you [change the password of the vault](#use-the-vault-during-a-run) meanwhile.
 
 ## What it shows
+
+A run shows in two places: a page in your browser, to follow it, and the terminal, with the details.
+
+### The page that follows the run
+
+As it starts, `./deploy` opens a page in your browser. It updates by itself: keep it open, the same page shows how the run ended. It needs no server and works offline. Its address does not change: `deploy_data/lab/logs/live.html`. Without a terminal, in a scheduled task for example, the page is written but not opened.
+
+It shows:
+
+| Part | What |
+|---|---|
+| On top | Where the run stands: the step being installed, **Your turn** when the terminal asks a question, what failed, or that nothing was heard from `./deploy` for a while |
+| **Start here** | Once [the vault](#passwords-and-keys) is made: where it is, and where its password is |
+| **The lab's pages** | A card for each web page of the lab, with its address and the account to sign in with. A card opens once its step is ready |
+| **Steps** | All of them: to come, in progress with the task running now, ready, failed, or installed before. The first one holds the report of the lab host and your answers |
+
+While it runs, you can open each web page as soon as its card is ready, and watch Grafana fill. **Look, but change nothing before the end:** no password, no setting.
+
+### The terminal
 
 Each step has a title, `STEP 5/7: Ceph` for example. Under it, each title says which tool is working, with that tool's own words: **OpenTofu creates** the virtual machines and the instances of Kubernetes, **Ansible configures** them, and the lab host too.
 
@@ -76,7 +95,7 @@ When it ends, `./deploy` shows a report:
 - success or failure, and what failed
 - when it started and ended, and how long each step took
 - the number of errors and of warnings, and the warnings themselves
-- where the log and the page of the run are
+- where the log and the report page of the run are
 - after a success, the lab's web pages, and how to reach the lab host
 
 For example, its beginning:
@@ -105,7 +124,7 @@ For example, its beginning:
   Kubernetes                   9 min   ok       Ansible 71, OpenTofu 31
 ```
 
-It then opens the **page of the run** in your browser. To open the page of a run later, whatever its result:
+Each run also has its own **report page**, which stays as it is. To open the one of a run, whatever its result:
 
 ```sh
 ./deploy --report
@@ -117,35 +136,39 @@ It lists the runs, and opens the one you choose: the last one by default. No lab
 
 A wait shows the stage it is at, such as `Keycloak 2/3`. If it fails, the message names the stage and shows the logs of what is stuck. A download that fails is tried again.
 
-## The log and the page
+## The log and the pages
 
 Everything `./deploy` shows, from step 1, is also kept: in `logs`, in the [data directory](#where-your-data-goes). Each run has its own folder, which says how it ended:
 
 ```
 deploy_data/lab/logs/
+  live.html         the page that follows a run
+  live.js           what it shows, written again as the run goes on
+  live-log/         its log, in parts
   2026-12-11_10-52-03_FAILED/
   2026-12-11_18-46-54_SUCCESS/
-    report.html     the page of the run
+    report.html     the report page of the run
     console.log     what was shown, as text
     events.jsonl    every event of the run, one per line, with its time
     services.json   the lab's web pages, as they were
+    page.json       the steps, for the pages
   latest            the last run
   runs.js           the list of the runs, for the pages
 ```
 
-The page is one file: it has its data inside, needs no server, and works offline. Its menu in the top right leads to the other runs. It has three tabs:
+The report page is one file: it has its data inside, needs no server, and works offline. The page that follows a run and the report pages look the same: the menu in the top right leads to the other runs, and they have three tabs:
 
 | Tab | What it shows |
 |---|---|
-| Lab | **Start here**: where [the vault](#passwords-and-keys) and its password are, and the account to sign in with. Then a card for each of the lab's web pages: click to open one. |
-| Report | What failed, on top: a run that stopped opens here. Duration, errors, warnings and changes; each step with its duration, the changes each tool made, and what failed or warned. |
+| Lab | **Start here**, the cards of the lab's web pages, and the steps, as in [the page that follows the run](#the-page-that-follows-the-run). |
+| Report | Duration, errors, warnings and changes; each step with its duration and the changes each tool made; what failed or warned. |
 | Log | Two views: the events, in a table that scrolls, filtered by step, tool, host or status and searched; or the console text, searched. |
 
 `console.log` starts with the commit of the code that ran. `events.jsonl` has everything, `--verbose` or not: each step, when it starts and when it is done, each question and your answer, each task of Ansible and its result on each host, and each resource OpenTofu created, changed or destroyed.
 
 None of these files holds a password, but they hold your network's addresses: they stay in the data directory, which Git ignores.
 
-What step 0 shows is not in `console.log`, as it has a QR code: the log starts with your answers, then step 1. A run that stops before step 1 installed nothing, and leaves no folder.
+What step 0 shows is not in `console.log`, as it has a QR code: the log starts with your answers, then step 1. A run that stops before step 1 installed nothing, and leaves no folder: only `live.html` shows how it ended.
 
 ## If it stops
 
@@ -153,8 +176,8 @@ Run `./deploy` again: it continues where it stopped. You can find the choices it
 
 To find out why it stopped:
 
-- The report names the step and the task that failed. You can find an example in the [“What it shows” section](#what-it-shows).
-- Ansible shows the error, above the report. It is also in the [log](#the-log-and-the-page). For a long task, `./deploy` also shows the last lines of its log.
+- The page in your browser and the report in the terminal name the step and the task that failed. You can find an example of the report in [“The terminal” section](#the-terminal).
+- Ansible shows the error, above the report. It is also in the [log](#the-log-and-the-pages). For a long task, `./deploy` also shows the last lines of its log.
 - The full log of the long tasks is `/var/log/lab-install.log`, on the server that ran the task: the lab host or a virtual machine. Only root reads it. For example, on `ceph1`:
 
   ```sh

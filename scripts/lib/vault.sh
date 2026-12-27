@@ -24,7 +24,7 @@ end_step_secrets() {
     vault end "$1" "$DATA_DIR" "$vault_password"
 }
 
-# It says by itself why it fails.
+# It says by itself why it fails. Ctrl-C at its question gives the status 130.
 vault() {
-    "$venv/bin/python" scripts/vault "$@" || exit 1
+    "$venv/bin/python" scripts/vault "$@" || exit $?
 }

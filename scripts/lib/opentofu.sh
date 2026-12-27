@@ -21,6 +21,7 @@ prepare_tofu() {
 tofu_apply() {
     local title="$1"
     shift
+    event task name "Create with OpenTofu: $title"
     tofu apply -input=false -auto-approve -no-color "$@" |
         tee -a "$applied" |
         scripts/tofu-output "$title"

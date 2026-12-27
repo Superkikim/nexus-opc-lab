@@ -25,6 +25,8 @@
     access_file: "{{ kubernetes_dir }}/openstack.json"
 
   tasks:
+    # openstack takes the password as an argument: the list of processes of the
+    # controller shows it for a moment.
     - name: Create the project, its account and its rights
       ansible.builtin.shell: |
         set -e

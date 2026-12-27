@@ -9,6 +9,20 @@ die() {
     exit 1
 }
 
+# Ask a question, or stop deploy if it has no answer. Ctrl-C ends the question with
+# the status 130, sometimes before bash sees it too: it is not a failure.
+# Arguments: what to say without an answer, then those of scripts/ask.
+ask() {
+    local why="$1" status=0
+    shift
+    scripts/ask "$@" || status=$?
+    case "$status" in
+        0) ;;
+        130) exit 130 ;;
+        *) die "$why" ;;
+    esac
+}
+
 # Add an event to the ones of the run, once it has a folder.
 # Arguments: its kind, then the name and the value of each field: see lablog.py.
 event() {

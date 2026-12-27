@@ -101,6 +101,10 @@ proxmox_url: "https://{{ lab_host_address }}:{{ proxmox_port }}"
 # Single sign-on's realm: the accounts of people.
 sso_realm: lab
 
+# The name of single sign-on in the services: Proxmox VE's realm, which ends the
+# names of its groups there, and OpenStack's domain.
+sso_id: sso
+
 # Where browsers and services reach single sign-on: the same address for all, which
 # is the lab host's own. Keycloak accepts no other.
 sso_url: "https://{{ lab_host_address }}:{{ sso_lan_port }}"
@@ -126,6 +130,8 @@ kubernetes_gateway: "{{ lookup('file', kubernetes_gateway_file, errors='ignore')
 #                  IANA, and no common software uses them. Ceph's is its own:
 #                  see above.
 #   user, password the account, and the name of its password: see scripts/vault
+#   user_note      what to know to sign in with it, if anything
+#   sso_note       the same, with single sign-on
 #   path           where to start on the page, if not at its root
 # In the order they are shown: the overview, then the layers from the top down,
 # then the accounts.
@@ -166,6 +172,7 @@ web_pages:
     lan_port: "{{ ceph_port }}"
     user: "{{ admin_user }}"
     password: ceph_password
+    user_note: first run "ceph dashboard sso disable" as root on {{ ceph_vms | first }}
   - id: proxmox
     title: Proxmox VE
     what: The lab host and its virtual machines
@@ -173,6 +180,8 @@ web_pages:
     lan_port: "{{ proxmox_port }}"
     user: "{{ admin_user }}"
     password: proxmox_password
+    user_note: realm Linux PAM
+    sso_note: realm {{ sso_id }}
   - id: keycloak
     title: Keycloak
     what: The accounts of people, and their rights

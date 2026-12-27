@@ -217,6 +217,8 @@
       register: realms
       changed_when: false
 
+    # pveum takes the secret as an argument: the list of processes of the lab host
+    # shows it for a moment.
     - name: Add single sign-on to the realms of Proxmox VE
       ansible.builtin.command:
         argv: "{{ ['pveum', 'realm', 'add', sso_id, '--type', 'openid', '--username-claim', 'username'] + settings }}"

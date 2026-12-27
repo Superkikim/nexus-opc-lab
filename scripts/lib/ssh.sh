@@ -71,6 +71,7 @@ wait_for_lab_host() {
     local config="$1" user="$2" timeout="$3" started=$SECONDS now stage previous="" shown=0
     shift 3
     printf 'Waiting for the lab host at %s\n' "$address"
+    event task name "Wait for the lab host to answer"
     while true; do
         now="$(lab_host_stage "$config" "$user" "$@")"
         stage="${now%%$'\n'*}"

@@ -30,6 +30,7 @@
     "reinstall": ["1, 2 or 3, Enter for 1 >", "2"],
     "new key": ["1, 2 or 3, Enter for 1 >", "3"],
     "Ctrl-C": ["1, 2 or 3, Enter for 1 >", "\u0003"],
+    "Ctrl-C at install": ["to continue, Ctrl-C to stop >", "\u0003"],
     "refuse": ["Type ERASE to continue >", "no"],
     "restart": ["to do it yourself >", ""],
     "vault password": ["Password of the vault >", "the password its owner chose"],
@@ -38,7 +39,8 @@
   "scenarios": [
     {"name": "a lab installed from nothing, then continued",
      "runs": [
-       {"answers": ["install", "erase"], "status": 0, "result": "SUCCESS", "playbooks": "install"},
+       {"answers": ["install", "erase"], "status": 0, "result": "SUCCESS", "playbooks": "install", "lab_report": true,
+        "peek": "ceph.yml", "peek_shows": {"running": [5], "waiting": false, "task": "Simulated ceph.yml"}},
        {"answers": ["continue"], "status": 0, "result": "SUCCESS", "playbooks": "continue"}]},
     {"name": "a failure in Ceph, then continued",
      "runs": [
@@ -80,14 +82,27 @@
      "runs": [
        {"answers": ["install", "erase"], "status": 0, "result": "SUCCESS", "playbooks": "install"},
        {"answers": ["new key", "install", "erase"], "status": 0, "result": "SUCCESS", "playbooks": "install"}]},
+    {"name": "stopped during step 0, then installed",
+     "runs": [
+       {"answers": ["Ctrl-C at install"], "status": 130, "result": null, "live": "INTERRUPTED", "playbooks": "none", "done": -1,
+        "lab_report": true, "peek": "Ctrl-C at install", "peek_shows": {"running": [0], "waiting": true}},
+       {"answers": ["install", "erase"], "status": 0, "result": "SUCCESS", "playbooks": "install"}]},
+    {"name": "deploy killed without a word, then continued",
+     "runs": [
+       {"answers": ["install", "erase"], "kill": "ceph.yml", "status": -9},
+       {"answers": ["continue"], "status": 0, "result": "SUCCESS", "playbooks": "continue"}]},
+    {"name": "a live page that cannot be made",
+     "runs": [
+       {"answers": ["install", "erase"], "no_live_page": true, "status": 0, "result": "SUCCESS", "playbooks": "install"}]},
     {"name": "a question stopped with Ctrl-C, then continued without a terminal",
      "runs": [
        {"answers": ["install", "erase"], "status": 0, "result": "SUCCESS", "playbooks": "install"},
-       {"answers": ["Ctrl-C"], "status": 130, "result": null, "playbooks": "none"},
+       {"answers": ["Ctrl-C"], "status": 130, "result": null, "live": "INTERRUPTED", "playbooks": "none"},
        {"answers": [], "terminal": false, "status": 0, "result": "SUCCESS", "playbooks": "continue"}]},
     {"name": "an erasure refused, then no terminal to confirm it",
      "runs": [
-       {"answers": ["install", "refuse"], "status": 1, "result": null, "playbooks": "install", "until": "confirm.yml", "done": -1},
-       {"answers": [], "terminal": false, "status": 1, "result": null, "playbooks": "none", "done": -1}]}
+       {"answers": ["install", "refuse"], "status": 1, "result": null, "live": "FAILED", "playbooks": "install", "until": "confirm.yml",
+        "done": -1},
+       {"answers": [], "terminal": false, "status": 1, "result": null, "live": "FAILED", "playbooks": "none", "done": -1}]}
   ]
 }
