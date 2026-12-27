@@ -1,4 +1,7 @@
-"""What the scripts of the lab share about a run of deploy: reading its events.
+"""What the scripts of the lab share about a run of deploy: its events.
+
+Usage, to add an event to the file named by LAB_EVENTS:
+    python3 lablog.py KIND [FIELD VALUE]...
 
 An events file has one event per line, as JSON, each with its "time" (seconds
 since 1970) and its "kind":
@@ -10,7 +13,10 @@ since 1970) and its "kind":
                                 the result of a task on a host: ok, changed,
                                 skipped, ignored, failed or unreachable. With tool
                                 "OpenTofu": a resource it changed, as task
-    note     message            something you answered, before the recording
+    done     number             a step is finished, and checked
+    ask      message            deploy waits for an answer on the terminal: which one
+    answer   message            what was answered, in words: never a code nor a password
+    note     message            something worth reading, such as how long a wait took
     warning  message            a warning of Ansible
     error    message            what stopped deploy itself
 
@@ -18,6 +24,8 @@ Python 3 standard library only.
 """
 
 import json
+import os
+import sys
 import time
 
 # Who does the work of a step: Ansible, unless a result says otherwise.
@@ -25,6 +33,14 @@ ANSIBLE = "Ansible"
 
 # How a duration is shown, and a message of a warning.
 SHORT = 100
+
+
+def record(kind, **fields):
+    """Add an event to the file of the run, if deploy gave one."""
+    path = os.environ.get("LAB_EVENTS")
+    if path:
+        with open(path, "a") as file:
+            file.write(json.dumps({"time": time.time(), "kind": kind, **fields}) + "\n")
 
 
 def events(path):
@@ -109,3 +125,12 @@ def duration(seconds):
 
 def date(seconds):
     return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(seconds))
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2 or len(sys.argv) % 2:
+        sys.exit(__doc__)
+    given = dict(zip(sys.argv[2::2], sys.argv[3::2]))
+    if "number" in given:
+        given["number"] = int(given["number"])
+    record(sys.argv[1], **given)

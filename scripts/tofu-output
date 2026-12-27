@@ -9,12 +9,12 @@ changed or destroyed is also written as an event in the file named by LAB_EVENTS
 see lablog.py. Python 3 standard library only.
 """
 
-import json
-import os
 import re
 import signal
 import sys
 import time
+
+from lablog import record
 
 # The lines of OpenTofu that are shown, without the identifier they end with.
 ACTION = re.compile(r"^(?P<resource>\S.*?): (?P<message>(Creating|Still creating|Modifying|Still modifying|"
@@ -23,14 +23,6 @@ ACTION = re.compile(r"^(?P<resource>\S.*?): (?P<message>(Creating|Still creating
 ELAPSED = re.compile(r"(\w+) elapsed\]")
 SUMMARY = re.compile(r"^(Plan:|Apply complete|No changes)")
 INDENT = " " * len("00:00:00 ")
-
-
-def record(resource, message):
-    path = os.environ.get("LAB_EVENTS")
-    if path:
-        with open(path, "a") as file:
-            file.write(json.dumps({"time": time.time(), "kind": "result", "tool": "OpenTofu", "status": "changed",
-                                   "host": "", "task": resource, "message": message}) + "\n")
 
 
 def main():
@@ -48,7 +40,7 @@ def main():
             if elapsed:
                 text += " [%s elapsed]" % elapsed[1]
             if " complete after " in message:
-                record(resource, message)
+                record("result", tool="OpenTofu", status="changed", host="", task=resource, message=message)
         elif SUMMARY.match(line):
             text = line.rstrip()
         else:
