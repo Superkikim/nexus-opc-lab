@@ -20,7 +20,7 @@ This step runs automatically, after step 2 succeeds.
 
 ## Check
 
-Open Keycloak's page. You can find its address in the [“Sign in” section of Getting started](../../docs/getting-started.md#5-sign-in). Sign in as `labadmin`, whose password is the first entry of [the vault](../../docs/workflow.md#passwords-and-keys). You see the accounts and the groups of the lab.
+Open Keycloak's page. You can find its address in the [“Sign in” section of Getting started](../../docs/getting-started.md#5-sign-in). Sign in as `labadmin`, whose password is the entry **Single sign-on, for every web interface** of [the vault](../../docs/workflow.md#passwords-and-keys). You see the accounts and the groups of the lab.
 
 The other pages accept this account too, once their step is done:
 

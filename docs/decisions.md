@@ -159,14 +159,9 @@ Ceph puts each copy on another node. With one hard disk per node, losing a virtu
 
 ### Why two kinds of storage?
 
-Hard disks are large and slow, SSDs are small and fast. The lab does not mix them: it offers each as a *storage class*, which you choose when you ask for a disk.
+Hard disks are large and slow, SSDs are small and fast. The lab does not mix them: it offers each as a *storage class*, which you choose when you ask for a disk. You can find the two classes in the [“What Ceph offers” section of Architecture](architecture.md#what-ceph-offers).
 
-| Class | Disks | Copies | For |
-|---|---|---|---|
-| `standard` (default) | Hard disks | 3 | Everything else |
-| `fast` | SSDs | 2 | Databases |
-
-**The price:** two copies save space on the SSDs, but when one is lost, only one is left. Production clusters keep three.
+**The price:** the `fast` class keeps only two copies. That saves space on the SSDs, but when one is lost, only one is left. Production clusters keep three.
 
 ### When does Ceph repair itself?
 
@@ -273,7 +268,7 @@ You can find what the vault holds in the [“Passwords and keys” section of Wo
 
 ### Why does the vault fill step by step?
 
-An entry then means that its service is installed, or being installed. A step only receives the passwords of the steps up to its own: if one is missing, the step needs something that comes later, and it shows at once.
+An entry then means that its service is installed, or being installed. At the first installation, a step only receives the passwords of the steps up to its own: a step that needs something that comes later fails at once.
 
 A password is written in the vault, and read back from it, before a service gets it. If the installation stops in between, no service has a password that nobody knows.
 

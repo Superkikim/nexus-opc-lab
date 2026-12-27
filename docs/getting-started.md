@@ -104,7 +104,7 @@ Nothing else is asked. While it runs, you can find what is being installed on th
 The run ends with `nexus-opc-lab: SUCCESS`, and the page in your browser says **The lab is installed**. It shows where your passwords are, and leads to every web page of the lab. Each web page is ready before the end: you can sign in and look around as soon as its card opens. Change no password until the end.
 
 1. Your passwords are in a vault, the file `deploy_data/lab/vault.kdbx`. Open it with [KeePassXC](https://keepassxc.org/download/), or another application for KeePass files. To find its password, open the file `deploy_data/lab/secrets.json`: it is the value after `vault_password`.
-2. Copy the password of the first entry, `labadmin`: this account opens every page.
+2. Copy the password of the entry **Single sign-on, for every web interface**. Its user, `labadmin`, opens every page.
 3. Open a page: click it, or type its address from the table below. `<lab host address>` is the one `./deploy` shows when it ends. Your browser warns about its certificate: it is the lab's own, accept it.
 
 | Page | Address | To sign in |
