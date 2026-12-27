@@ -26,9 +26,11 @@ sys.dont_write_bytecode = True
 import lib  # noqa: E402
 
 lib.use_venv()
-from pykeepass import PyKeePass  # noqa: E402
-
 TESTS = Path(__file__).resolve().parent
+# Also pykeepass opens the vaults as the simulated deploy does: see stubs/argon2.py.
+sys.path.insert(0, str(TESTS / "stubs"))
+import testvault  # noqa: E402
+
 # How the name of the folder of a run ends.
 RESULTS = ("_SUCCESS", "_FAILED", "_INTERRUPTED")
 # Seconds one run of deploy may take.
@@ -167,14 +169,96 @@ def leftovers(group, sim):
 
 def check_events(events, run):
     """What is wrong in the events: each step is done before the next one starts,
-    and each question is answered."""
+    and each question is answered, unless it stopped deploy."""
     started = [event["number"] for event in events if event["kind"] == "step"]
     done = [event["number"] for event in events if event["kind"] == "done"]
     if done != (started if run["result"] == "SUCCESS" else started[:-1]):
         yield "the steps %s started, and %s are done" % (started, done)
     talk = [event["kind"] for event in events if event["kind"] in ("ask", "answer")]
-    if talk != ["ask", "answer"] * (len(talk) // 2) or len(talk) < 2 * len(run["answers"]):
+    # A wrong password is not an answer: the same question goes on.
+    given = [name for name in run["answers"] if name != "wrong password"]
+    unanswered = run["result"] == "FAILED" and talk[-1:] == ["ask"]
+    if unanswered:
+        talk.pop()
+    if talk != ["ask", "answer"] * (len(talk) // 2) or len(talk) < 2 * len(given) or unanswered != (given[-1:] != run["answers"][-1:]):
         yield "the questions and answers are %s, for %s" % (talk, run["answers"])
+    said = [event["message"] for event in events if event["kind"] in ("ask", "answer")]
+    if "password" in run.get("owner", {}).get("does", []) and "vault password" in run["answers"]:
+        for message in ("The password of the vault changed: type the new one in the terminal", "Password typed"):
+            if message not in said:
+                yield "no event says: %s" % message
+
+
+def check_steps(played, data, lab):
+    """What is wrong in what each playbook found: the secrets it was given and the
+    entries of the vault are those of the steps so far. lab has the last step that
+    started and the last one done, from one run to the next."""
+    def names(kind, last):
+        return [name for step in data["steps"][:last + 1] for name in step.get(kind, [])]
+
+    step = 0
+    for item in played:
+        step = max(step, item["step"])
+        if step == 0:
+            # A lab to install: nothing comes from another one.
+            lab.update(started=0, done=-1)
+            if item["secrets"]:
+                yield "%s was given %s" % (item["name"], item["secrets"])
+            continue
+        started = lab["started"] = max(lab["started"], step)
+        done = lab["done"] = max(lab["done"], step - 1)
+        expected = {"secrets": names("passwords", started),
+                    "vault": names("passwords", started) + ["files: " + title for title in names("files", done)],
+                    "others": []}
+        # Step 1 lists the pages again: they get their entry when it is done.
+        if step > 1:
+            expected["pages"] = names("pages", done)
+        what = {"secrets": "the secrets given to Ansible", "vault": "the entries of the vault",
+                "others": "the secrets that are not the vault's", "pages": "the pages that name their entry"}
+        for kind, wanted in expected.items():
+            extra, missing = sorted(set(item[kind]) - set(wanted)), sorted(set(wanted) - set(item[kind]))
+            if extra or missing:
+                yield "at %s, %s: %s too many, %s missing" % (item["name"], what[kind], extra, missing)
+
+
+def check_vault(sim, data, run, lab, folder):
+    """What is wrong in the vault after a run. folder is the data directory, lab
+    what the runs before left: see check_steps."""
+    vault, password = testvault.open_vault(folder, sim)
+    entries = testvault.entries(vault)
+    kept = json.loads((folder / "secrets.json").read_text())
+    # A password that was never typed is not forgotten: it could be the right one.
+    if testvault.is_changed(sim) and "vault password" in run["answers"] and kept:
+        yield "secrets.json still has %s" % sorted(kept)
+    passwords = {name: entry.password for name, entry in entries.items() if entry.password}
+    new = any(name in run["answers"] for name in ("reinstall", "new key"))
+    for name, value in lab.get("passwords", {}).items():
+        if (passwords.get(name) == value) == new:
+            yield "the password %s is %s" % (name, "the one of the lab before" if new else "not the same as in the run before")
+    lab["passwords"] = passwords
+    if "entry" in run.get("owner", {}).get("does", []):
+        lab["own"] = testvault.own(vault)
+        if not lab["own"] or [name for name, _ in lab["own"][2]] != ["copy", "notes.txt"]:
+            yield "the entry of the owner is lost, or its files: %s" % lab["own"]
+    elif lab.get("own") != testvault.own(vault):
+        yield "the entry of the owner changed"
+    groups = [group.name for group in vault.root_group.subgroups]
+    if groups != ["Rescue accounts", "Internal, never typed", "Keys and files"]:
+        yield "the groups of the vault are %s" % groups
+    if run["result"] == "SUCCESS":
+        services = json.loads((folder / "services.json").read_text())
+        for page in services["pages"]:
+            if page.get("entry") != entries[page["password"]].title:
+                yield "the page %s has the entry %s" % (page["id"], page.get("entry"))
+        single = next(page for page in services["pages"] if page["id"] == "keycloak")
+        if entries["sso_password"].url != "https://%s:%s" % (services["lab_host"], single["lan_port"]):
+            yield "the entry of single sign-on has the address %s" % entries["sso_password"].url
+    secret = {password, *passwords.values()}
+    for path in (folder / "logs").rglob("*"):
+        if path.is_file():
+            text = path.read_text(errors="replace")
+            if any(value in text for value in secret):
+                yield "a password is in %s" % path.relative_to(folder / "logs")
 
 
 def state_of(path):
@@ -221,7 +305,7 @@ def check_live(sim, logs, run, found, done, answered):
     kept = logs / state["folder"] / "console.log"
     if kept.is_file() and console != kept.read_text(errors="replace"):
         yield "the parts of the log do not hold console.log"
-    if run["result"] == "FAILED" and not any(event.get("status") == "failed" for event in events):
+    if run["result"] == "FAILED" and not any(event.get("status") == "failed" or event["kind"] == "error" for event in events):
         yield "the parts of the log lack what failed"
 
 
@@ -242,9 +326,11 @@ def check_peek(sim, run):
         yield "live.js has no beat"
 
 
-def check_killed(sim, repo, run, data, status, group):
-    """What is wrong after deploy was killed: the page's program ends with it."""
+def check_killed(sim, repo, run, data, status, group, kept_lab):
+    """What is wrong after deploy was killed: the page's program ends with it.
+    kept_lab is what the runs before left."""
     found = records(sim)
+    yield from check_steps([item for item in found if item["kind"] == "playbook"], data, kept_lab)
     if status != run["status"]:
         yield "exit status %s, not %s" % (status, run["status"])
     left = leftovers(group, sim)
@@ -259,17 +345,19 @@ def check_killed(sim, repo, run, data, status, group):
             shutil.rmtree(item["path"], ignore_errors=True)
 
 
-def check(sim, repo, run, data, status, group):
-    """What is wrong after a run."""
+def check(sim, repo, run, data, status, group, kept_lab):
+    """What is wrong after a run. kept_lab is what the runs before left."""
     found = records(sim)
     if status != run["status"]:
         yield "exit status %s, not %s" % (status, run["status"])
-    played = [item["name"] for item in found if item["kind"] == "playbook"]
+    playbooks = [item for item in found if item["kind"] == "playbook"]
+    played = [item["name"] for item in playbooks]
     expected = data["playbooks"][run["playbooks"]]
     if "until" in run:
         expected = expected[:expected.index(run["until"]) + 1]
     if played != expected:
         yield "playbooks run:\n  %s\nnot:\n  %s" % (" ".join(played), " ".join(expected))
+    yield from check_steps(playbooks, data, kept_lab)
     for item in found:
         if item["kind"] == "unexpected":
             yield "it ran %s" % item["name"]
@@ -290,8 +378,8 @@ def check(sim, repo, run, data, status, group):
     kept = json.loads(path.read_text())["done"] if path.exists() else []
     if kept != done:
         yield "steps.json has the steps %s, not %s" % (kept, done)
+    kept_lab["done"] = max(done, default=-1)
     yield from check_live(sim, logs, run, found, done, "install" in run["answers"])
-    yield from check_secrets(lab, logs)
     if run["result"] is None:
         # Nothing was installed: its folder is not kept.
         for folder in logs.iterdir():
@@ -309,50 +397,21 @@ def check(sim, repo, run, data, status, group):
         yield "no report.html"
     yield from check_events([json.loads(line) for line in (folder / "events.jsonl").read_text().splitlines()], run)
 
-    try:
-        password = json.loads((lab / "secrets.json").read_text())["vault_password"]
-        vault = PyKeePass(str(lab / "vault.kdbx"), password=password)
-    except Exception as error:
-        yield "the vault does not open with the password kept: %r" % error
-        return
-    entries = {entry.get_custom_property("lab"): entry for entry in vault.entries if entry.get_custom_property("lab")}
-    given = {name for item in found if item["kind"] == "playbook" for name in item["secrets"]}
-    wanted = set(given)
-    if run["result"] == "SUCCESS":
-        wanted |= set(data["passwords"]) | {"files: " + title for title in data["files"]}
-        for name in set(data["passwords"]) - given:
-            yield "no playbook was given %s" % name
-    for name in sorted(wanted - set(entries)):
-        yield "the vault has no entry %s" % name
-
-
-def check_secrets(lab, logs):
-    """No password of the vault is in the logs, nor on a page."""
-    try:
-        password = json.loads((lab / "secrets.json").read_text())["vault_password"]
-        vault = PyKeePass(str(lab / "vault.kdbx"), password=password)
-    except (OSError, KeyError):
-        return  # no vault yet, or a password that is not kept
-    secret = {entry.password for entry in vault.entries if entry.password} | {password}
-    for path in logs.rglob("*"):
-        if path.is_file():
-            text = path.read_text(errors="replace")
-            if any(value in text for value in secret):
-                yield "a password is in %s" % path.relative_to(logs)
+    yield from check_vault(sim, data, run, kept_lab, lab)
 
 
 def scenario(spec, data, verbose):
     """Run one scenario. Returns what is wrong."""
     with tempfile.TemporaryDirectory(prefix="labtest-") as folder:
         sim = Path(folder).resolve()
-        repo = prepare(sim)
+        repo, lab = prepare(sim), {}
         for number, run in enumerate(spec["runs"], 1):
             # The folder of a run is named after its second.
             if number > 1:
                 time.sleep(1)
             status, output, group = deploy(sim, repo, run, data["answers"])
             checked = check_killed if "kill" in run else check
-            problems = list(checked(sim, repo, run, data, status, group))
+            problems = list(checked(sim, repo, run, data, status, group, lab))
             if verbose:
                 print(output)
             if problems:

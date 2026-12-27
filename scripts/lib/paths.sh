@@ -63,5 +63,5 @@ make_work_dir() {
     survey_file="$work_dir/survey.json"         # the disks, before the installation
     confirmed_file="$work_dir/confirmed.json"   # what you confirmed, before the installation
     lab_secrets="$work_dir/secrets.json"        # the passwords, for Ansible
-    vault_password="$work_dir/vault-password"   # there once the vault is open
+    vault_password="$work_dir/vault-password"   # the one of the vault, once it is open
 }

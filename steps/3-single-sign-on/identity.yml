@@ -1,5 +1,6 @@
 # Install single sign-on: Keycloak and its database, in containers, then let
-# Proxmox VE use it. The other services do when they are installed. See README.md, beside this file.
+# Proxmox VE use it. The other services do when they are installed: see
+# common/tasks/sso-client.yml, and README.md, beside this file.
 #
 # Hosts: the identity virtual machine, and the lab host itself.
 #
@@ -11,10 +12,7 @@
 #   sso_password                its password
 #   keycloak_password           password of Keycloak's own administrator
 #   keycloak_database_password  password of its database
-#   grafana_client_secret       what Grafana shows to Keycloak
 #   proxmox_client_secret       what Proxmox VE shows to Keycloak
-#   keystone_client_secret      what OpenStack shows to Keycloak
-#   kubernetes_client_secret    what Kubernetes' web interface shows to Keycloak
 #   lab_host_address             the lab host's address on the local network
 #   proxmox_port                port of Proxmox VE's web interface
 
@@ -69,12 +67,11 @@
 
     - name: Configure the containers
       ansible.builtin.template:
-        src: "{{ item }}"
-        dest: "{{ identity_dir }}/{{ item }}"
+        src: compose.yml
+        dest: "{{ identity_dir }}/compose.yml"
         variable_start_string: "[["
         variable_end_string: "]]"
         mode: "0644"
-      loop: [compose.yml, setup.sh]
       register: configuration
 
     - name: Give the containers their passwords
@@ -89,11 +86,6 @@
           content: |
             KC_DB_PASSWORD={{ keycloak_database_password }}
             KC_BOOTSTRAP_ADMIN_PASSWORD={{ keycloak_password }}
-            LAB_USER_PASSWORD={{ sso_password }}
-            LAB_GRAFANA_SECRET={{ grafana_client_secret }}
-            LAB_PROXMOX_SECRET={{ proxmox_client_secret }}
-            LAB_KEYSTONE_SECRET={{ keystone_client_secret }}
-            LAB_KUBERNETES_SECRET={{ kubernetes_client_secret }}
       register: secrets_files
       no_log: true
 
@@ -137,9 +129,47 @@
         watch_stall: 180
         watch_limit: 900
 
-    - name: Set up the groups, the services and the administrator
-      ansible.builtin.shell: cd {{ identity_dir }} && docker compose exec -T keycloak bash -c "$(cat setup.sh)"
-      changed_when: false
+    - name: Set up the groups and the administrator
+      ansible.builtin.include_tasks: "{{ common }}/tasks/keycloak.yml"
+      vars:
+        keycloak_what: the realm {{ sso_realm }}
+        keycloak_secret: "{{ sso_password }}"
+        keycloak_input: "{{ {'type': 'password', 'temporary': false, 'value': sso_password} | to_json }}"
+        keycloak_commands: |
+          kc get "realms/$realm" >/dev/null 2>&1 || { kc create realms -s realm="$realm" -s enabled=true; echo created; }
+          # It is reachable from the local network: slow down who guesses passwords, those
+          # of Keycloak's own administrator too.
+          kc update realms/master -s bruteForceProtected=true
+          kc update "realms/$realm" -s displayName=nexus-opc-lab -s bruteForceProtected=true
+
+          group_id() {
+              values groups -r "$realm" -q search="$1" -q exact=true --fields id
+          }
+          for group in {{ sso_groups.admins }} {{ sso_groups.viewers }}; do
+              [ -n "$(group_id "$group")" ] || kc create groups -r "$realm" -s name="$group"
+          done
+          # The administrators also manage the accounts, in this realm only.
+          kc add-roles -r "$realm" --gname {{ sso_groups.admins }} --cclientid realm-management --rolename realm-admin
+
+          # The administrator of the lab. Its password is only set once: you may change it.
+          user_id() {
+              values users -r "$realm" -q username={{ sso_user }} -q exact=true --fields id
+          }
+          [ -n "$(user_id)" ] || kc create users -r "$realm" -s username={{ sso_user }} -s enabled=true \
+              -s email={{ sso_email }} -s emailVerified=true -s firstName=Lab -s lastName=Administrator
+          user="$(user_id)"
+          if [ -z "$(values "users/$user/credentials" -r "$realm" --fields id)" ]; then
+              printf '%s\n' "$input" | kc update "users/$user/reset-password" -r "$realm" -f -
+          fi
+          group="$(group_id {{ sso_groups.admins }})"
+          kc update "users/$user/groups/$group" -r "$realm" -s realm="$realm" -s userId="$user" -s groupId="$group" -n
+
+    - name: Create Proxmox VE's client
+      ansible.builtin.include_tasks: "{{ common }}/tasks/sso-client.yml"
+      vars:
+        sso_client: "{{ proxmox_client }}"
+        sso_client_secret: "{{ proxmox_client_secret }}"
+        sso_client_pages: ["{{ proxmox_url }}", "{{ proxmox_url }}/*"]
 
     - name: Read Keycloak's certificate
       ansible.builtin.slurp:
@@ -187,6 +217,8 @@
       register: realms
       changed_when: false
 
+    # pveum takes the secret as an argument: the list of processes of the lab host
+    # shows it for a moment.
     - name: Add single sign-on to the realms of Proxmox VE
       ansible.builtin.command:
         argv: "{{ ['pveum', 'realm', 'add', sso_id, '--type', 'openid', '--username-claim', 'username'] + settings }}"
@@ -195,7 +227,7 @@
           - --issuer-url
           - "{{ sso_issuer }}"
           - --client-id
-          - proxmox
+          - "{{ proxmox_client }}"
           - --client-key
           - "{{ proxmox_client_secret }}"
           - --scopes

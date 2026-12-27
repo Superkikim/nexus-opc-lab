@@ -115,6 +115,13 @@
         mode: "0644"
       register: sso_trust
 
+    - name: Create Grafana's client in single sign-on
+      ansible.builtin.include_tasks: "{{ common }}/tasks/sso-client.yml"
+      vars:
+        sso_client: "{{ grafana_client }}"
+        sso_client_secret: "{{ grafana_client_secret }}"
+        sso_client_pages: ["{{ grafana_url }}/login/generic_oauth", "{{ grafana_url }}/login"]
+
     - name: Give the containers their passwords
       ansible.builtin.copy:
         dest: "{{ monitoring_dir }}/{{ item.dest }}"

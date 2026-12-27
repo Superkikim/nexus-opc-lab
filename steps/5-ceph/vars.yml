@@ -7,3 +7,6 @@ cephadm_sha256: 4cc603527d44ad8e753e1ed8a8e65cdcc05584fed74d1407425e0ae17ae13f55
 # The storage class of what does not choose one, and of what is not a volume. The
 # classes are ceph_classes, in common/vars.yml.
 default_class: standard
+
+# Where Ceph's web interface speaks SAML with Keycloak.
+ceph_saml_url: "{{ ceph_url }}/auth/saml2"

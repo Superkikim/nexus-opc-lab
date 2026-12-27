@@ -1,0 +1,34 @@
+# Set up something in Keycloak, with its own command line, in its container on the
+# single sign-on virtual machine. Any play can include it, if it loads the vars.yml
+# of single sign-on.
+#
+# Variables:
+#   identity_vm        name of the single sign-on virtual machine
+#   keycloak_what      what is set up, in a few words
+#   keycloak_commands  how: see templates/keycloak.sh.j2
+#   keycloak_input     what the commands read, with the secrets: only this way are
+#                      they out of the list of processes
+#   keycloak_secret    the secret in it, to keep out of the error
+
+- name: Set up {{ keycloak_what }} in Keycloak
+  ansible.builtin.command:
+    argv: [docker, compose, exec, -T, keycloak, bash, -c, "{{ lookup('template', common ~ '/templates/keycloak.sh.j2') }}"]
+    chdir: "{{ identity_dir }}"
+    stdin: "{{ keycloak_input }}"
+  delegate_to: "{{ identity_vm }}"
+  run_once: true
+  become: true
+  register: keycloak_result
+  changed_when: "'created' in keycloak_result.stdout_lines | default([])"
+  failed_when: false
+  no_log: true
+
+# The task above hides everything, its error too.
+- name: Check that Keycloak accepted {{ keycloak_what }}
+  ansible.builtin.assert:
+    that: keycloak_result.rc | default(1) == 0
+    fail_msg: "Keycloak, {{ keycloak_what }}: {{ said | regex_replace('(?m)^Logging into .*\\n', '') | replace(keycloak_secret, '***') }}"
+    quiet: true
+  vars:
+    said: "{{ keycloak_result.stderr | default('') or keycloak_result.msg | default('no error given') }}"
+  run_once: true

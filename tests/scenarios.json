@@ -9,12 +9,20 @@
                  "vms-disks.yml", "vms-power.yml", "vms-boot.yml", "vms.yml", "identity.yml", "monitoring.yml", "ceph.yml",
                  "openstack.yml", "kubernetes-project.yml", "kubernetes.yml", "lan-access.yml"]
   },
-  "passwords": ["sso_password", "proxmox_password", "openstack_password", "grafana_password", "ceph_password",
-                "keycloak_password", "root_password", "keycloak_database_password", "grafana_client_secret",
-                "proxmox_client_secret", "keystone_client_secret", "kubernetes_client_secret",
-                "kubernetes_openstack_password", "push_password", "grafana_metrics_password"],
-  "files": ["SSH key of the lab", "OpenStack's command line", "OpenTofu's access to Proxmox VE",
-            "Kubernetes' administrator", "Kubernetes' access to OpenStack", "USB key and live system (nexus-seed)"],
+  "steps": [
+    {"files": ["USB key and live system (nexus-seed)"]},
+    {"passwords": ["proxmox_password", "root_password"], "files": ["SSH key of the lab"], "pages": ["proxmox"]},
+    {"files": ["OpenTofu's access to Proxmox VE"]},
+    {"passwords": ["sso_password", "keycloak_password", "keycloak_database_password", "proxmox_client_secret"],
+     "pages": ["keycloak"]},
+    {"passwords": ["grafana_password", "grafana_client_secret", "push_password", "grafana_metrics_password"],
+     "pages": ["grafana"]},
+    {"passwords": ["ceph_password"], "pages": ["ceph"]},
+    {"passwords": ["openstack_password", "keystone_client_secret"], "files": ["OpenStack's command line"],
+     "pages": ["openstack"]},
+    {"passwords": ["kubernetes_client_secret", "kubernetes_openstack_password"],
+     "files": ["Kubernetes' administrator", "Kubernetes' access to OpenStack"], "pages": ["kubernetes"]}
+  ],
   "answers": {
     "install": ["to continue, Ctrl-C to stop >", ""],
     "erase": ["Type ERASE to continue >", "ERASE"],
@@ -24,7 +32,9 @@
     "Ctrl-C": ["1, 2 or 3, Enter for 1 >", "\u0003"],
     "Ctrl-C at install": ["to continue, Ctrl-C to stop >", "\u0003"],
     "refuse": ["Type ERASE to continue >", "no"],
-    "restart": ["to do it yourself >", ""]
+    "restart": ["to do it yourself >", ""],
+    "vault password": ["Password of the vault >", "the password its owner chose"],
+    "wrong password": ["Password of the vault >", "not that one"]
   },
   "scenarios": [
     {"name": "a lab installed from nothing, then continued",
@@ -46,6 +56,23 @@
      "runs": [
        {"answers": ["install", "erase"], "interrupt": "openstack.yml", "status": 130, "result": "INTERRUPTED",
         "playbooks": "install", "until": "openstack.yml", "done": 5},
+       {"answers": ["continue"], "status": 0, "result": "SUCCESS", "playbooks": "continue"}]},
+    {"name": "the vault used during a run, its password changed, then no terminal to ask for it",
+     "runs": [
+       {"answers": ["install", "erase", "wrong password", "vault password"], "owner": {"during": "ceph.yml", "does": ["entry", "password"]},
+        "status": 0, "result": "SUCCESS", "playbooks": "install"},
+       {"answers": ["continue", "vault password"], "status": 0, "result": "SUCCESS", "playbooks": "continue"},
+       {"answers": [], "terminal": false, "status": 1, "result": "FAILED", "playbooks": "none"}]},
+    {"name": "three wrong passwords of the vault, then continued",
+     "runs": [
+       {"answers": ["install", "erase", "wrong password", "wrong password", "wrong password"],
+        "owner": {"during": "monitoring.yml", "does": ["password"]}, "status": 1, "result": "FAILED",
+        "playbooks": "install", "until": "monitoring.yml", "done": 3},
+       {"answers": ["continue", "vault password"], "status": 0, "result": "SUCCESS", "playbooks": "continue"}]},
+    {"name": "an entry added to the vault, then a failure in OpenStack, then continued",
+     "runs": [
+       {"answers": ["install", "erase"], "owner": {"during": "identity.yml", "does": ["entry"]}, "fail": "openstack.yml",
+        "status": 2, "result": "FAILED", "playbooks": "install", "until": "openstack.yml", "done": 5},
        {"answers": ["continue"], "status": 0, "result": "SUCCESS", "playbooks": "continue"}]},
     {"name": "an installed lab, redeployed from scratch",
      "runs": [

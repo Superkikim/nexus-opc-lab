@@ -10,7 +10,7 @@ restart_on_key() {
     local found device size label
     if found="$("$usb_key" find "$lab_ssh" "$ADMIN_USER" "$installed_address" "$usb_keys_dir")"; then
         read -r device size label <<<"$found"
-        scripts/ask restart "$device" "$size" "$label" "$work_dir/restart" || die "no choice made."
+        ask "no choice made." restart "$device" "$size" "$label" "$work_dir/restart"
         if [ "$(cat "$work_dir/restart")" = yes ]; then
             restart_lab_host "$device"
         fi
@@ -60,7 +60,7 @@ printf 'Checking the lab host...\n'
 "$step_folder/files/lab-host-report" "$approved_file" "$seed_ssh" "$DATA_DIR/lab-host-report.md" "$SSD_GB" "$MIN_SSD_GB" "$MIN_HDDS"
 
 # The last chance to read the report: installing Debian erases the disks.
-scripts/ask install || die "not confirmed."
+ask "not confirmed." install
 playbook_as "$seed_ssh" "$SEED_USER" confirm.yml
 # An address: a lab was installed.
 previous_lab=""
@@ -68,7 +68,7 @@ if [ -f "$address_file" ]; then
     previous_lab=previous-lab
 fi
 # shellcheck disable=SC2086 # no argument if it is empty
-scripts/ask disks "$survey_file" "$confirmed_file" $previous_lab || die "not confirmed."
+ask "not confirmed." disks "$survey_file" "$confirmed_file" $previous_lab
 if [ -n "$previous_lab" ]; then
     forget_lab
 fi

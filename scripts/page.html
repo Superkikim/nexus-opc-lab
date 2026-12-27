@@ -378,7 +378,7 @@ function card(page) {
   }
   const list = el("dl", "", "", el("dt", "", "Address"), el("dd", "", page.url));
   for (const account of page.accounts) {
-    list.append(el("dt", "", account.label), el("dd", "", "", el("b", "", account.user), " · in the vault: " + account.entry));
+    list.append(el("dt", "", account.label), el("dd", "", "", el("b", "", account.user), " · in the vault: " + account.entry + (account.note ? " · " + account.note : "")));
   }
   return attributes(el("a", "card", "", title, el("p", "", page.what), list, el("p", "opens", "Open ↗")),
     { href: page.url, target: "_blank", rel: "noopener" });

@@ -71,6 +71,7 @@ Proxmox VE is not updated automatically: choose when, in its web interface or wi
 ### Keycloak
 
 - It slows down who guesses passwords. Its database only answers Keycloak.
+- Each service has its own *client* there, with its own secret: what it shows to ask who signs in. A client only sends browsers back to the pages of its service. It is created by the step that installs the service, so Keycloak only knows the services that exist.
 - `labadmin` administers the accounts of the lab, the realm `lab`. Another account, `admin`, administers Keycloak itself, on the page `/admin/`, which is reachable like the rest. Its password is in the vault.
 - Browsers reach Keycloak on the lab host's address, port 7143. The lab's servers call it on its own address inside the lab. Its certificate covers both. Proxmox VE accepts only the first one: a rule on the lab host passes its calls on to Keycloak.
 - OpenStack and Proxmox VE trust its certificate, which `./deploy` gives them.
@@ -98,11 +99,13 @@ Its web interface and API are encrypted.
 
 ### The installation
 
-Ansible and Kolla-Ansible do not copy what their tasks receive, passwords included, to the servers' logs. Only root can read the installation logs on the servers.
+Each step only receives the passwords of the steps up to its own. Ansible and Kolla-Ansible do not copy what their tasks receive, passwords included, to the servers' logs. Only root can read the installation logs on the servers.
 
 ## Passwords and keys
 
-Those you may need are in [the vault](workflow.md#passwords-and-keys), in the [data directory](workflow.md#where-your-data-goes) on your computer. The passwords that OpenStack's services use between themselves stay on `controller`. Some keys and access files are also there as plain files, because `ssh`, `openstack` and `./deploy` use them. To protect them, keep this directory on an encrypted disk.
+Those you may need are in [the vault](workflow.md#passwords-and-keys), which fills step by step, in the [data directory](workflow.md#where-your-data-goes) on your computer. The passwords that OpenStack's services use between themselves stay on `controller`. Some keys and access files are also there as plain files, because `ssh`, `openstack` and `./deploy` use them. To protect them, keep this directory on an encrypted disk.
+
+The password of the vault is in a plain file too, `secrets.json`, until you change it. During a run, `./deploy` keeps it and the passwords in a temporary folder that only you can read, and removes it at the end.
 
 ## The limits
 

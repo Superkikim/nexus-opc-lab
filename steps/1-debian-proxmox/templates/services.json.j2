@@ -1,0 +1,15 @@
+{# Not the inner addresses of the pages: the virtual machines do not exist yet. #}
+{
+    "lab_host": {{ lab_host_address | to_json }},
+    "vault": {{ vault_file | to_json }},
+    "sso_user": {{ sso_user | to_json }},
+    "pages": [
+{% for page in web_pages %}
+        {
+{% for field in ["id", "title", "what", "icon", "lan_port", "path", "user", "password", "user_note", "sso_note"] if field in page %}
+            "{{ field }}": {{ page[field] | to_json }}{{ "" if loop.last else "," }}
+{% endfor %}
+        }{{ "" if loop.last else "," }}
+{% endfor %}
+    ]
+}

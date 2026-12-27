@@ -1,9 +1,15 @@
 # Install Proxmox VE on Debian. See README.md, beside this file.
 #
 # Variables:
-#   log           log of the long tasks
-#   proxmox_port  port of the web interface
-#   restart_mark  file made on the lab host when it restarts
+#   log               log of the long tasks
+#   proxmox_port      port of the web interface
+#   restart_mark      file made on the lab host when it restarts
+#   lab_host_address  the lab host's address on the local network
+#   services_file     local file where to save the web pages of the lab
+#   vault_file        the lab's vault, for that file
+#   admin_user        the administration account
+#   sso_user          the administrator of single sign-on
+#   ceph_port         port of Ceph's web interface
 
 - name: Install Proxmox VE
   hosts: all
@@ -12,6 +18,18 @@
   vars_files: [../../common/vars.yml, vars.yml]
 
   tasks:
+    # The lab host has its final address. scripts/vault completes this file when
+    # the pages exist, and the live page, the final report and the page of the run
+    # show it.
+    - name: Save the web pages of the lab
+      ansible.builtin.template:
+        src: services.json.j2
+        dest: "{{ services_file }}"
+        mode: "0600"
+      delegate_to: localhost
+      connection: local
+      become: false
+
     - name: Look for Proxmox VE
       ansible.builtin.command:
         argv: [dpkg-query, -W, -f, "${Status}", proxmox-ve]

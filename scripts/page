@@ -169,9 +169,10 @@ def pages_of(services, declared, listed, sso_user, result):
     for page in services.get("pages") or []:
         number = next((step["number"] for step in declared if page.get("id") in step.get("pages", [])), None)
         own = {"user": page.get("user", ""),
-               "entry": page.get("entry") or passwords.get(page.get("password"), {}).get("title") or page.get("password", "")}
+               "entry": page.get("entry") or passwords.get(page.get("password"), {}).get("title") or page.get("password", ""),
+               "note": page.get("user_note", "")}
         if top[0] in usable and sso_user and own["user"] != sso_user:
-            accounts = [dict(user=sso_user, entry=top[1], label="Sign in as"), dict(own, label="If single sign-on is down")]
+            accounts = [dict(user=sso_user, entry=top[1], note=page.get("sso_note", ""), label="Sign in as"), dict(own, label="If single sign-on is down")]
         else:
             accounts = [dict(own, label="Sign in as")]
         url = ""

@@ -12,9 +12,9 @@ postgres_version: 18.7-alpine
 sso_groups: { admins: lab-admins, viewers: lab-viewers }
 sso_email: "{{ sso_user }}@lab.internal"
 
-# The name of single sign-on in the services: Proxmox VE's realm, which ends the
-# names of its groups there, and OpenStack's domain.
-sso_id: sso
+# Proxmox VE's client in Keycloak. The other services create theirs when they are
+# installed: see common/tasks/sso-client.yml.
+proxmox_client: proxmox
 
 # Keycloak's metrics, on its virtual machine.
 keycloak_management_port: 9000

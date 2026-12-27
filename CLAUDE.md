@@ -14,10 +14,10 @@ A playbook lists in `vars_files` the `vars.yml` files it reads, and no other.
 
 A service added to `./deploy` (Kubernetes, GitLab, a database console...) is not finished until it uses single sign-on:
 
-- it has its own client in Keycloak, in [`steps/3-single-sign-on/templates/setup.sh`](steps/3-single-sign-on/templates/setup.sh), with its secret in the vault
+- its step creates its own client in Keycloak, before the service needs it, with the shared tasks [`common/tasks/sso-client.yml`](common/tasks/sso-client.yml); the client's secret is one of the `passwords` of the step
 - the groups `lab-admins` and `lab-viewers` give its rights
 - it keeps a local administrator, for the day Keycloak is down
-- if it has a web page, it is in `web_pages`, in [`common/vars.yml`](common/vars.yml)
+- if it has a web page, it is in `web_pages`, in [`common/vars.yml`](common/vars.yml), and in the `pages` of its step
 - its step comes after single sign-on in `deploy`
 - [steps/3-single-sign-on/README.md](steps/3-single-sign-on/README.md) says how to sign in to it
 
@@ -27,7 +27,14 @@ What a step installs is watched before the step ends: its metrics, its pages and
 
 ## Every secret goes into the vault
 
-A new password or secret is one more line of `PASSWORDS` in [`scripts/vault`](scripts/vault); a new key or access file, one of `KEPT_FILES`. Nothing else keeps a password in the data directory. The vault does not depend on single sign-on: it serves when Keycloak is down.
+A new password or secret is one more line of `passwords` in the `step.yml` of the step that brings it; a new key or access file, one of `files`. [`scripts/vault`](scripts/vault) reads them:
+
+- when a step starts, its passwords are made and written in the vault, then given to Ansible, with those of the steps before
+- when it ends, its files and the addresses of its pages are added
+
+So a step only has the secrets of the steps up to its own. Nothing else keeps a password in the data directory. The vault does not depend on single sign-on: it serves when Keycloak is down.
+
+A secret is not an argument of a command, where the list of processes shows it: it goes through the standard input or the environment. An exception is explained by a comment there. A task that handles one has `no_log`, and a task after it says why it failed, without the secret.
 
 ## Every wait can be followed
 

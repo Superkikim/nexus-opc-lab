@@ -28,32 +28,20 @@ import sys
 import termios
 from pathlib import Path
 
+from frame import BOLD, CYAN, RED, WIDTH, frame, prompt, style
 from lablog import record
-
-WIDTH = 72
-BOLD, RED, CYAN = "1", "31", "36"
-
-
-def style(text, *codes):
-    if not sys.stdout.isatty() or os.environ.get("NO_COLOR"):
-        return text
-    return "\033[%sm%s\033[0m" % (";".join(codes), text)
 
 
 def ask(color, title, lines, expected, summary):
     """Show a question in its frame, and return what is typed after '>'. The
     summary says in a few words what is asked, for who does not see the terminal."""
-    rule = style("━" * WIDTH, BOLD, color)
-    print("\n%s\n %s\n" % (rule, style(title, BOLD, color)))
-    for line in lines:
-        print(" " + line)
-    print(rule)
+    print(frame(color, title, lines))
     record("ask", message=summary)
     # What was typed before the question does not answer it.
     if sys.stdin.isatty():
         termios.tcflush(sys.stdin, termios.TCIFLUSH)
     try:
-        return input(" %s %s " % (expected, style(">", BOLD, color)))
+        return input(prompt(color, expected))
     except EOFError:
         sys.exit("\nNot confirmed. Nothing was erased.")
 

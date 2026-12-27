@@ -245,6 +245,10 @@ Keycloak is that place: it holds the accounts, and says who signs in. Each accou
 
 **The price:** Ceph does not read the groups. Each person also needs an account there. You can find how to create it in the [“Add a person” section of Single sign-on](../steps/3-single-sign-on/README.md#add-a-person).
 
+### Why does each service bring its own client?
+
+Keycloak answers a service only if it knows it: this is a *client*, with its secret and the addresses of its pages. The step that installs a service creates its client. The step of Keycloak then knows nothing of the services to come, and a new service adds itself without changing it.
+
 ### Why does it have its own virtual machine?
 
 If it shared the one of the monitoring, a disk full of logs would block every login. The accounts are also safer away from a machine that receives data from every server. There is one Keycloak, without a spare: it is a lab.
@@ -266,6 +270,12 @@ The installation makes many passwords and keys. It puts those you may need in on
 **The price:** the vault does not protect everything. Some keys are also plain files next to it, for the commands that use them. Whoever has that folder controls the lab.
 
 You can find what the vault holds in the [“Passwords and keys” section of Workflow](workflow.md#passwords-and-keys).
+
+### Why does the vault fill step by step?
+
+An entry then means that its service is installed, or being installed. A step only receives the passwords of the steps up to its own: if one is missing, the step needs something that comes later, and it shows at once.
+
+A password is written in the vault, and read back from it, before a service gets it. If the installation stops in between, no service has a password that nobody knows.
 
 ### Why `opc`, and not root?
 

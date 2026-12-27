@@ -68,7 +68,7 @@ choose_what_to_do() {
             # The names of the USB keys, as your authenticator app shows them.
             keys="$(for file in "$usb_keys_dir"/*.json; do [ ! -f "$file" ] || basename "$file" .json; done)"
             # shellcheck disable=SC2086 # one argument for each key
-            scripts/ask lab "$(cat "$address_file")" "${state:-unreachable}" "$work_dir/choice" $keys || die "no choice made."
+            ask "no choice made." lab "$(cat "$address_file")" "${state:-unreachable}" "$work_dir/choice" $keys
             choice="$(cat "$work_dir/choice")"
         fi
         case "$choice" in

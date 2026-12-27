@@ -16,6 +16,9 @@ openstack_clouds: "{{ openstack_dir }}/clouds.yaml"
 # OpenStack's name in clouds.yaml, for the openstack command and the exporter.
 cloud_name: lab
 
+# Its client in Keycloak, for Keystone.
+keystone_client: keystone
+
 # The image of the instances, in OpenStack: the system of the virtual machines
 # (debian_image).
 openstack_image: debian
