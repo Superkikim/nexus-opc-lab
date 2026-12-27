@@ -1,0 +1,4 @@
+# Written by nexus-opc-lab. Ceph's web page.
+{% set page = web_pages | selectattr('id', 'equalto', 'ceph') | first %}
+- targets: ["https://[[ page.address ]]:[[ page.port ]]/"]
+  labels: { service: "[[ page.title ]]", group: web }

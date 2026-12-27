@@ -4,9 +4,6 @@
 ceph_version: 20.2.5
 cephadm_sha256: 4cc603527d44ad8e753e1ed8a8e65cdcc05584fed74d1407425e0ae17ae13f55
 
-# Ceph's storage classes: their disks, and the number of copies. The default one
-# is also used for what is not a volume.
-ceph_classes:
-  fast: { disks: ssd, copies: 2 }
-  standard: { disks: hdd, copies: 3 }
+# The storage class of what does not choose one, and of what is not a volume. The
+# classes are ceph_classes, in common/vars.yml.
 default_class: standard

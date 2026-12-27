@@ -7,6 +7,7 @@
 #   ceph_password  password of Ceph's web interface
 #   identity_vm    name of the single sign-on virtual machine
 #   sso_user       the administrator of single sign-on
+#   monitoring_vm  name of the monitoring virtual machine
 #   lab_host_address  the lab host's address on the local network
 
 - name: Install Ceph
@@ -406,3 +407,53 @@
       register: ceph_user
       changed_when: "'changed' in ceph_user.stdout"
       run_once: true
+
+- name: Watch Ceph
+  hosts: all[0]
+  gather_facts: false
+  become: true
+  vars_files: [../../common/vars.yml, ../4-monitoring/vars.yml, vars.yml]
+
+  vars:
+    ceph_folder: "{{ monitoring_dir }}/grafana/dashboards/Ceph"
+    # A bug of Ceph's "Host Overview" dashboard: in two queries, "hostname" is
+    # among the filters instead of at the end, and Grafana shows a parse error.
+    # https://bugzilla.redhat.com/show_bug.cgi?id=2380071
+    ceph_bug: '\{hostname, (cluster=~\\"\$cluster\|\\", )\}\)'
+    ceph_fix: '{\1}, hostname)'
+
+  tasks:
+    - name: Read Ceph's own dashboards
+      ansible.builtin.command: cephadm shell -- cat /etc/grafana/dashboards/ceph-dashboard/{{ item }}.json
+      loop: [ceph-cluster-advanced, hosts-overview, host-details, osds-overview, osd-device-details, pool-overview, pool-detail]
+      register: ceph_dashboards
+      changed_when: false
+
+    - name: Create their folder in Grafana
+      ansible.builtin.file:
+        path: "{{ ceph_folder }}"
+        state: directory
+        mode: "0755"
+      delegate_to: "{{ monitoring_vm }}"
+
+    - name: Install Ceph's dashboards
+      ansible.builtin.copy:
+        dest: "{{ ceph_folder }}/{{ item.item }}.json"
+        content: "{{ item.stdout | regex_replace(ceph_bug, ceph_fix) }}\n"
+        mode: "0644"
+      loop: "{{ ceph_dashboards.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      delegate_to: "{{ monitoring_vm }}"
+
+    # Only the broken lines are replaced: once Ceph fixes them, nothing is.
+    - name: Check that Ceph's dashboards still need their correction
+      ansible.builtin.debug:
+        msg: Ceph fixed its dashboard. Remove ceph_bug and ceph_fix from ceph.yml.
+      when: ceph_dashboards.results | map(attribute='stdout') | select('search', ceph_bug) | length == 0
+
+    - name: Add Ceph to the monitoring
+      ansible.builtin.include_tasks: "{{ common }}/tasks/monitor.yml"
+      vars:
+        monitor_layer: ceph
+        monitor_folder: "{{ playbook_dir }}/monitoring"

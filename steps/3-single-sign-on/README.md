@@ -6,7 +6,7 @@
 
 Proxmox VE, Ceph, OpenStack, Kubernetes and Grafana each have a web page, and each could have its own accounts and passwords. With *single sign-on*, one service holds the accounts of people, and the others ask it who you are. Here, this service is Keycloak.
 
-It is installed before Ceph, OpenStack, the monitoring and Kubernetes: each one is set up for it when it is installed.
+It is installed before the monitoring, Ceph, OpenStack and Kubernetes: each one is set up for it when it is installed.
 
 You can find why the lab uses Keycloak in the [“Single sign-on” section of Decisions](../../docs/decisions.md#single-sign-on).
 

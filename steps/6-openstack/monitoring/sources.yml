@@ -1,0 +1,17 @@
+# Written by nexus-opc-lab. The metrics of OpenStack.
+
+scrape_configs:
+  # From the container of exporter.yml.
+  - job_name: openstack
+    scrape_interval: 1m
+    scrape_timeout: 30s
+    static_configs:
+      - targets: [openstack-exporter:9180]
+
+  # OpenStack's database and queue: Kolla-Ansible's exporter, and RabbitMQ itself.
+  - job_name: mariadb
+    static_configs:
+      - targets: ["[[ vms[controller_vm].address ]]:[[ openstack_ports.database_metrics ]]"]
+  - job_name: rabbitmq
+    static_configs:
+      - targets: ["[[ vms[controller_vm].address ]]:[[ openstack_ports.queue_metrics ]]"]

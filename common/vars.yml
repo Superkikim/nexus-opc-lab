@@ -31,6 +31,11 @@ vms: "{{ lookup('file', vms_file) | from_json }}"
 ceph_vms: "{{ vms | dict2items | selectattr('value.hdd') | sort(attribute='value.address') | map(attribute='key') | list }}"
 ceph_mgrs: "{{ ceph_vms[:2] }}"
 
+# Ceph's storage classes: their disks, and the number of copies.
+ceph_classes:
+  fast: { disks: ssd, copies: 2 }
+  standard: { disks: hdd, copies: 3 }
+
 # The lab turns on in this order, and off in the reverse one: each group needs
 # those above it. See docs/power.md.
 #   settle  seconds before starting the next group
@@ -197,6 +202,24 @@ kubernetes_nodes:
   k8s-worker1: { role: worker, address: "{{ kubernetes_prefix }}.21", flavor: large }
   k8s-worker2: { role: worker, address: "{{ kubernetes_prefix }}.22", flavor: large }
   k8s-worker3: { role: worker, address: "{{ kubernetes_prefix }}.23", flavor: large }
+
+# --- Dashboards ---------------------------------------------------------------
+
+# The dashboards of the layers, by their identifier in Grafana: the plan of the
+# lab and the problems lead to them. Each one comes with the step of its layer.
+# Those of Ceph are its own.
+grafana_dashboards:
+  ceph_cluster: dn13KBeTv
+  ceph_host: rtOg0AiWz
+  ceph_disks: lo02I1Aiz
+  ceph_pools: z99hzWtmk
+  openstack: lab-openstack
+  openstack_services: lab-openstack-services
+  kubernetes_cluster: lab-kubernetes-cluster
+  kubernetes_workloads: lab-kubernetes-workloads
+  keycloak: lab-keycloak
+  monitoring: lab-monitoring
+  endpoints: lab-endpoints
 
 # --- Installing ---------------------------------------------------------------
 

@@ -84,10 +84,25 @@ In the web interface, or with the `openstack` command:
    A load balancer is one address that shares the traffic between several servers. Octavia makes them with OVN too: a load balancer is made of network rules, not of a virtual machine. It handles TCP and UDP, not HTTP. Kubernetes uses it.
 
 3. Ansible creates what the instances need, and the groups of single sign-on, with their roles in the `admin` project. You can find these groups in the [“Add a person” section of Single sign-on](../3-single-sign-on/README.md#add-a-person).
+4. It adds OpenStack to the [monitoring](../4-monitoring/README.md), and waits until its metrics arrive.
 
 When the lab host shuts down, the instances shut down first. They start again with it. You can find the details on the [Power off and on page](../../docs/power.md).
 
 If you rebuild `compute`, the next `./deploy` installs OpenStack's services again: a full Kolla-Ansible run. Only the images of `compute` are downloaded again. You can find how to rebuild a virtual machine in the [“How it works” section of Virtual machines](../2-virtual-machines/README.md#how-it-works).
+
+### Its monitoring
+
+OpenStack does not give metrics by itself. It takes an *exporter*, a program that turns the state of another one into metrics:
+
+| What | Where its metrics come from |
+|---|---|
+| The cloud: instances, volumes, networks, images | The [OpenStack exporter](https://github.com/openstack-exporter/openstack-exporter), a container on the `monitoring` virtual machine. It asks OpenStack's APIs, as `admin` |
+| The database, MariaDB | An exporter on the controller, port 9104, which Kolla-Ansible installs |
+| The queue, RabbitMQ | RabbitMQ itself, on the controller, port 15692 |
+
+Kolla-Ansible's own Prometheus server is not installed: the lab has one.
+
+The logs of OpenStack's services are sent from the start of this step. If it fails, they are in Grafana, in *Drilldown > Logs*.
 
 ### The images are downloaded once
 

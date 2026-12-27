@@ -1,0 +1,4 @@
+# Written by nexus-opc-lab. Kubernetes' web page, behind the cluster's front door.
+{% set page = web_pages | selectattr('id', 'equalto', 'kubernetes') | first %}
+- targets: ["https://[[ page.address ]]:[[ page.port ]]/"]
+  labels: { service: "[[ page.title ]]", group: web }

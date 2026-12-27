@@ -1,0 +1,4 @@
+# Written by nexus-opc-lab. Single sign-on: what the services read.
+{% set page = web_pages | selectattr('id', 'equalto', 'keycloak') | first %}
+- targets: ["[[ sso_internal_issuer ]]/.well-known/openid-configuration"]
+  labels: { service: "[[ page.title ]]", group: web }

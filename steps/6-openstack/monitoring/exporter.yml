@@ -1,0 +1,35 @@
+# Written by nexus-opc-lab.
+
+name: openstack-exporter
+
+# That of the monitoring's containers: Prometheus reads the metrics there.
+networks:
+  default: { name: [[ monitoring_network ]], external: true }
+
+services:
+  # The metrics of OpenStack. lab-openstack-exporter starts it, once OpenStack
+  # answers: OpenStack starts after the monitoring (see docs/power.md).
+  openstack-exporter:
+    image: ghcr.io/openstack-exporter/openstack-exporter:[[ openstack_exporter_version ]]
+    # It also needs this to trust OpenStack's certificate, as it does not always
+    # use the one in its configuration.
+    environment:
+      SSL_CERT_FILE: "[[ exporter_ca ]]"
+    # It asks OpenStack on its address inside the lab: Keystone's public address is
+    # the lab host's, which the virtual machines cannot reach.
+    command:
+      - --endpoint-type=internal
+      - --disable-deprecated-metrics
+      # Its value changes at every read: new series each time.
+      - --disable-cinder-agent-uuid
+      # OpenStack does not have these here.
+      - --disable-metric=nova-security_groups
+      - --disable-metric=neutron-vpn_endpoint_groups
+      - --disable-metric=neutron-vpn_ike_policies
+      - --disable-metric=neutron-vpn_ipsec_policies
+      - --disable-metric=neutron-vpn_services
+      - --disable-metric=neutron-vpn_siteconnections
+      - [[ cloud_name ]]
+    user: "[[ exporter_uid ]]"
+    volumes: ["./access:[[ exporter_ca | dirname ]]:ro"]
+    restart: "no"

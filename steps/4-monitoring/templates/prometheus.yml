@@ -4,7 +4,7 @@ global:
   scrape_interval: [[ metrics_interval ]]
   evaluation_interval: 15s
 
-rule_files: [rules.yml]
+rule_files: [rules/*.yml]
 
 # What is sent may arrive late.
 storage:
@@ -15,58 +15,17 @@ storage:
 otlp:
   translation_strategy: UnderscoreEscapingWithoutSuffixes
 
+# What each layer brings, in a file of its name: see common's tasks/monitor.yml.
+scrape_config_files: [sources/*.yml]
+
 # The servers send their own metrics: see config.alloy.
 scrape_configs:
-  # The cluster, then the details of each disk. Ceph's dashboards need "cluster".
-  - job_name: ceph
-    honor_labels: true
-    static_configs:
-      - targets:
-{% for name in ceph_mgrs %}
-          - [[ vms[name].address ]]:9283
-{% endfor %}
-{% for name in ceph_vms %}
-          - [[ vms[name].address ]]:9926
-{% endfor %}
-        labels: { cluster: [[ metrics_cluster ]] }
-
-  - job_name: openstack
-    scrape_interval: 1m
-    scrape_timeout: 30s
-    static_configs:
-      - targets: [openstack-exporter:9180]
-
-  # OpenStack's database and queue: Kolla-Ansible's exporter, and RabbitMQ itself.
-  - job_name: mariadb
-    static_configs:
-      - targets: ["[[ vms[controller_vm].address ]]:[[ openstack_ports.database_metrics ]]"]
-  - job_name: rabbitmq
-    static_configs:
-      - targets: ["[[ vms[controller_vm].address ]]:[[ openstack_ports.queue_metrics ]]"]
-
-  # The monitoring watches itself.
-  - job_name: prometheus
-    static_configs: [{ targets: ["localhost:[[ prometheus_port ]]"] }]
-  - job_name: loki
-    static_configs: [{ targets: ["loki:[[ loki_port ]]"] }]
-  # Inside the containers' network: its certificate is for the lab's address.
-  - job_name: grafana
-    scheme: https
-    tls_config: { insecure_skip_verify: true }
-    basic_auth: { username: prometheus, password_file: grafana-password }
-    static_configs: [{ targets: ["grafana:3000"] }]
-
-  - job_name: keycloak
-    scheme: https
-    tls_config: { ca_file: /etc/sso.pem }
-    static_configs: [{ targets: ["[[ vms[identity_vm].address ]]:[[ keycloak_management_port ]]"] }]
-
-  # The pages and APIs: see tasks/probes.yml.
+  # The pages and APIs: the blackbox exporter asks them.
   - job_name: probe
-    scrape_interval: 1m
+    scrape_interval: 30s
     metrics_path: /probe
     params: { module: [https] }
-    file_sd_configs: [{ files: [probes.yml] }]
+    file_sd_configs: [{ files: [probes/*.yml] }]
     relabel_configs:
       - { source_labels: [__address__], target_label: __param_target }
       - { source_labels: [__param_target], target_label: instance }

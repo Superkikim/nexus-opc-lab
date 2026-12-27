@@ -12,6 +12,7 @@
 #   controller_vm       name of the controller
 #   compute_vm          name of the compute node
 #   identity_vm         name of the single sign-on virtual machine
+#   monitoring_vm       name of the monitoring virtual machine
 #   keystone_client_secret  what OpenStack shows to single sign-on
 #   lab_host_address     the lab host's address on the local network
 
@@ -21,9 +22,16 @@
   hosts: "{{ controller_vm }}:{{ compute_vm }}"
   gather_facts: false
   become: true
-  vars_files: [../../common/vars.yml, vars.yml]
+  vars_files: [../../common/vars.yml, ../4-monitoring/vars.yml, vars.yml]
 
   tasks:
+    # First: if the installation fails, its logs are in Grafana.
+    - name: Send OpenStack's logs to the monitoring
+      ansible.builtin.include_tasks: "{{ common }}/tasks/agent.yml"
+      vars:
+        agent_parts:
+          openstack: "{{ lookup('file', 'monitoring/logs.alloy') }}\n"
+
     # OpenTofu chose the addresses of the virtual machines: see main.tf of the virtual machines' opentofu folder.
     # Addresses compare like version numbers.
     - name: Check that the virtual machines leave OpenStack its addresses
@@ -587,3 +595,82 @@
       delegate_to: localhost
       connection: local
       become: false
+
+- name: Watch OpenStack
+  hosts: "{{ controller_vm }}"
+  gather_facts: false
+  become: true
+  vars_files: [../../common/vars.yml, ../4-monitoring/vars.yml, vars.yml]
+
+  vars:
+    # The user in the exporter's container, and OpenStack's certificate as it sees it.
+    exporter_uid: "65534"
+    exporter_ca: /etc/openstack/ca.pem
+
+  tasks:
+    # It asks OpenStack for its metrics. It runs beside the monitoring, which stays
+    # up when OpenStack is not: its service waits until OpenStack answers.
+    - name: Install the exporter of OpenStack
+      delegate_to: "{{ monitoring_vm }}"
+      block:
+        - name: Create the folders of the exporter
+          ansible.builtin.file:
+            path: "{{ exporter_dir }}/access"
+            state: directory
+            mode: "0755"
+
+        - name: Give it access to OpenStack
+          ansible.builtin.copy:
+            dest: "{{ exporter_dir }}/access/{{ item.dest }}"
+            content: "{{ item.content }}"
+            owner: "{{ exporter_uid }}"
+            mode: "0600"
+          loop:
+            - { dest: clouds.yaml, content: "{{ clouds | to_nice_yaml }}" }
+            - { dest: ca.pem, content: "{{ lookup('file', openstack_ca) }}\n" }
+          vars:
+            clouds: "{{ lookup('file', openstack_clouds) | from_yaml | combine({'clouds': {cloud_name: {'cacert': exporter_ca}}}, recursive=true) }}"
+          register: exporter_access
+          no_log: true
+
+        - name: Install what waits for OpenStack
+          ansible.builtin.copy:
+            src: "{{ common }}/files/wait-for"
+            dest: /usr/local/sbin/lab-wait-for
+            mode: "0755"
+
+        - name: Configure its container
+          ansible.builtin.template:
+            src: monitoring/exporter.yml
+            dest: "{{ exporter_dir }}/compose.yml"
+            variable_start_string: "[["
+            variable_end_string: "]]"
+            mode: "0644"
+          register: exporter_container
+
+        - name: Write how it starts
+          ansible.builtin.template:
+            src: monitoring/exporter.service.j2
+            dest: /etc/systemd/system/lab-openstack-exporter.service
+            mode: "0644"
+          register: exporter_service
+
+        - name: Download it
+          ansible.builtin.shell: |
+            {{ log_task }}
+            cd {{ exporter_dir }}
+            retry timeout {{ download_limit }} docker compose --progress plain pull --policy missing
+          changed_when: false
+
+        - name: Start it
+          ansible.builtin.systemd_service:
+            name: lab-openstack-exporter
+            state: "{{ 'restarted' if exporter_access is changed or exporter_container is changed or exporter_service is changed else 'started' }}"
+            enabled: true
+            daemon_reload: true
+
+    - name: Add OpenStack to the monitoring
+      ansible.builtin.include_tasks: "{{ common }}/tasks/monitor.yml"
+      vars:
+        monitor_layer: openstack
+        monitor_folder: "{{ playbook_dir }}/monitoring"

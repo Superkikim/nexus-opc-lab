@@ -29,16 +29,16 @@ The first page is the **Lab** dashboard. If no dot on it is orange or red, every
 
 ## What is created
 
-| In Grafana | What it shows |
-|---|---|
-| **Lab** | How the whole lab is doing: see below |
-| **Node Exporter Full** | Everything about one server: the community's [Node Exporter Full](https://grafana.com/grafana/dashboards/1860) dashboard |
-| **Ceph** (folder) | Ceph's own dashboards, with one of their bugs corrected: you can find it in the [Red Hat bug report 2380071](https://bugzilla.redhat.com/show_bug.cgi?id=2380071) |
-| **OpenStack** (folder) | Instances, the hypervisor's capacity, volumes, networks, floating IPs, images and agents; then its database (MariaDB) and its queue (RabbitMQ) |
-| **Kubernetes** (folder) | The cluster: nodes, volumes, API server and etcd; and its pods, with their logs. Empty until [step 7](../7-kubernetes/README.md) is done |
-| **Identity** (folder) | Keycloak, with its logins and failures |
-| **Monitoring** (folder) | Which pages and APIs answer and when their certificates expire; how Prometheus, Loki and Grafana are doing |
-| *Drilldown > Logs* | The logs of all the servers, in one place |
+| In Grafana | Comes with | What it shows |
+|---|---|---|
+| **Lab** | This step | How the whole lab is doing: see below |
+| **Node Exporter Full** | This step | Everything about one server: the community's [Node Exporter Full](https://grafana.com/grafana/dashboards/1860) dashboard |
+| **Ceph** (folder) | [Step 5](../5-ceph/README.md) | Ceph's own dashboards, with one of their bugs corrected: you can find it in the [Red Hat bug report 2380071](https://bugzilla.redhat.com/show_bug.cgi?id=2380071) |
+| **OpenStack** (folder) | [Step 6](../6-openstack/README.md) | Instances, the hypervisor's capacity, volumes, networks, floating IPs, images and agents; then its database (MariaDB) and its queue (RabbitMQ) |
+| **Kubernetes** (folder) | [Step 7](../7-kubernetes/README.md) | The cluster: nodes, volumes, API server and etcd; and its pods, with their logs |
+| **Identity** (folder) | This step | Keycloak, with its logins and failures |
+| **Monitoring** (folder) | This step | Which pages and APIs answer and when their certificates expire; how Prometheus, Loki and Grafana are doing |
+| *Drilldown > Logs* | This step | The logs of all the servers, in one place |
 
 The **Lab** dashboard is the plan of the lab, and nothing else: its boxes lead to the metrics, the problems and the errors.
 
@@ -86,20 +86,37 @@ Everything runs in containers, in the `monitoring` virtual machine:
 
 1. Ansible installs them.
 2. It installs an *agent*, Alloy, on every server: a small program that sends the server's metrics and logs.
-3. Proxmox VE sends its own metrics. Prometheus collects those of Ceph, OpenStack, Keycloak and the monitoring itself.
-4. A fourth container, the Blackbox exporter, asks every page and API of the lab whether it answers.
-
-OpenStack's database and queue give their metrics on the controller, ports 9104 and 15692. For the database, MariaDB, it takes an *exporter*, a program that turns the state of another one into metrics: Kolla-Ansible installs it. The queue, RabbitMQ, gives its own. Kolla-Ansible's own Prometheus server is not installed.
+3. Proxmox VE sends its own metrics. Prometheus collects those of Keycloak and of the monitoring itself.
+4. A fourth container, the Blackbox exporter, asks every page and API whether it answers.
+5. Ceph, OpenStack and Kubernetes add theirs at the end of their own steps.
 
 Prometheus and Loki have no password: they accept data only from the lab host and the virtual machines, not from OpenStack's instances.
 
-### The metrics of Kubernetes
+### Each step brings its own monitoring
 
-The nodes of Kubernetes are instances. They send theirs to another entry, which only receives them, with a password. You can find how it is protected in the [“Monitoring” section of Security](../../docs/security.md#monitoring). Their metrics have the job `kubernetes`, and the logs of their pods the source `kubernetes`. Once the cluster exists, they also send what Kubernetes says of itself: its objects ([kube-state-metrics](https://github.com/kubernetes/kube-state-metrics)), its containers, its volumes, its API server and etcd. Only the metrics that the dashboards and the problems use are kept, every 30 seconds.
+What there is to watch in a layer is written with the step that installs it, in its `monitoring` folder:
+
+| In the folder | What it holds |
+|---|---|
+| `sources.yml` | Where Prometheus reads the metrics |
+| `probes.yml` | The pages and APIs to ask |
+| `rules.yml` | What counts as a problem |
+| `dashboards/` | The dashboards, in their Grafana folder |
+| `*.alloy` | What the agents of its servers send besides their own metrics and logs |
+
+A step uses only the ones it needs. This step installs the folders of steps 1 to 4. Steps 5, 6 and 7 install their own.
+
+They all do it with the same tasks, [`common/tasks/monitor.yml`](../../common/tasks/monitor.yml). These check the files before Prometheus reads them, then wait until each new source sends its metrics and each new page answers. A step whose metrics do not arrive fails, and says which one is missing. You can run this step again on a complete lab: what the other steps added stays.
+
+To see what Prometheus reads, and whether it answers:
+
+```sh
+ssh -F deploy_data/lab/ssh/config monitoring sudo lab-sources list
+```
 
 ### Problems
 
-Problems are shown, not sent: the lab sends no mail. They cover the servers, Ceph, OpenStack and its database and queue, Kubernetes, single sign-on, the pages and APIs (with their certificates, 14 days before they expire) and the monitoring itself. **Problems**, on the Lab dashboard, counts them: click it to see each one, with a link to where to look.
+Problems are shown, not sent: the lab sends no mail. They cover the servers, Ceph, OpenStack and its database and queue, Kubernetes, single sign-on, the pages and APIs (with their certificates, 14 days before they expire) and the monitoring itself. The problems of a layer come with its step: nothing is reported because a later step is not done. **Problems**, on the Lab dashboard, counts them: click it to see each one, with a link to where to look.
 
 ---
 
