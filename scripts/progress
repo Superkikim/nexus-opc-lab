@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Show what the lab host is doing during long tasks, until stopped.
+"""Show what the servers are doing during long tasks, until stopped.
 
-Usage: progress SSH_CONFIG USER ADDRESS LOG_FILE
+Usage: progress SSH_CONFIG USER LOG_FILE SERVER...
 
-Follows a log file of the lab host over SSH, and shows its latest line from
-time to time. Python 3 standard library only.
+Follows a log file of one or several servers over SSH, and shows the latest line
+from time to time. Python 3 standard library only.
 """
 
 import signal
@@ -31,26 +31,38 @@ def show():
             print("    %d:%02d  %s" % (elapsed // 60, elapsed % 60, line[:WIDTH]), flush=True)
 
 
-def main():
+def follow(tail):
+    """Keep the latest line of a server."""
     global latest, started
-    if len(sys.argv) != 5:
+    for line in tail.stdout:
+        text = "".join(c for c in line.decode("utf-8", "replace") if c.isprintable()).strip()
+        if text:
+            started = started or time.monotonic()
+            latest = text
+
+
+def main():
+    if len(sys.argv) < 5:
         sys.exit(__doc__)
-    config, user, address, log_file = sys.argv[1:]
-    # When stopped, stop the SSH connection too.
+    config, user, log_file, *servers = sys.argv[1:]
+    # When stopped, stop the SSH connections too.
     signal.signal(signal.SIGTERM, lambda *_: sys.exit())
-    tail = subprocess.Popen(
-        ["ssh", "-n", "-F", config, "-l", user, "-o", "BatchMode=yes", address,
-         ("" if user == "root" else "sudo -n ") + "tail -n 0 -F " + log_file],
-        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-    threading.Thread(target=show, daemon=True).start()
+    tails = []
     try:
-        for line in tail.stdout:
-            text = "".join(c for c in line.decode("utf-8", "replace") if c.isprintable()).strip()
-            if text:
-                started = started or time.monotonic()
-                latest = text
+        for server in servers:
+            tails.append(subprocess.Popen(
+                ["ssh", "-n", "-F", config, "-l", user, "-o", "BatchMode=yes", server,
+                 ("" if user == "root" else "sudo -n ") + "tail -n 0 -F " + log_file],
+                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL))
+        threading.Thread(target=show, daemon=True).start()
+        followers = [threading.Thread(target=follow, args=(tail,), daemon=True) for tail in tails]
+        for follower in followers:
+            follower.start()
+        for follower in followers:
+            follower.join()
     finally:
-        tail.terminate()
+        for tail in tails:
+            tail.terminate()
 
 
 if __name__ == "__main__":
