@@ -31,6 +31,7 @@ A wait lists the stages of what it waits for, each with its proof and its diagno
 
 ## Rules of the repository
 
+- Run `tests/run` before each commit: see [tests/README.md](tests/README.md).
 - Public: English, and nothing specific to one lab (addresses, names, secrets). Those stay in the data directory.
 - Each value is defined once: in the `vars.yml` of the step that brings it, or in `common/vars.yml` when a step before it reads it too, or no step in particular brings it. Versions are pinned.
 - A change of the code updates the documentation with it.

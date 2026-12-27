@@ -1,0 +1,112 @@
+# Made-up values to render the templates and the variables: what deploy gives
+# Ansible, and what the playbooks read or register. @DATA@ is the folder of the
+# files below.
+log: /var/log/lab-install.log
+ip: ""
+lab_host_name: lab-fixture
+address_file: "@DATA@/address"
+ssh_public_key_file: "@DATA@/id.pub"
+known_hosts_file: "@DATA@/known_hosts"
+host_key_alias: lab
+description_file: "@DATA@/description.json"
+token_file: "@DATA@/token"
+vms_file: "@DATA@/vms.json"
+openstack_dir: "@DATA@/openstack"
+services_file: "@DATA@/services.json"
+confirmed_file: "@DATA@/confirmed.json"
+survey_file: "@DATA@/survey.json"
+ssd_gb: "500"
+min_ssd_gb: "450"
+restart_mark: /run/lab-restarting
+admin_user: admin-fixture
+proxmox_port: "8006"
+ceph_port: "8443"
+controller_vm: controller
+compute_vm: compute
+monitoring_vm: monitoring
+identity_vm: identity
+sso_user: sso-fixture
+lab_host_address: 10.77.0.1
+kubernetes_dir: "@DATA@/kubernetes"
+kubernetes_nodes_file: "@DATA@/kubernetes/nodes.json"
+kubernetes_gateway_file: "@DATA@/kubernetes/gateway"
+kubernetes_control_vm: k8s-control
+download_tries: "5"
+download_pause: "15"
+
+sso_password: fixture-1
+proxmox_password: fixture-2
+openstack_password: fixture-3
+grafana_password: fixture-4
+ceph_password: fixture-5
+keycloak_password: fixture-6
+root_password: fixture-7
+keycloak_database_password: fixture-8
+grafana_client_secret: fixture-9
+proxmox_client_secret: fixture-10
+keystone_client_secret: fixture-11
+kubernetes_client_secret: fixture-12
+kubernetes_openstack_password: fixture-13
+push_password: fixture-14
+grafana_metrics_password: fixture-15
+
+files:
+  address: "10.77.0.1\n"
+  id.pub: "ssh-ed25519 AAAAfixture lab\n"
+  description.json: { node: lab-fixture, dns_servers: [10.77.0.1], dns_domain: lab.internal }
+  confirmed.json: { extra: [] }
+  openstack/ca.pem: "fixture certificate\n"
+  openstack/clouds.yaml: "clouds:\n  lab:\n    auth: { auth_url: 'https://10.77.0.10:5000' }\n"
+  kubernetes/gateway: "10.77.0.150\n"
+  kubernetes/openstack.json: { auth_url: "https://10.77.0.10:5000", id: fixture, secret: fixture, ca: fixture, project: kubernetes, external_network_id: fixture-network }
+  kubernetes/nodes.json:
+    subnet_id: fixture-subnet
+    nodes:
+      k8s-control: { role: control, address: 10.77.0.150, internal: 10.78.0.11 }
+      k8s-worker1: { role: worker, address: 10.77.0.151, internal: 10.78.0.21 }
+      k8s-worker2: { role: worker, address: 10.77.0.152, internal: 10.78.0.22 }
+      k8s-worker3: { role: worker, address: 10.77.0.153, internal: 10.78.0.23 }
+  vms.json:
+    controller: { id: 101, address: 10.77.0.11, hdd: null, disks: { ssd: 1 } }
+    compute: { id: 102, address: 10.77.0.12, hdd: null, disks: {} }
+    monitoring: { id: 103, address: 10.77.0.13, hdd: null, disks: {} }
+    identity: { id: 104, address: 10.77.0.14, hdd: null, disks: {} }
+    ceph1: { id: 111, address: 10.77.0.21, hdd: disk-a, disks: { ssd: 1, hdd: 2, journal: 3 } }
+    ceph2: { id: 112, address: 10.77.0.22, hdd: disk-b, disks: { ssd: 1, hdd: 2, journal: 3 } }
+    ceph3: { id: 113, address: 10.77.0.23, hdd: disk-c, disks: { ssd: 1, hdd: 2, journal: 3 } }
+
+# What the playbooks register.
+net: { interface: nic0, gateway: 192.0.2.1, address: 192.0.2.10/24, mac: "02:00:00:00:00:01", dns: "192.0.2.1 ", domain: lan, conflict: "False" }
+unused_disks: [{ name: sdz, serial: FIXTURE-SERIAL }]
+ignored: { stdout_lines: [FIXTURE-SERIAL] }
+images: { stdout: fixture }
+compute_node: { rc: 0 }
+sso_certificate: { content: Zml4dHVyZSBjZXJ0aWZpY2F0ZQo= }
+current_name: { stdout: lab-fixture }
+front_door: { stdout: 10.77.0.150 }
+# What a wait is given, for the settings that hold its stages.
+compose_dir: /opt/fixture
+sso_document: https://10.77.0.14/realms/lab
+sso_ca: "" 
+
+# The hosts of each playbook, as deploy gives them, by its file's name. "lab" is
+# the lab host, where the others run; one not listed runs with every host.
+playbook_hosts:
+  admin.yml: [lab]
+  confirm.yml: [lab]
+  debian.yml: [lab]
+  network.yml: [lab]
+  proxmox.yml: [lab]
+  hardening.yml: [lab]
+  vms-prepare.yml: [lab]
+  lan-access.yml: [lab]
+  vms-disks.yml: [lab]
+  vms-power.yml: [lab]
+  vms-boot.yml: [lab]
+  vms.yml: &vms [controller, compute, monitoring, identity, ceph1, ceph2, ceph3]
+  identity.yml: [identity, lab]
+  ceph.yml: [ceph1, ceph2, ceph3]
+  openstack.yml: [controller, compute, ceph1]
+  monitoring.yml: [monitoring, controller, compute, identity, ceph1, ceph2, ceph3, lab]
+  kubernetes-project.yml: [controller]
+  kubernetes.yml: [k8s-control, k8s-worker1, k8s-worker2, k8s-worker3, monitoring]
