@@ -3,7 +3,7 @@
 Checks of the repository that need no lab. Run them before each commit:
 
 ```sh
-tests/run              # everything, a few minutes
+tests/run              # everything, about a minute
 tests/run links steps  # only these
 tests/simulate -v Ceph # the scenarios whose name has "Ceph", with what deploy says
 ```

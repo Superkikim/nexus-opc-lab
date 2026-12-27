@@ -2,6 +2,7 @@
 its templates with the venv's Ansible. Files are found by content, not by path.
 """
 
+import concurrent.futures
 import glob
 import json
 import os
@@ -20,6 +21,8 @@ FIXTURES = Path(__file__).with_name("fixtures.yml")
 PATH_HELPERS = ("common", "watch")
 # What a lookup of the watch script looks like, written through its variable.
 WATCH = "{{ lookup('template', 'watch.sh.j2') }}"
+# The variables one run of Ansible renders.
+PART = 25
 INCLUDES = ("include_tasks", "import_tasks")
 BLOCKS = ("block", "rescue", "always")
 
@@ -262,7 +265,10 @@ def hosts_of(playbook, extra):
     return [extra["lab_host_address"] if name == "lab" else name for name in listed]
 
 
-def run_plays(tree, work, plays, extra, hosts):
+def run_plays(tree, folder, plays, extra, hosts):
+    """Run plays, with their own files in folder: several can run at once."""
+    work = Path(folder)
+    work.mkdir(parents=True, exist_ok=True)
     (work / "plays.json").write_text(json.dumps(plays))
     (work / "inventory.json").write_text(json.dumps(inventory(hosts)))
     (work / "extra.json").write_text(json.dumps(extra))
@@ -298,8 +304,8 @@ def render(tree, work, uses):
             {"hosts": play.get("hosts", "all") if play else "all", "gather_facts": False, "vars_files": files,
              "vars": dict(play.get("vars") or {}, **use["vars"]) if play else {},
              "tasks": attempt(number, work, task)})
-    for name, plays in groups.items():
-        run_plays(tree, work, plays, extra, hosts_of(Path(name) if name else None, extra))
+    at_once(lambda group: run_plays(tree, work / ("run-" + group[0]), group[1], extra, hosts_of(Path(group[0]) if group[0] else None, extra)),
+            groups.items())
     results = []
     for number in range(len(uses)):
         path = work / "out" / str(number)
@@ -320,8 +326,11 @@ def variables(tree, work):
                                          "content": "{{ {'value': lookup('ansible.builtin.vars', '%s')} | to_json }}" % name},
                 "delegate_to": "localhost"}
         tasks += attempt(number, work, task)
-    plays = [{"hosts": "all[0]", "gather_facts": False, "vars_files": [str(p) for p in tree.vars_files], "tasks": tasks}]
-    run_plays(tree, work, plays, extra, hosts_of(None, extra))
+    # Each variable is two tasks: see attempt().
+    parts = [tasks[start:start + 2 * PART] for start in range(0, len(tasks), 2 * PART)]
+    at_once(lambda part: run_plays(tree, work / ("run-%d" % part[0]), [
+        {"hosts": "all[0]", "gather_facts": False, "vars_files": [str(p) for p in tree.vars_files], "tasks": part[1]}],
+        extra, hosts_of(None, extra)), enumerate(parts))
     values = {}
     for number, name in enumerate(sorted(set(names))):
         text = (work / "out" / str(number)).read_text()
@@ -363,3 +372,19 @@ def missing_variables(tree):
                         pieces += list(strings(definitions[word]))
             missing += [(playbook, index, name) for name in sorted(used - have)]
     return missing
+
+
+def at_once(function, items):
+    """Call function on each item, on half of the processors. Returns the results,
+    in order; the first error is raised."""
+    with concurrent.futures.ThreadPoolExecutor(max(2, (os.cpu_count() or 2) // 2)) as pool:
+        return list(pool.map(function, items))
+
+
+def side_by_side(commands):
+    """Run commands at the same time. Returns the status and the output of each, in
+    the order given."""
+    def run(command):
+        done = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        return done.returncode, done.stdout
+    return at_once(run, commands)

@@ -383,6 +383,13 @@ def main():
     unknown = [name for name in names if name not in CHECKS]
     if unknown:
         sys.exit("No check named %s. Checks: %s." % (", ".join(unknown), ", ".join(CHECKS)))
+    # Each check in its own process: together, they last as long as the longest.
+    if len(names) > 1:
+        failed = False
+        for status, output in lib.side_by_side([sys.executable, __file__, name] for name in names):
+            print(output, end="", flush=True)
+            failed = failed or status != 0
+        sys.exit(1 if failed else 0)
     tree = lib.Tree(ROOT)
     failed = []
     for name in names:
