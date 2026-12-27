@@ -8,7 +8,7 @@ Ceph joins the disks of several servers into one storage. It writes each piece o
 
 OpenStack, the next step, keeps everything it stores there: its images, its volumes and the disks of its instances. That is why Ceph comes first.
 
-Why Ceph is built this way here: see [Decisions](../decisions.md#ceph).
+You can find why Ceph is built this way in the [“Ceph” section of Decisions](../decisions.md#ceph).
 
 ## Before you start
 
@@ -46,7 +46,7 @@ Two copies are never in the same virtual machine: the storage still works if one
 1. Stop `ceph3` in Proxmox VE, then run the check again. It shows `HEALTH_WARN`: some data is *degraded*, with one copy missing. The storage still works.
 2. Start `ceph3` again. Ceph catches up, and returns to `HEALTH_OK`.
 
-With three HDDs, Ceph has nowhere else to make the missing copy. With four or more, it makes the one of `standard` again by itself, on another virtual machine. For `fast`, that takes a third one with an SSD: see [When does Ceph repair itself?](../decisions.md#when-does-ceph-repair-itself)
+With three HDDs, Ceph has nowhere else to make the missing copy. With four or more, it makes the one of `standard` again by itself, on another virtual machine. For `fast`, that takes a third one with an SSD. You can find more in the [“When does Ceph repair itself?” section of Decisions](../decisions.md#when-does-ceph-repair-itself).
 
 ## How it works
 
@@ -58,7 +58,7 @@ With three HDDs, Ceph has nowhere else to make the missing copy. With four or mo
 
 ## The dashboard in detail
 
-- **It does not read the groups of Keycloak.** Each person also needs an account in Ceph, with the same name and their own role. `./deploy` creates the one of `labadmin`; for the others, see [Add a person](identity.md#add-a-person).
+- **It does not read the groups of Keycloak.** Each person also needs an account in Ceph, with the same name and their own role. `./deploy` creates the one of `labadmin`; you can find how to create the others in the [“Add a person” section of Single sign-on](identity.md#add-a-person).
 - **If Keycloak is down,** turn its own login form back on:
 
   ```sh

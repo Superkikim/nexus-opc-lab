@@ -1,6 +1,6 @@
 # Decisions
 
-Why the lab is built this way. This page starts with the hardware and goes up, one layer at a time: each layer relies on the ones before it. It uses the words of [Architecture](architecture.md#the-words-of-this-documentation): read that page first.
+Why the lab is built this way. This page starts with the hardware and goes up, one layer at a time: each layer relies on the ones before it. Read [Architecture](architecture.md) first. You can find the words this page uses in the [“The words of this documentation” section of Architecture](architecture.md#the-words-of-this-documentation).
 
 When a choice also has a drawback, it comes last, after **The price**.
 
@@ -37,7 +37,7 @@ With three hard disks, the virtual machines have 20 virtual cores on a lab host 
 - **Virtualization, even inside a virtual machine:** instances are virtual machines, and they run inside `compute`, which is one too.
 - **The level x86-64-v3,** a set of instructions that most processors since 2015 have. OpenStack's programs come in Rocky Linux 10, a Linux system that needs it.
 
-The [lab host report](steps/boot.md#check) checks both before anything is installed.
+The lab host report checks both before anything is installed. You can find what it looks like in the [“Check” section of Boot the lab host](steps/boot.md#check).
 
 ### Why 96 GB of memory, and 128 GB if possible?
 
@@ -63,12 +63,12 @@ Each hard disk above three needs 4 GiB more. The lab host report calculates the 
 
 ### Why two SSDs of 500 GB?
 
-Two, because the system of the lab is *mirrored*: it is written on both SSDs, and survives if one fails. The rest is not: see [why](#why-is-only-the-system-mirrored). On each one:
+Two, because the system of the lab is *mirrored*: it is written on both SSDs, and survives if one fails. The rest is not. You can find why in the [“Why is only the system mirrored?” section](#why-is-only-the-system-mirrored). On each one:
 
 | Part | Size |
 |---|---|
 | The mirrored system, with the virtual machines' own systems | 300 GiB |
-| The *journals*, a small fast area that each hard disk needs: see [Ceph](#why-put-the-journals-on-the-ssds) | 20 GiB per hard disk, spread over the two SSDs |
+| The *journals*, a small fast area that each hard disk needs. You can find why in the [“Why put the journals on the SSDs?” section](#why-put-the-journals-on-the-ssds) | 20 GiB per hard disk, spread over the two SSDs |
 | Fast storage | The rest: about 120 GiB with three or four hard disks |
 
 Larger SSDs give more fast storage.
@@ -81,7 +81,7 @@ The default storage keeps three copies of the data, each on another hard disk. T
 
 UEFI is the modern way for a computer to start its system, and the only one the installation sets up. Secure Boot only starts systems with a recognized signature, which the one on the installation's USB key does not have.
 
-See [What you need](getting-started.md#what-you-need) for all the requirements.
+You can find all the requirements in the [“What you need” section of Getting started](getting-started.md#what-you-need).
 
 ## Debian
 
@@ -89,11 +89,11 @@ Debian is a Linux distribution: the operating system of the lab host.
 
 ### Why Debian?
 
-Because the next layer, Proxmox VE, is [built on it](https://pve.proxmox.com/pve-docs/chapter-pve-installation.html). The virtual machines use it too, so there is one system to learn.
+Because the next layer, Proxmox VE, is built on it: you can find this in the [“Installation” chapter of the Proxmox VE guide](https://pve.proxmox.com/pve-docs/chapter-pve-installation.html). The virtual machines use it too, so there is one system to learn.
 
 ### Why install it before Proxmox VE?
 
-Proxmox VE has its own installer, which includes Debian. Installing Debian first lets the lab divide the disks its own way: one part for the system, the other for the storage. Proxmox [documents this method](https://pve.proxmox.com/wiki/Install_Proxmox_VE_on_Debian_13_Trixie) for that case.
+Proxmox VE has its own installer, which includes Debian. Installing Debian first lets the lab divide the disks its own way: one part for the system, the other for the storage. For that case, you can find the method on the [“Install Proxmox VE on Debian 13” page of the Proxmox wiki](https://pve.proxmox.com/wiki/Install_Proxmox_VE_on_Debian_13_Trixie).
 
 ### Why is only the system mirrored?
 
@@ -101,7 +101,7 @@ The storage layer, Ceph, already keeps its own copies. On a mirror, it would wri
 
 **The price:** an SSD that fails takes with it the hard disks whose journals it holds. With three hard disks, that can be two of the three copies: the storage stops, and Ceph may have to be rebuilt.
 
-See [Storage](architecture.md#storage) for the partitions.
+You can find the partitions in the [“Partitions” section of Architecture](architecture.md#partitions).
 
 ## Proxmox VE and the virtual machines
 
@@ -123,7 +123,7 @@ It gives the lab all it needs to manage them:
 
 ### Why one role for each?
 
-As on real servers, a problem in one role then stays away from the others. The roles are storage (one virtual machine per hard disk), `controller`, `compute`, `monitoring` and `identity`: see [What is created](steps/virtual-machines.md#what-is-created).
+As on real servers, a problem in one role then stays away from the others. The roles are storage (one virtual machine per hard disk), `controller`, `compute`, `monitoring` and `identity`. You can find their sizes in the [“What is created” section of Virtual machines](steps/virtual-machines.md#what-is-created).
 
 ## Network
 
@@ -141,13 +141,13 @@ So that nothing changes on your computer. You open every page on the lab host's 
 
 The usual alternatives do not suit the lab. One name per page would need an entry for each in your computer's DNS. One path per page (`/ceph`, `/openstack`) breaks the web interfaces of OpenStack and Ceph.
 
-See [Reach the lab](workflow.md#reach-the-lab).
+You can find how to connect in the [“Reach the lab” section of Workflow](workflow.md#reach-the-lab).
 
 ### Why does the lab add its own firewall rules?
 
 Your local network must only reach what is meant for people. Proxmox VE has a firewall, but it only filters what is addressed to the lab host itself, not what the lab host passes on to the virtual machines. The lab filters that with its own rules, in nftables, the firewall of Linux. They are kept apart, so that Proxmox VE's rules stay untouched.
 
-See [Security](security.md#access).
+You can find the rules in the [“Access” section of Security](security.md#access).
 
 ## Ceph
 
@@ -175,7 +175,7 @@ When a copy is lost, Ceph makes a new one, if it finds a node that does not have
 - `standard` has three copies, so it needs a fourth node: a fourth hard disk.
 - `fast` has two copies, so it needs a third node with an SSD: an additional SSD.
 
-Otherwise, the storage works with a copy missing until the node is back. You can [try it](steps/ceph.md#how-it-works).
+Otherwise, the storage works with a copy missing until the node is back. You can find how to try it in the [“See it handle a failure” section of Ceph](steps/ceph.md#see-it-handle-a-failure).
 
 ### Why put the journals on the SSDs?
 
@@ -187,7 +187,7 @@ A hard disk is slow at small writes. Its *journal* holds its index and its lates
 
 So that you can study it or rebuild it on its own. OpenStack is its client: it stores its images, its volumes (the disks it gives on request) and the disks of its instances there. Kubernetes gets its disks from OpenStack, so they are in Ceph too.
 
-The lab installs Ceph with cephadm, the installer that [Ceph recommends](https://docs.ceph.com/en/latest/install/).
+The lab installs Ceph with cephadm, the installer that Ceph recommends: you can find this on the [installation page of the Ceph documentation](https://docs.ceph.com/en/latest/install/).
 
 ## OpenStack
 
@@ -207,7 +207,7 @@ A container starts from an *image*, the file that holds the packed program. The 
 
 An image brings its own system, so it can differ from the server's. Kolla publishes images made with Debian and with Rocky Linux, another distribution. The lab needs the second ones, for OpenStack to connect to Ceph.
 
-To connect to Ceph, a program needs a key, which works like a password. New Ceph clusters use a new type of key (AES-256), because of [a flaw](https://docs.openstack.org/security-notes/OSSN-0108.html) in the older one. The Debian images do not know this type yet.
+To connect to Ceph, a program needs a key, which works like a password. New Ceph clusters use a new type of key (AES-256), because of a flaw in the older one: you can find its description in the [OpenStack security note OSSN-0108](https://docs.openstack.org/security-notes/OSSN-0108.html). The Debian images do not know this type yet.
 
 ### Why are load balancers not virtual machines?
 
@@ -233,7 +233,7 @@ Production clusters have several control planes, to survive the loss of one. Her
 
 To ask the cloud for something, Kubernetes needs a credential, which is stored in the cluster. If someone takes it, they reach the project of Kubernetes, and nothing else.
 
-See [Kubernetes](steps/kubernetes.md) for what is created and how to use it.
+You can find what is created and how to use it on the [Kubernetes page](steps/kubernetes.md).
 
 ## Single sign-on
 
@@ -243,7 +243,7 @@ With single sign-on, a person has one account for every web page of the lab. Eac
 
 Keycloak is that place: it holds the accounts, and says who signs in. Each account is in a group, such as `lab-admins`, which gives its rights. A page asks it "who is this?" in one of two standard languages: OpenID Connect, which Proxmox VE, OpenStack, Kubernetes and Grafana understand, and SAML, for Ceph.
 
-**The price:** Ceph does not read the groups. Each person also needs [an account there](steps/identity.md#add-a-person).
+**The price:** Ceph does not read the groups. Each person also needs an account there. You can find how to create it in the [“Add a person” section of Single sign-on](steps/identity.md#add-a-person).
 
 ### Why does it have its own virtual machine?
 
@@ -255,7 +255,7 @@ Your browser is outside the lab, so it reaches Keycloak through the lab host. Th
 
 ### Why does each service keep its own administrator?
 
-Single sign-on can fail like the rest, and you must still get in to repair it. See [Get in without single sign-on](steps/identity.md#get-in-without-single-sign-on).
+Single sign-on can fail like the rest, and you must still get in to repair it. You can find how in the [“Get in without single sign-on” section of Single sign-on](steps/identity.md#get-in-without-single-sign-on).
 
 ## Passwords and accounts
 
@@ -265,7 +265,7 @@ The installation makes many passwords and keys. It puts those you may need in on
 
 **The price:** the vault does not protect everything. Some keys are also plain files next to it, for the commands that use them. Whoever has that folder controls the lab.
 
-See [Passwords and keys](workflow.md#passwords-and-keys).
+You can find what the vault holds in the [“Passwords and keys” section of Workflow](workflow.md#passwords-and-keys).
 
 ### Why `opc`, and not root?
 
@@ -285,7 +285,7 @@ You need it most when something fails. On an instance, it would stop with the cl
 
 The first page of Grafana is a plan of the whole lab, with the state of each part. Every lab host has other disks and other network cards, and Grafana's own drawing tool only places fixed boxes. The plugin draws what the lab host really has.
 
-See [The plan](steps/monitoring.md#the-plan).
+You can find what it shows in the [“The plan” section of Monitoring](steps/monitoring.md#the-plan).
 
 ## Deployment
 
@@ -304,7 +304,7 @@ They do two different jobs:
 
 `./deploy` runs all the steps in order. You make the key, start the lab host, approve it, and confirm. The rest is automatic. If something fails, you run the same command again, and it continues. It never erases an installed lab unless you ask.
 
-See the [workflow](workflow.md).
+You can find what a run does in the [“What a run does” section of Workflow](workflow.md#what-a-run-does).
 
 ### Why is nothing about your lab in the repository?
 
@@ -314,7 +314,7 @@ Each copy of the repository manages one lab, on one lab host. There is nothing t
 
 ### Why rebuild rather than repair?
 
-You can break the lab to learn. The code describes all of it, so `./deploy` can erase it and [install a new one](workflow.md#run-it-again), with new passwords and keys. You always come back to a state you know.
+You can break the lab to learn. The code describes all of it, so `./deploy` can erase it and install a new one, with new passwords and keys. You always come back to a state you know. You can find how in the [“Run it again” section of Workflow](workflow.md#run-it-again).
 
 ## Power
 
@@ -326,7 +326,7 @@ The layers need each other, so they must stop in order, from the top down. You h
 
 Proxmox VE starts the virtual machines one group after the other. It does not see whether Ceph or OpenStack is ready inside them, so it waits for a set time. Inside each virtual machine, the services do better: each one waits until what it needs answers.
 
-See [Power off and on](power.md).
+You can find the details on the [Power off and on page](power.md).
 
 ## Making it easy to follow
 

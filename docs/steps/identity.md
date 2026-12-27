@@ -8,7 +8,7 @@ Proxmox VE, Ceph, OpenStack, Kubernetes and Grafana each have a web page, and ea
 
 It is installed before Ceph, OpenStack, the monitoring and Kubernetes: each one is set up for it when it is installed.
 
-Why Keycloak: see [Decisions](../decisions.md#single-sign-on).
+You can find why the lab uses Keycloak in the [“Single sign-on” section of Decisions](../decisions.md#single-sign-on).
 
 ## Before you start
 
@@ -22,7 +22,7 @@ If it stops, run it again: it continues where it stopped.
 
 ## Check
 
-Open Keycloak's page: its address is with [the others](../getting-started.md#5-sign-in). Sign in as `labadmin`, whose password is the first entry of [the vault](../workflow.md#passwords-and-keys). You see the accounts and the groups of the lab.
+Open Keycloak's page. You can find its address in the [“Sign in” section of Getting started](../getting-started.md#5-sign-in). Sign in as `labadmin`, whose password is the first entry of [the vault](../workflow.md#passwords-and-keys). You see the accounts and the groups of the lab.
 
 The other pages accept this account too, once their step is done:
 
@@ -63,7 +63,7 @@ If Keycloak is down, every service keeps its own account. Their passwords are in
 | Page | How |
 |---|---|
 | Grafana | Its login form, user `opc` |
-| Kubernetes | Its administrator's file, `kubeconfig`: see [Kubernetes](kubernetes.md#the-administrator-without-single-sign-on) |
+| Kubernetes | Its administrator's file, `kubeconfig`. You can find how to use it in the [“The administrator without single sign-on” section of Kubernetes](kubernetes.md#the-administrator-without-single-sign-on) |
 | OpenStack | **Keystone Credentials**, user `admin` |
 | Ceph | Its form is off with single sign-on. Turn it back on, then use `opc`: `ssh -F deploy_data/lab/ssh/config ceph1 sudo ceph dashboard sso disable`. The next `./deploy` turns single sign-on on again. |
 | Proxmox VE | Realm **Linux PAM**, user `opc` |

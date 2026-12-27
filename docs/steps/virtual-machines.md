@@ -6,7 +6,7 @@
 
 Ceph and OpenStack are made to run on several servers. This step creates these servers, as virtual machines. Each one has its own Debian, and one role, so that you can break or rebuild one without the others.
 
-Why virtual machines: see [Decisions](../decisions.md#why-virtual-machines).
+You can find why the lab uses virtual machines in the [“Why virtual machines?” section of Decisions](../decisions.md#why-virtual-machines).
 
 ## Before you start
 
@@ -47,9 +47,9 @@ Two tools share the work. OpenTofu creates what is described in its files, and r
 
 1. Ansible prepares Proxmox VE: the space for Ceph on the SSDs, and a limited account for OpenTofu.
 2. OpenTofu creates the virtual machines from a Debian image. They start with their address and the lab's SSH key.
-3. Ansible sets what the local network reaches on the internal network: only what is meant for people. See [Security](../security.md#access).
+3. Ansible sets what the local network reaches on the internal network: only what is meant for people. You can find the list in the [“Access” section of Security](../security.md#access).
 4. Ansible gives each HDD to its Ceph virtual machine.
-5. Ansible tells Proxmox VE in which order to start and stop them: see [Power off and on](../power.md).
+5. Ansible tells Proxmox VE in which order to start and stop them. You can find this order in the [“The order” section of Power off and on](../power.md#the-order).
 
 The hardware is read once, the first time: if a disk fails later, the virtual machines stay as they are.
 

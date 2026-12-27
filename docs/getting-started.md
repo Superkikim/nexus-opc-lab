@@ -21,7 +21,7 @@ This is the computer that becomes the lab.
 | Firmware (BIOS/UEFI): the settings you open with a key when the computer starts, often F2 or Del | UEFI boot on, Secure Boot off, virtualization on | |
 | For the installation | A screen and a keyboard | |
 
-Not sure about yours? Once the lab host starts on the USB key, a report checks its processor, memory, disks, virtualization, UEFI and Internet access, before anything is erased. [Decisions](decisions.md#the-lab-host) explains each requirement.
+Not sure about yours? Once the lab host starts on the USB key, a report checks its processor, memory, disks, virtualization, UEFI and Internet access, before anything is erased. You can find the reason for each requirement in the [“The lab host” section of Decisions](decisions.md#the-lab-host).
 
 ### Your computer
 
@@ -36,7 +36,7 @@ A separate one, on the same network. You run the installation from it.
 > [!IMPORTANT]
 > During the installation, the lab host connects to your computer, to ask it for its approval. The firewall of your computer must accept incoming TCP connections on ports 49152 to 65535. On macOS, allow `python3` when asked. Also turn sleep off.
 
-### Also
+### A USB key and an authenticator app
 
 - **A USB key** that can be erased.
 - **An authenticator app** on your phone, for 6-digit codes that change every 30 seconds (TOTP). With such a code, you approve the lab host. Open source and working offline: [Aegis](https://getaegis.app) on Android, [Tofu 2](https://www.tofuauth.com) on iPhone. Any other one works too.
@@ -93,9 +93,9 @@ Back on your computer:
 
    ![The disks about to be erased, and the ERASE confirmation](images/erase-question.svg)
 
-Nothing else is asked. While it runs, read the [architecture](architecture.md): it presents what is being installed.
+Nothing else is asked. While it runs, you can find what is being installed on the [Architecture page](architecture.md).
 
-**If it stops, run `./deploy` again:** it continues where it stopped. If it asks what to do with the installed lab, press **Enter** to continue: the other choices erase it. See [If it stops](workflow.md#if-it-stops). Still stuck? [Open an issue](https://github.com/Superkikim/nexus-opc-lab/issues).
+**If it stops, run `./deploy` again:** it continues where it stopped. If it asks what to do with the installed lab, press **Enter** to continue: the other choices erase it. You can find more in the [“If it stops” section of Workflow](workflow.md#if-it-stops). Still stuck? [Open an issue](https://github.com/Superkikim/nexus-opc-lab/issues).
 
 ## 5. Sign in
 
@@ -125,7 +125,7 @@ Open Grafana. Its first page, **Lab**, shows the whole lab. All is well when no 
 
 ## 7. Turn it off and on
 
-Press the lab host's power button **once**: the lab shuts down in order. Press it again: everything comes back by itself. See [Power off and on](power.md).
+Press the lab host's power button **once**: the lab shuts down in order. Press it again: everything comes back by itself. You can find the details on the [Power off and on page](power.md).
 
 ---
 

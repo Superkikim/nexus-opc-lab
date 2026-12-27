@@ -32,7 +32,7 @@ python3 -c 'import socket as s; m=bytes.fromhex("aabbccddeeff"); k=s.socket(s.AF
 
 The lab host answers `ping` after about a minute, and the lab starts as above. The packet is a broadcast: it does not cross a router. To turn the lab on from elsewhere, send it from a computer that stays on, inside the network.
 
-[Redeploying from scratch](workflow.md#run-it-again) still needs someone at the lab host, to type the code on its screen: it can [restart on the USB key](workflow.md#run-it-again) by itself.
+Redeploying from scratch still needs someone at the lab host, to type the code on its screen. The lab host can restart on the USB key by itself. You can find how in the [“Run it again” section of Workflow](workflow.md#run-it-again).
 
 ## The order
 
@@ -90,15 +90,15 @@ The order and these times are `power_order`, in [`ansible/vars.yml`](../ansible/
 
 ## Kubernetes
 
-[Kubernetes](steps/kubernetes.md)' nodes are instances: they shut down and start with the other instances. Each node first stops its pods, which have a minute (`kubernetes_shutdown`, in [`ansible/vars.yml`](../ansible/vars.yml)).
+The nodes of Kubernetes are instances: they shut down and start with the other instances. Each node first stops its pods, which have a minute (`kubernetes_shutdown`, in [`ansible/vars.yml`](../ansible/vars.yml)).
 
-After a start, the ended pods stay listed, and a volume can take a few minutes to move to another node: see [stops and restarts](steps/kubernetes.md#stops-and-restarts).
+After a start, the ended pods stay listed, and a volume can take a few minutes to move to another node. You can find more in the [“Stops and restarts” section of Kubernetes](steps/kubernetes.md#stops-and-restarts).
 
 ## Check
 
 After a start:
 
-- [Grafana](steps/monitoring.md#check) shows no problem. Give it ten minutes.
+- Grafana shows no problem. Give it ten minutes. You can find how to open it in the [“Check” section of Monitoring](steps/monitoring.md#check).
 - To see what happened during the last shutdown, on the lab host:
 
   ```sh

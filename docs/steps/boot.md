@@ -10,10 +10,10 @@ This system accepts orders only once you approve the lab host, on its own keyboa
 
 ## Before you start
 
-- [ ] Your computer is ready, with the lab's code: see [Your computer](../getting-started.md#your-computer)
+- [ ] Your computer is ready, with the lab's code. You can find how in the [“Your computer” section of Getting started](../getting-started.md#your-computer)
 - [ ] **A lab host dedicated to the lab: the next steps erase the disks it uses**
 - [ ] A USB key that can be erased
-- [ ] An [authenticator app](../getting-started.md#also) on your phone
+- [ ] An authenticator app on your phone. You can find suggestions in the [“A USB key and an authenticator app” section of Getting started](../getting-started.md#a-usb-key-and-an-authenticator-app)
 - [ ] A screen and a keyboard on the lab host
 - [ ] The lab host and your computer on the same network, with a cable on the lab host
 - [ ] In the lab host's firmware (BIOS/UEFI): UEFI boot on, Secure Boot off, virtualization on
@@ -38,7 +38,7 @@ The lab host's screen shows `APPROVED`. Your computer then shows the **lab host 
 
 It says:
 
-- Whether the lab host meets the [requirements](../getting-started.md#the-lab-host): CPU cores and level, memory, SSDs, HDDs, virtualization, UEFI and Internet access.
+- Whether the lab host meets the requirements: CPU cores and level, memory, SSDs, HDDs, virtualization, UEFI and Internet access. You can find them in the [“The lab host” section of Getting started](../getting-started.md#the-lab-host).
 - The health of its disks, from SMART, what each disk records about its own wear and errors. A disk with many replaced or any unreadable sectors is to be watched. One that reports itself as failing is shown in red: replace it.
 
 It is saved as `lab-host-report.md` in the [data directory](../workflow.md#where-your-data-goes).
@@ -49,7 +49,7 @@ Leave the USB key plugged in until Debian is installed.
 
 The lab host keeps the address it receives from DHCP: reserve it on your DHCP server.
 
-If `./deploy` stops, run it again: see [If it stops](../workflow.md#if-it-stops).
+If `./deploy` stops, run it again. You can find more in the [“If it stops” section of Workflow](../workflow.md#if-it-stops).
 
 ## Options
 

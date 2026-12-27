@@ -21,7 +21,7 @@ A private cloud gives people computers, networks and disks on request, as a publ
 
 **3. A USB key** that can be erased, and an authenticator app on your phone.
 
-[What you need](docs/getting-started.md#what-you-need) has the complete list.
+You can find the complete list of requirements in the [“What you need” section of Getting started](docs/getting-started.md#what-you-need).
 
 The installation takes a bit over an hour, almost all of it without you.
 

@@ -9,7 +9,7 @@ Monitoring answers two questions: is something wrong, and why? It collects two t
 - **Metrics:** numbers over time, such as the memory used or the free space of a disk. They show that something changes. Prometheus stores them.
 - **Logs:** the messages that programs write. They often say why. Loki stores them.
 
-Grafana shows both, on pages called *dashboards*. All of it runs in its own virtual machine, so that it still works when OpenStack does not: see [Decisions](../decisions.md#monitoring).
+Grafana shows both, on pages called *dashboards*. All of it runs in its own virtual machine, so that it still works when OpenStack does not. You can find the reasons in the [“Monitoring” section of Decisions](../decisions.md#monitoring).
 
 ## Before you start
 
@@ -35,7 +35,7 @@ The first page is the **Lab** dashboard. If no dot on it is orange or red, every
 |---|---|
 | **Lab** | How the whole lab is doing: see below |
 | **Node Exporter Full** | Everything about one server: the community's [Node Exporter Full](https://grafana.com/grafana/dashboards/1860) dashboard |
-| **Ceph** (folder) | Ceph's own dashboards, with [one of their bugs](https://bugzilla.redhat.com/show_bug.cgi?id=2380071) corrected |
+| **Ceph** (folder) | Ceph's own dashboards, with one of their bugs corrected: you can find it in the [Red Hat bug report 2380071](https://bugzilla.redhat.com/show_bug.cgi?id=2380071) |
 | **OpenStack** (folder) | Instances, the hypervisor's capacity, volumes, networks, floating IPs, images and agents; then its database (MariaDB) and its queue (RabbitMQ) |
 | **Kubernetes** (folder) | The cluster: nodes, volumes, API server and etcd; and its pods, with their logs. Empty until [step 7](kubernetes.md) is done |
 | **Identity** (folder) | Keycloak, with its logins and failures |
@@ -46,7 +46,7 @@ The **Lab** dashboard is the plan of the lab, and nothing else: its boxes lead t
 
 ### The plan
 
-The plan draws the lab as the [layers of its architecture](../architecture.md), from the hardware up to Kubernetes, with monitoring on the side. To read it:
+The plan draws the lab as the layers of its architecture, from the hardware up to Kubernetes, with monitoring on the side. You can find these layers in the [“Layers” section of Architecture](../architecture.md#layers). To read the plan:
 
 | Sign | Meaning |
 |---|---|
@@ -64,7 +64,7 @@ The plan draws the lab as the [layers of its architecture](../architecture.md), 
 | Debian | The storage as Debian holds it, one line for each disk and each mirror, by path: partitions, mirror, filesystems. What Proxmox VE or a virtual machine takes is only named |
 | Bare metal | Every disk (space used, temperature of the SSDs, activity), the processor, the memory, and every network card |
 
-Click a layer or a box: a menu opens, to manage it in its web interface, or to open its dashboards and logs. On the side, **Keycloak** and **Pages and APIs** say whether single sign-on and the lab's pages answer. The web interfaces open on the lab host's address, and each asks you to sign in: see [Security](../security.md#access).
+Click a layer or a box: a menu opens, to manage it in its web interface, or to open its dashboards and logs. On the side, **Keycloak** and **Pages and APIs** say whether single sign-on and the lab's pages answer. The web interfaces open on the lab host's address, and each asks you to sign in. You can find more in the [“Access” section of Security](../security.md#access).
 
 The plan takes the height it needs: only the page scrolls.
 
@@ -97,7 +97,7 @@ Prometheus and Loki have no password: they accept data only from the lab host an
 
 ### The metrics of Kubernetes
 
-[Kubernetes](kubernetes.md)' nodes are instances. They send theirs to another entry, which only receives them, with a password: see [Security](../security.md). Their metrics have the job `kubernetes`, and the logs of their pods the source `kubernetes`. Once the cluster exists, they also send what Kubernetes says of itself: its objects ([kube-state-metrics](https://github.com/kubernetes/kube-state-metrics)), its containers, its volumes, its API server and etcd. Only the metrics that the dashboards and the problems use are kept, every 30 seconds.
+The nodes of Kubernetes are instances. They send theirs to another entry, which only receives them, with a password. You can find how it is protected in the [“Monitoring” section of Security](../security.md#monitoring). Their metrics have the job `kubernetes`, and the logs of their pods the source `kubernetes`. Once the cluster exists, they also send what Kubernetes says of itself: its objects ([kube-state-metrics](https://github.com/kubernetes/kube-state-metrics)), its containers, its volumes, its API server and etcd. Only the metrics that the dashboards and the problems use are kept, every 30 seconds.
 
 ### Problems
 

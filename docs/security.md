@@ -7,7 +7,7 @@ How the lab is protected: the best that stays simple, for a lab on a home networ
 - **From your local network,** you can open the web pages, and connect to the lab host over SSH with the lab's key. Someone who adds a route on their computer also reaches OpenStack's API and the instances. A firewall blocks the rest.
 - **Every web page** is encrypted, and asks for a password.
 - **The passwords and keys you may need** are in a vault on your computer. Some keys are also plain files next to it: **whoever has the data directory controls the lab.**
-- **Inside the lab,** the parts trust each other more: run only instances you trust. See [The limits](#the-limits).
+- **Inside the lab,** the parts trust each other more: run only instances you trust. You can find why in the [“The limits” section](#the-limits) below.
 
 ## Access
 
@@ -16,7 +16,7 @@ How the lab is protected: the best that stays simple, for a lab on a home networ
 | Account | SSH | Web pages | Lab host's keyboard and screen |
 |---|---|---|---|
 | `labadmin`, for every day | No | All, through [single sign-on](steps/identity.md) | No |
-| `opc`, the administrator of the lab host | With the lab's key only | Some, with a password for each: [for the day single sign-on is down](steps/identity.md#get-in-without-single-sign-on) | With its password |
+| `opc`, the administrator of the lab host | With the lab's key only | Some, with a password for each, for the day single sign-on is down. You can find which in the [“Get in without single sign-on” section of Single sign-on](steps/identity.md#get-in-without-single-sign-on) | With its password |
 | `root` | No | No | With its password, as a last resort |
 
 `opc` becomes root with `sudo`, without password. To connect to the lab host:

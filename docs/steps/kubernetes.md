@@ -17,7 +17,7 @@ Some of its words, used below:
 | **Service** | One address for all the pods of an application |
 | **Namespace** | A folder for the objects of the cluster, to keep applications apart |
 
-Why it is built this way: see [Decisions](../decisions.md#kubernetes).
+You can find why it is built this way in the [“Kubernetes” section of Decisions](../decisions.md#kubernetes).
 
 ## Before you start
 
@@ -68,7 +68,7 @@ Their names, sizes and number are `kubernetes_nodes`, in [`ansible/vars.yml`](..
 
 ## Use it
 
-**A disk:** ask for a volume with the storage class `standard` (the default) or `fast`: see [Ceph](ceph.md#what-is-created).
+**A disk:** ask for a volume with the storage class `standard` (the default) or `fast`. You can find the difference in the [“What is created” section of Ceph](ceph.md#what-is-created).
 
 **A web application:** the *Gateway* is the front door of the cluster. Its name is `lab`, in the namespace `gateway`. Add it an `HTTPRoute`, the rule that says which requests go to your application. The lab host's port 7145 leads to that Gateway: Headlamp answers at its root, so give your application a path or a host name of its own.
 
@@ -82,13 +82,13 @@ Their names, sizes and number are `kubernetes_nodes`, in [`ansible/vars.yml`](..
 4. It installs, with [Helm](https://helm.sh), a package manager for Kubernetes, Cilium, the OpenStack controller, Cinder CSI, Headlamp and kube-state-metrics.
 5. It passes the front door to the lab host's port 7145, and saves the administrator's file.
 
-**Single sign-on:** Headlamp sends your browser to Keycloak, and Kubernetes believes the answer. Your group gives your rights: see [single sign-on](identity.md#add-a-person). Headlamp itself has none.
+**Single sign-on:** Headlamp sends your browser to Keycloak, and Kubernetes believes the answer. Your group gives your rights. You can find the groups in the [“Add a person” section of Single sign-on](identity.md#add-a-person). Headlamp itself has none.
 
-**Monitoring:** the nodes send their metrics and logs, and the logs of the applications, to an entry that only receives: see [Security](../security.md). In Grafana, the **Kubernetes** folder shows the cluster and its pods, and the Lab dashboard shows each node. To read the cluster's metrics, the agents use an account of Kubernetes, `lab-monitoring`, which may read metrics and nothing else.
+**Monitoring:** the nodes send their metrics and logs, and the logs of the applications, to an entry that only receives. You can find how it is protected in the [“Monitoring” section of Security](../security.md#monitoring). In Grafana, the **Kubernetes** folder shows the cluster and its pods, and the Lab dashboard shows each node. To read the cluster's metrics, the agents use an account of Kubernetes, `lab-monitoring`, which may read metrics and nothing else.
 
 ## Stops and restarts
 
-The nodes shut down and start with the lab. Each one stops its pods before it shuts down: see [Power off and on](../power.md#kubernetes).
+The nodes shut down and start with the lab. Each one stops its pods before it shuts down. You can find more in the [“Kubernetes” section of Power off and on](../power.md#kubernetes).
 
 - **Ended pods stay listed** after a shutdown. To delete them:
 

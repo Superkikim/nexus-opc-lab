@@ -6,7 +6,7 @@
 
 Debian is the Linux system of the lab host. Proxmox VE is installed on it: a *hypervisor*, software that divides a computer into virtual machines, and a web interface to manage them. The next steps put every part of the lab in a virtual machine, so the lab host itself runs almost nothing else.
 
-Why these two: see [Decisions](../decisions.md#debian).
+You can find why these two in the [“Debian”](../decisions.md#debian) and [“Proxmox VE”](../decisions.md#proxmox-ve-and-the-virtual-machines) sections of Decisions.
 
 ## Before you start
 
@@ -50,12 +50,12 @@ Ansible does this step. It is a tool that connects to a computer over SSH, and b
 
 1. Ansible reads the lab host's description, saved in step 0, and looks at the disks. `scripts/ask` asks you to confirm: your answers are written in the log.
 2. It selects two SSDs of 500 GB or more, NVMe first, then the smallest. With fewer than two, it stops and says why. If there are other SSDs of that size, it asks whether Ceph should use them too.
-3. It [partitions them](../architecture.md#storage), mirrors the system on both SSDs, and installs Debian.
+3. It partitions them, mirrors the system on both SSDs, and installs Debian. You can find the partitions in the [“Partitions” section of Architecture](../architecture.md#partitions).
 4. The lab host restarts on Debian.
 5. Ansible installs Proxmox VE, and the lab host restarts, so that Proxmox VE's services start as they will at every boot, among them the one that starts and stops the virtual machines in order.
-6. Ansible [secures the lab host](../security.md).
+6. Ansible secures the lab host.
 
-Proxmox VE is installed and upgraded only once. Later runs leave its updates to you: see [Security](../security.md#protection-of-the-lab-host).
+Proxmox VE is installed and upgraded only once. Later runs leave its updates to you. You can find how the lab host is protected in the [“Protection of the lab host” section of Security](../security.md#protection-of-the-lab-host).
 
 The lab host keeps the gateway, DNS server and domain it received from DHCP when it booted on the USB key. If they change, it does not follow.
 

@@ -1,6 +1,6 @@
 # Architecture
 
-What the lab is made of, from the hardware up to the applications. Why it is built this way is on the next page, [Decisions](decisions.md).
+What the lab is made of, from the hardware up to the applications. You can find why it is built this way on the next page, [Decisions](decisions.md).
 
 ![The layers of the lab, with identity, automation and monitoring on the side](./architecture.svg)
 
@@ -28,7 +28,7 @@ From the bottom up:
 | **Bare metal** | The hardware, before any software | The lab host |
 | **Debian** | A Linux system | The system of the lab host |
 | **Proxmox VE** | A *hypervisor*: software that runs virtual machines | Divides the lab host into virtual machines |
-| **Virtual machines** | The servers of the lab | They play the part of the physical servers of a larger installation. Each has [one role](steps/virtual-machines.md#what-is-created) |
+| **Virtual machines** | The servers of the lab | They play the part of the physical servers of a larger installation. Each has one role: you can find them in the [“What is created” section of Virtual machines](steps/virtual-machines.md#what-is-created) |
 | **Ceph** | Storage that joins the disks of several servers, and keeps several copies of the data | Holds the disks and images of the cloud |
 | **OpenStack** | Software that turns servers into a cloud | Makes instances, networks and disks on request. Each group of people works in its own project, isolated from the others |
 | **Kubernetes** | Software that runs applications in *containers* (programs packed with everything they need) on several machines | Runs on instances of OpenStack |
@@ -37,7 +37,7 @@ Three sets of tools serve all the layers:
 
 - **Identity:** Keycloak holds the accounts of people. One account opens every web page of the lab: this is [single sign-on](steps/identity.md).
 - **Automation:** OpenTofu creates the virtual machines and the instances. Ansible installs and configures what runs on them, and the lab host itself.
-- **Monitoring:** Prometheus stores the metrics (numbers over time, such as the memory used), and Loki the logs (the messages of the programs). Grafana shows both, on [one page for the whole lab](steps/monitoring.md#the-plan).
+- **Monitoring:** Prometheus stores the metrics (numbers over time, such as the memory used), and Loki the logs (the messages of the programs). Grafana shows both, on one page for the whole lab. You can find how to read it in the [“The plan” section of Monitoring](steps/monitoring.md#the-plan).
 
 ### How the layers work together
 
@@ -52,7 +52,7 @@ The application only knows that it has a disk. If one of these hard disks fails,
 
 ## Hardware
 
-The lab host is dedicated to the lab: [What you need](getting-started.md#the-lab-host) gives the requirements. This is what the lab does with it:
+The lab host is dedicated to the lab. You can find its requirements in the [“The lab host” section of Getting started](getting-started.md#the-lab-host). This is what the lab does with it:
 
 | Component | Use |
 |---|---|
@@ -62,7 +62,7 @@ The lab host is dedicated to the lab: [What you need](getting-started.md#the-lab
 | Hard disks (HDDs) | All of them hold the data of Ceph. Each one makes a Ceph node, with 4 GB of memory, or 6 if it also has an SSD disk |
 | Network card | One is used |
 
-The virtual machines are sized for a lab with a few accounts, from what they use at rest: see [`opentofu/sizing.json`](../opentofu/sizing.json). The minimum requirements have not been tested on a real lab host yet.
+The virtual machines are sized for a lab with a few accounts, from what they use at rest. You can find the sizes in [`opentofu/sizing.json`](../opentofu/sizing.json). The minimum requirements have not been tested on a real lab host yet.
 
 ## Storage
 
@@ -113,8 +113,8 @@ The lab connects to your local network with one cable. There is nothing to confi
 The lab host is the router between the first two:
 
 - **From the lab to the Internet:** everything passes, under the lab host's own address (NAT, as on a home router).
-- **From your computer to the lab:** the web pages are on the lab host's address, each on its own port. The lab host passes the connection on to the right virtual machine. See [Reach the lab](workflow.md#reach-the-lab).
-- **The rest is filtered:** see [Security](security.md#access).
+- **From your computer to the lab:** the web pages are on the lab host's address, each on its own port. The lab host passes the connection on to the right virtual machine. You can find how to connect in the [“Reach the lab” section of Workflow](workflow.md#reach-the-lab).
+- **The rest is filtered.** You can find what is open in the [“Access” section of Security](security.md#access).
 
 OpenStack is the router between the last two. An instance is reached from outside its network through a *floating IP*, an address of the internal network that OpenStack gives it on request.
 

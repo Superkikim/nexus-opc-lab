@@ -6,9 +6,9 @@
 
 OpenStack turns servers into a cloud. Until now, someone had to create each virtual machine. With OpenStack, people ask for what they need, in a web page or with a command, and get it: instances, networks, disks. Each group of people works in its own *project*, and does not see the others.
 
-It is not one program but a set of services, each with its own job: see [How it works](#how-it-works). It stores everything in Ceph, from the previous step. Kubernetes, the last step, runs on it.
+It is not one program but a set of services, each with its own job. You can find them in the [“How it works” section](#how-it-works) below. It stores everything in Ceph, from the previous step. Kubernetes, the last step, runs on it.
 
-Why it is installed this way: see [Decisions](../decisions.md#openstack).
+You can find why it is installed this way in the [“OpenStack” section of Decisions](../decisions.md#openstack).
 
 ## Before you start
 
@@ -46,7 +46,7 @@ openstack --os-cloud lab service list
 | Image: the system an instance starts from | `debian` |
 | Sizes, called *flavors*: cores, memory and disk | `small`, `medium`, `large` |
 | Network to reach them | `external` |
-| Storage classes of the volumes (the disks you can add), called *types* | `fast`, `standard` (default): see [Ceph](ceph.md#what-is-created) |
+| Storage classes of the volumes (the disks you can add), called *types* | `fast`, `standard` (default). You can find the difference in the [“What is created” section of Ceph](ceph.md#what-is-created) |
 
 ## First instance
 
@@ -83,13 +83,13 @@ In the web interface, or with the `openstack` command:
 
    Neutron makes the networks with OVN (Open Virtual Network): part of it runs on `compute`, next to the instances.
 
-   A load balancer is one address that shares the traffic between several servers. Octavia makes them with OVN too: a load balancer is made of network rules, not of a virtual machine. It handles TCP and UDP, not HTTP. [Kubernetes](kubernetes.md) uses it.
+   A load balancer is one address that shares the traffic between several servers. Octavia makes them with OVN too: a load balancer is made of network rules, not of a virtual machine. It handles TCP and UDP, not HTTP. Kubernetes uses it.
 
-3. Ansible creates what the instances need, and the [groups of single sign-on](identity.md#add-a-person), with their roles in the `admin` project.
+3. Ansible creates what the instances need, and the groups of single sign-on, with their roles in the `admin` project. You can find these groups in the [“Add a person” section of Single sign-on](identity.md#add-a-person).
 
-When the lab host shuts down, the instances shut down first. They start again with it: see [Power off and on](../power.md).
+When the lab host shuts down, the instances shut down first. They start again with it. You can find the details on the [Power off and on page](../power.md).
 
-If you [rebuild](virtual-machines.md#how-it-works) `compute`, the next `./deploy` installs OpenStack's services again: a full Kolla-Ansible run. Only the images of `compute` are downloaded again.
+If you rebuild `compute`, the next `./deploy` installs OpenStack's services again: a full Kolla-Ansible run. Only the images of `compute` are downloaded again. You can find how to rebuild a virtual machine in the [“How it works” section of Virtual machines](virtual-machines.md#how-it-works).
 
 ### The images are downloaded once
 
