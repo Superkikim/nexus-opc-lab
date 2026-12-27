@@ -96,7 +96,7 @@ class Tree:
         parts = path.relative_to(self.root).parts[:-1]
         if parts[:1] == ("tests",):
             return False
-        return "templates" in parts or "monitoring" in parts or path.suffix == ".j2"
+        return "templates" in parts or path.suffix == ".j2" or (parts[-1:] == ("monitoring",) and path.suffix == ".yml")
 
     def templates(self):
         return [path for path in self.files if self.is_template(path)]
@@ -119,16 +119,29 @@ class Tree:
         text = re.sub(r"\{\{\s*common\s*\}\}", str(self.root / "common"), text)
         return re.sub(r"\{\{\s*playbook_dir\s*\}\}", str(playbook.parent), text)
 
-    def resolve(self, reference, kind, task_file, playbook):
+    @staticmethod
+    def fill(text, variables):
+        """A text with the variables that are texts themselves, and their keys."""
+        def value(match):
+            found = variables.get(match[1])
+            if match[2]:
+                found = found.get(match[2]) if isinstance(found, dict) else None
+            return found if isinstance(found, str) else match[0]
+        previous = None
+        while text != previous:
+            previous, text = text, re.sub(r"\{\{\s*(\w+)(?:\.(\w+))?\s*\}\}", value, text)
+        return text
+
+    def resolve(self, reference, kind, task_file, playbook, variables=None):
         """The file Ansible finds for a reference in a task: kind is "templates",
         "files" or "tasks". Jinja in the reference matches anything. None if none."""
-        reference = self.helpers(reference, playbook)
+        reference = self.helpers(self.fill(reference, variables or {}), playbook)
         match = re.search(r"common\s*~\s*'/([^']+)'", reference)
         if match:
             reference = str(self.root / "common" / match[1])
         pattern = re.sub(r"\{\{.*?\}\}", "*", reference)
         if os.path.isabs(pattern):
-            candidates = [pattern]
+            candidates = [os.path.normpath(pattern)]
         else:
             folders = [task_file.parent / kind, task_file.parent, playbook.parent / kind, playbook.parent]
             candidates = [str(folder / pattern) for folder in folders]
@@ -140,7 +153,8 @@ class Tree:
         return None
 
     def walk(self, tasks, task_file, playbook, inherited=None, seen=()):
-        """Every task of a list, includes and blocks followed: (task, its file, its variables)."""
+        """Every task of a list, includes and blocks followed: (task, its file, its
+        variables). An include with a literal loop is followed for each item."""
         for task in tasks or []:
             variables = dict(inherited or {}, **(task.get("vars") or {}))
             yield task, task_file, variables
@@ -150,9 +164,12 @@ class Tree:
             for key, value in task.items():
                 if module(key) in INCLUDES:
                     name = value["file"] if isinstance(value, dict) else value
-                    path = self.resolve(name, "tasks", task_file, playbook)
-                    if path and path not in seen:
-                        yield from self.walk(load(path), path, playbook, variables, seen + (path,))
+                    path = self.resolve(name, "tasks", task_file, playbook, variables)
+                    items = [{}]
+                    if isinstance(task.get("loop"), list):
+                        items = [{task.get("loop_control", {}).get("loop_var", "item"): item} for item in task["loop"]]
+                    for item in items if path and path not in seen else []:
+                        yield from self.walk(load(path), path, playbook, dict(variables, **item), seen + (path,))
 
     def play_tasks(self, play, playbook):
         for key in ("pre_tasks", "tasks", "post_tasks", "handlers"):
@@ -179,7 +196,9 @@ def template_uses(tree):
         for index, play in enumerate(tree.parsed[playbook]):
             for task, task_file, variables in tree.play_tasks(play, playbook):
                 use = {"playbook": playbook, "index": index, "play": play, "vars": variables,
-                       "task": task.get("name", ""), "loop": task.get("loop"), "delimiters": {}}
+                       "task": task.get("name", ""), "loop": task.get("loop"), "delimiters": {},
+                       # A task that looks whether the file is there does without it.
+                       "optional": "is exists" in str(task.get("when", ""))}
                 sources = []
                 for key, value in task.items():
                     if module(key) == "template" and isinstance(value, dict):
@@ -197,10 +216,12 @@ def template_uses(tree):
                         reference = match[1] if match[1].startswith("common") else match[1][1:-1]
                         if reference not in found:
                             found.append(reference)
-                if any(LOOKUP.search(text) for text in strings(use["loop"])):
+                # The loop, and the variables it names.
+                looped = [use["loop"]] + [variables[word] for word in re.findall(r"\w+", str(use["loop"])) if word in variables]
+                if any(LOOKUP.search(text) for text in strings(looped)):
                     use["loop"] = None
                 for reference in found:
-                    yield dict(use, source=reference, path=tree.resolve(reference, "templates", task_file, playbook))
+                    yield dict(use, source=reference, path=tree.resolve(reference, "templates", task_file, playbook, variables))
 
 
 def expand(tree, use, source, task_file):
@@ -216,9 +237,9 @@ def expand(tree, use, source, task_file):
                 name = re.sub(r"\{\{\s*item\.(\w+)\s*\}\}", lambda m: str(item.get(m[1], m[0])), name)
             if name not in done:
                 done.add(name)
-                yield dict(use, source=name, loop=[item], path=tree.resolve(name, "templates", task_file, use["playbook"]))
+                yield dict(use, source=name, loop=[item], path=tree.resolve(name, "templates", task_file, use["playbook"], use["vars"]))
     else:
-        yield dict(use, source=source, path=tree.resolve(source, "templates", task_file, use["playbook"]))
+        yield dict(use, source=source, path=tree.resolve(source, "templates", task_file, use["playbook"], use["vars"]))
 
 
 # --- Rendering through Ansible -------------------------------------------------

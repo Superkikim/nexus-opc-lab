@@ -82,6 +82,8 @@ ignored: { stdout_lines: [FIXTURE-SERIAL] }
 images: { stdout: fixture }
 compute_node: { rc: 0 }
 sso_certificate: { content: Zml4dHVyZSBjZXJ0aWZpY2F0ZQo= }
+monitoring_certificate: { content: Zml4dHVyZSBjZXJ0aWZpY2F0ZQo= }
+monitoring_token: { stdout: Zml4dHVyZQ== }
 current_name: { stdout: lab-fixture }
 front_door: { stdout: 10.77.0.150 }
 # What a wait is given, for the settings that hold its stages.
