@@ -9,7 +9,7 @@ Monitoring answers two questions: is something wrong, and why? It collects two t
 - **Metrics:** numbers over time, such as the memory used or the free space of a disk. They show that something changes. Prometheus stores them.
 - **Logs:** the messages that programs write. They often say why. Loki stores them.
 
-Grafana shows both, on pages called *dashboards*. All of it runs in its own virtual machine, so that it still works when OpenStack does not. You can find the reasons in the [“Monitoring” section of Decisions](../../docs/decisions.md#monitoring).
+Grafana shows both, on pages called *dashboards*. All of it runs in its own virtual machine, so that it still works when OpenStack does not. It comes before Ceph, OpenStack and Kubernetes: you watch each of them arrive. You can find the reasons in the [“Monitoring” section of Decisions](../../docs/decisions.md#monitoring).
 
 ## Before you start
 
@@ -25,7 +25,7 @@ This step runs automatically, after step 3 succeeds.
 
 Click **Sign in with single sign-on**, as [`labadmin`](../3-single-sign-on/README.md). If Keycloak is down, Grafana's own account still works: the user is `opc`, and its password is the entry **Grafana** of [the vault](../../docs/workflow.md#passwords-and-keys).
 
-The first page is the **Lab** dashboard. If no dot on it is orange or red, everything is fine.
+The first page is the **Lab** dashboard. If no dot on it is orange or red, everything is fine. Until their steps are done, Ceph, OpenStack and Kubernetes are grey, with the words *not installed yet*.
 
 ## What is created
 
@@ -48,9 +48,11 @@ The plan draws the lab as the layers of its architecture, from the hardware up t
 
 | Sign | Meaning |
 |---|---|
-| A dot | The state: green, fine; orange, a problem; red, down; grey, not used |
+| A dot | The state: green, fine; orange, a problem; red, down; grey, not used, or not installed yet |
 | A tank | How full it is: orange above 80 %, red above 90 % |
 | The errors in the logs | Counted over the last 5 minutes: their dot turns orange above 100 |
+
+The plan knows every layer from the start. A layer turns from grey to colour when its step ends. From then on, a layer that stops answering is red, not grey: its step leaves a mark in Prometheus, the metric `lab_layer_installed`.
 
 | Layer | What it shows |
 |---|---|
