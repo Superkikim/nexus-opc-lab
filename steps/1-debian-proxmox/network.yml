@@ -10,11 +10,11 @@
   hosts: all
   gather_facts: false
   become: true
-  vars_files: [vars.yml]
+  vars_files: [../../common/vars.yml, vars.yml]
 
   tasks:
     - name: Read the network configuration
-      ansible.builtin.include_tasks: tasks/read-network.yml
+      ansible.builtin.include_tasks: "{{ common }}/tasks/read-network.yml"
 
     - name: Read the lab host's name
       ansible.builtin.command: hostname

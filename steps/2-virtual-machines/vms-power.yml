@@ -13,13 +13,13 @@
   hosts: all
   gather_facts: false
   become: true
-  vars_files: [vars.yml]
+  vars_files: [../../common/vars.yml, vars.yml]
 
   tasks:
     - name: Check that each virtual machine has its place in the order
       ansible.builtin.assert:
         that: power_order | map(attribute='vms') | flatten | sort == vms | list | sort
-        fail_msg: "power_order, in ansible/vars.yml, does not list the same virtual machines as OpenTofu."
+        fail_msg: "power_order, in common/vars.yml, does not list the same virtual machines as OpenTofu."
         quiet: true
 
     # Proxmox VE waits "up" seconds after starting a virtual machine: only the
@@ -39,12 +39,12 @@
       changed_when: "'changed' in placed.stdout_lines"
 
     # The lab host stops the virtual machines through this service, and only if it
-    # is running. It starts at boot: see ansible/proxmox.yml. It is "activating"
+    # is running. It starts at boot: see proxmox.yml of Proxmox VE. It is "activating"
     # while it starts every virtual machine, each after the wait of its group, and
     # becomes "active" at the end, or "failed". Wait for that, up to the waits of the
     # groups, and a margin.
     - name: Wait for the service that stops the virtual machines
-      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      ansible.builtin.shell: "{{ watch }}"
       args:
         executable: /bin/bash
       changed_when: false

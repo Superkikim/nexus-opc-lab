@@ -1,5 +1,5 @@
 # Install single sign-on: Keycloak and its database, in containers, then let
-# Proxmox VE use it. The other services do when they are installed. See docs/steps/identity.md.
+# Proxmox VE use it. The other services do when they are installed. See README.md, beside this file.
 #
 # Hosts: the identity virtual machine, and the lab host itself.
 #
@@ -22,7 +22,7 @@
   hosts: "{{ identity_vm }}"
   gather_facts: false
   become: true
-  vars_files: [vars.yml]
+  vars_files: [../../common/vars.yml, vars.yml]
 
   vars:
     certificate_dir: "{{ identity_dir }}/certificate/{{ lab_host_address }}"
@@ -31,13 +31,13 @@
 
   tasks:
     - name: Install Docker
-      ansible.builtin.include_tasks: tasks/docker.yml
+      ansible.builtin.include_tasks: "{{ common }}/tasks/docker.yml"
       vars:
         docker_tools: [nftables]
 
     # Keycloak's metrics have no password.
     - name: Let only the monitoring read Keycloak's metrics
-      ansible.builtin.include_tasks: tasks/firewall.yml
+      ansible.builtin.include_tasks: "{{ common }}/tasks/firewall.yml"
       vars:
         firewall_rules: |
           chain input {
@@ -54,7 +54,7 @@
 
     # For the lab host's address: a new address gets a new certificate.
     - name: Make Keycloak's certificate
-      ansible.builtin.include_tasks: tasks/make-certificate.yml
+      ansible.builtin.include_tasks: "{{ common }}/tasks/make-certificate.yml"
       vars:
         certificate_name: single sign-on
         # The lab host's, for browsers, and its own inside the lab.
@@ -69,7 +69,7 @@
 
     - name: Configure the containers
       ansible.builtin.template:
-        src: identity/{{ item }}
+        src: "{{ item }}"
         dest: "{{ identity_dir }}/{{ item }}"
         variable_start_string: "[["
         variable_end_string: "]]"
@@ -106,7 +106,7 @@
       changed_when: false
 
     - name: Wait until Keycloak answers (a few minutes)
-      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      ansible.builtin.shell: "{{ watch }}"
       args:
         executable: /bin/bash
       changed_when: false
@@ -150,7 +150,7 @@
   hosts: "all:!{{ identity_vm }}"
   gather_facts: false
   become: true
-  vars_files: [vars.yml]
+  vars_files: [../../common/vars.yml, vars.yml]
 
   vars:
     pve_groups:
@@ -225,7 +225,7 @@
 
     # Also checks that the lab host reaches it, and trusts it.
     - name: Wait until the lab host reaches single sign-on
-      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      ansible.builtin.shell: "{{ watch }}"
       args:
         executable: /bin/bash
       changed_when: false

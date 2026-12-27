@@ -2,7 +2,7 @@
 # it to the lab. Cilium (network and front door), OpenStack's controller and disk
 # driver, Headlamp (web interface), kube-state-metrics, and the monitoring's
 # agent.
-# See docs/steps/kubernetes.md.
+# See README.md, beside this file.
 #
 # Hosts: the nodes, the control plane first, and the monitoring virtual machine.
 # Others are asked things.
@@ -24,7 +24,7 @@
 - name: Wait until the nodes are there
   hosts: "all:!{{ monitoring_vm }}"
   gather_facts: false
-  vars_files: [vars.yml]
+  vars_files: [../../common/vars.yml]
 
   vars:
     cluster: "{{ lookup('file', kubernetes_nodes_file) | from_json }}"
@@ -35,7 +35,7 @@
     - name: Wait until each node answers on the network
       block:
         - name: Wait until its SSH server answers
-          ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+          ansible.builtin.shell: "{{ watch }}"
           args:
             executable: /bin/bash
           delegate_to: "{{ lab_host_address }}"
@@ -74,7 +74,7 @@
             msg: "{{ inventory_hostname }} does not answer.\n{{ instance.stdout }}"
 
     - name: Wait until their first configuration is done
-      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      ansible.builtin.shell: "{{ watch }}"
       args:
         executable: /bin/bash
       become: true
@@ -97,7 +97,7 @@
   hosts: "all:!{{ monitoring_vm }}"
   gather_facts: false
   become: true
-  vars_files: [vars.yml]
+  vars_files: [../../common/vars.yml, ../6-monitoring/vars.yml, vars.yml]
 
   vars:
     cluster: "{{ lookup('file', kubernetes_nodes_file) | from_json }}"
@@ -243,7 +243,7 @@
       register: monitoring_certificate
 
     - name: Send its metrics and logs to the monitoring
-      ansible.builtin.include_tasks: tasks/agent.yml
+      ansible.builtin.include_tasks: "{{ common }}/tasks/agent.yml"
       vars:
         agent_pushes: true
         push_certificate: "{{ monitoring_certificate.content | b64decode }}"
@@ -252,7 +252,7 @@
   hosts: "{{ kubernetes_control_vm }}"
   gather_facts: false
   become: true
-  vars_files: [vars.yml]
+  vars_files: [../../common/vars.yml, ../3-single-sign-on/vars.yml, vars.yml]
 
   vars:
     cluster: "{{ lookup('file', kubernetes_nodes_file) | from_json }}"
@@ -276,13 +276,13 @@
     # Kubernetes reads it again by itself when it changes.
     - name: Let Kubernetes believe single sign-on
       ansible.builtin.template:
-        src: kubernetes/authentication.yaml.j2
+        src: authentication.yaml.j2
         dest: "{{ auth_dir }}/authentication.yaml"
         mode: "0644"
 
     - name: Write how the control plane is made
       ansible.builtin.template:
-        src: kubernetes/kubeadm.yaml.j2
+        src: kubeadm.yaml.j2
         dest: "{{ kubeadm_config }}"
         mode: "0600"
 
@@ -303,7 +303,7 @@
   hosts: "all:!{{ monitoring_vm }}:!{{ kubernetes_control_vm }}"
   gather_facts: false
   become: true
-  vars_files: [vars.yml]
+  vars_files: [../../common/vars.yml]
 
   tasks:
     - name: Look for the node in the cluster
@@ -333,10 +333,10 @@
   hosts: "all:!{{ monitoring_vm }}"
   gather_facts: false
   become: true
-  vars_files: [vars.yml]
+  vars_files: [../../common/vars.yml]
   tasks:
     - name: Wait until the kubelet holds shutdowns back
-      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      ansible.builtin.shell: "{{ watch }}"
       args:
         executable: /bin/bash
       changed_when: false
@@ -359,7 +359,7 @@
   hosts: "{{ kubernetes_control_vm }}"
   gather_facts: false
   become: true
-  vars_files: [vars.yml]
+  vars_files: [../../common/vars.yml, ../3-single-sign-on/vars.yml, ../4-ceph/vars.yml, vars.yml]
 
   vars:
     cluster: "{{ lookup('file', kubernetes_nodes_file) | from_json }}"
@@ -424,7 +424,7 @@
         content: "{{ item.content }}"
         mode: "0600"
       loop:
-        - { dest: cloud.conf, content: "{{ lookup('template', 'kubernetes/cloud.conf.j2') }}" }
+        - { dest: cloud.conf, content: "{{ lookup('template', 'cloud.conf.j2') }}" }
         - { dest: ca.pem, content: "{{ access.ca }}" }
       loop_control:
         label: "{{ item.dest }}"
@@ -444,7 +444,7 @@
 
     - name: Write the charts' settings
       ansible.builtin.template:
-        src: "kubernetes/values-{{ item }}.yaml.j2"
+        src: "values-{{ item }}.yaml.j2"
         dest: "{{ work_dir }}/{{ item }}.yaml"
         mode: "0600"
       loop: "{{ kubernetes_charts | list }}"
@@ -490,7 +490,7 @@
       changed_when: true
 
     - name: Wait until the nodes and the network are ready (a few minutes)
-      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      ansible.builtin.shell: "{{ watch }}"
       args:
         executable: /bin/bash
       changed_when: false
@@ -546,7 +546,7 @@
     # --- Storage, rights, the front door and the monitoring ----------------
 
     - name: Make the front door's certificate
-      ansible.builtin.include_tasks: tasks/make-certificate.yml
+      ansible.builtin.include_tasks: "{{ common }}/tasks/make-certificate.yml"
       vars:
         certificate_name: Kubernetes
         certificate_addresses: ["{{ lab_host_address }}"]
@@ -564,7 +564,7 @@
 
     - name: Write the storage classes, the rights, the front door and the monitoring's access
       ansible.builtin.template:
-        src: "kubernetes/{{ item }}.yaml.j2"
+        src: "{{ item }}.yaml.j2"
         dest: "{{ work_dir }}/{{ item }}.yaml"
         mode: "0600"
       loop: &manifests [storage, rbac, gateway, monitoring]
@@ -590,7 +590,7 @@
       no_log: true
 
     - name: Wait until the front door answers (a few minutes)
-      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      ansible.builtin.shell: "{{ watch }}"
       args:
         executable: /bin/bash
       changed_when: false
@@ -618,7 +618,7 @@
 
     # From the lab host, as browsers come: through OpenStack's load balancer.
     - name: Wait until Headlamp answers through the front door
-      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      ansible.builtin.shell: "{{ watch }}"
       args:
         executable: /bin/bash
       delegate_to: "{{ lab_host_address }}"
@@ -671,7 +671,7 @@
   hosts: "all:!{{ monitoring_vm }}"
   gather_facts: false
   become: true
-  vars_files: [vars.yml]
+  vars_files: [../../common/vars.yml, ../6-monitoring/vars.yml, vars.yml]
 
   vars:
     cluster: "{{ lookup('file', kubernetes_nodes_file) | from_json }}"
@@ -684,7 +684,7 @@
       register: monitoring_certificate
 
     - name: Let the agent read the cluster's metrics
-      ansible.builtin.include_tasks: tasks/agent.yml
+      ansible.builtin.include_tasks: "{{ common }}/tasks/agent.yml"
       vars:
         agent_pushes: true
         push_certificate: "{{ monitoring_certificate.content | b64decode }}"
@@ -694,14 +694,14 @@
   hosts: "{{ monitoring_vm }}"
   gather_facts: false
   become: true
-  vars_files: [vars.yml]
+  vars_files: [../../common/vars.yml, ../6-monitoring/vars.yml]
 
   tasks:
     - name: Probe Kubernetes' web page too
-      ansible.builtin.include_tasks: tasks/probes.yml
+      ansible.builtin.include_tasks: "{{ common }}/tasks/probes.yml"
 
     - name: Wait for the metrics of the nodes
-      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      ansible.builtin.shell: "{{ watch }}"
       args:
         executable: /bin/bash
       changed_when: false

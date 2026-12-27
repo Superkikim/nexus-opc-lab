@@ -1,5 +1,5 @@
 # Give the HDDs to the virtual machines, as OpenTofu planned it. Proxmox VE
-# reserves this to root: OpenTofu cannot do it. See docs/steps/virtual-machines.md.
+# reserves this to root: OpenTofu cannot do it. See README.md, beside this file.
 #
 # Variables:
 #   vms_file  the virtual machines, as OpenTofu created them
@@ -8,7 +8,7 @@
   hosts: all
   gather_facts: false
   become: true
-  vars_files: [vars.yml]
+  vars_files: [../../common/vars.yml, ../1-debian-proxmox/vars.yml, vars.yml]
 
   vars:
     vms_with_hdd: "{{ vms | dict2items | selectattr('value.hdd') }}"
@@ -23,7 +23,7 @@
 
     - name: Make the lab host itself ignore the HDDs
       ansible.builtin.template:
-        src: lvmlocal.conf.j2
+        src: "{{ common }}/templates/lvmlocal.conf.j2"
         dest: /etc/lvm/lvmlocal.conf
         mode: "0644"
       vars:

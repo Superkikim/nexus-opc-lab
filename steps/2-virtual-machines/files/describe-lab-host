@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Describe the lab host in JSON, for OpenTofu: see opentofu/variables.tf.
+"""Describe the lab host in JSON, for OpenTofu: see variables.tf of the step's opentofu folder.
 
 Usage: describe-lab-host VMS_VOLUME SSD_GROUP...
 
@@ -33,7 +33,7 @@ def lasting_name(disk):
     return os.path.join(BY_ID, names[0])
 
 
-SYSTEM_SSDS = 2  # the mirror: see ansible/debian.yml
+SYSTEM_SSDS = 2  # the mirror: see debian.yml of Proxmox VE
 
 vms_volume, *ssd_groups = sys.argv[1:]
 

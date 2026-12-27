@@ -13,7 +13,7 @@ PROMETHEUS = {"type": "prometheus", "uid": "prometheus"}
 LOKI = {"type": "loki", "uid": "loki"}
 
 FILES = Path(__file__).resolve().parent.parent / "files"
-RULES = FILES.parent / "templates" / "monitoring" / "rules.yml"
+RULES = FILES.parent / "templates" / "rules.yml"
 
 OPENSTACK_PROBLEMS = (
     'count({__name__=~"openstack_(nova|neutron|cinder)_agent_state"} == 0'

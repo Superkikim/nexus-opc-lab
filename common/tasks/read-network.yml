@@ -36,7 +36,7 @@
 - name: Check that the internal network is not already the local one
   ansible.builtin.assert:
     that: net.conflict == 'False'
-    fail_msg: "The local network already uses {{ internal_network }}: change internal_prefix in ansible/vars.yml."
+    fail_msg: "The local network already uses {{ internal_network }}: change internal_prefix in common/vars.yml."
     quiet: true
 
 - name: Use the address given with --ip

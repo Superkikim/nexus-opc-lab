@@ -1,5 +1,5 @@
 # Prepare Proxmox VE for the virtual machines, before OpenTofu creates them.
-# See docs/steps/virtual-machines.md.
+# See README.md, beside this file.
 #
 # Variables:
 #   token_file        local file where OpenTofu's token is saved
@@ -9,7 +9,7 @@
   hosts: all
   gather_facts: false
   become: true
-  vars_files: [vars.yml]
+  vars_files: [../../common/vars.yml, ../1-debian-proxmox/vars.yml, vars.yml]
 
   vars:
     tofu_user: opentofu@pve
@@ -119,7 +119,7 @@
     # --- The lab host -------------------------------------------------------
 
     - name: Read the network configuration
-      ansible.builtin.include_tasks: tasks/read-network.yml
+      ansible.builtin.include_tasks: "{{ common }}/tasks/read-network.yml"
 
     - name: Look for the description of the lab host
       ansible.builtin.stat:

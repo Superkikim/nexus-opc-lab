@@ -1,5 +1,5 @@
 # Written by nexus-opc-lab. What the blackbox exporter probes: see
-# tasks/probes.yml.
+# common's tasks/probes.yml.
 {% for page in web_pages %}
 {# Keycloak: what the services read. A page without address is the lab host's own. #}
 {% if page.id == 'keycloak' %}

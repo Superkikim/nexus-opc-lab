@@ -109,7 +109,7 @@ while true; do
 {% else %}
     if [ "$current" -gt "$stages" ]; then
         echo "{{ watch_what }}: ready after $((SECONDS - started))s. $state"
-        # For the log of the run: see callback_plugins/lab.py.
+        # For the log of the run: see plugins/callback/lab.py.
         echo "Stages of {{ watch_what }}: $(echo "$reached" | awk 'NF { $1 = $1; printf "%s%s", (n++ ? ", " : ""), $0 }')" >&3
         exit 0
     fi

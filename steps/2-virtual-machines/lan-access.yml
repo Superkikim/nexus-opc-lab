@@ -18,13 +18,13 @@
   hosts: all
   gather_facts: false
   become: true
-  vars_files: [vars.yml]
+  vars_files: [../../common/vars.yml, ../1-debian-proxmox/vars.yml]
 
   tasks:
     - name: Check that the web pages have each their own port
       ansible.builtin.assert:
         that: web_pages | map(attribute='lan_port') | unique | length == web_pages | length
-        fail_msg: "Two web pages have the same port: see web_pages in ansible/vars.yml."
+        fail_msg: "Two web pages have the same port: see web_pages in common/vars.yml."
         quiet: true
 
     - name: Install nftables
@@ -39,7 +39,7 @@
     # Proxmox VE's firewall does not filter what the lab host routes. This table
     # is apart from its rules, and from the NAT of the internal network.
     - name: Pass the web pages to the local network, and let it reach OpenStack, its instances, Grafana and Ceph's web interface
-      ansible.builtin.include_tasks: tasks/firewall.yml
+      ansible.builtin.include_tasks: "{{ common }}/tasks/firewall.yml"
       vars:
         firewall_rules: |
           chain pages {

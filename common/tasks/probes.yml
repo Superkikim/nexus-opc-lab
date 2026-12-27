@@ -8,6 +8,6 @@
 
 - name: Write what the monitoring probes
   ansible.builtin.template:
-    src: monitoring/probes.yml.j2
+    src: "{{ common }}/templates/probes.yml.j2"
     dest: "{{ monitoring_dir }}/prometheus/probes.yml"
     mode: "0644"

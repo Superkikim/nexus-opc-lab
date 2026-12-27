@@ -1,5 +1,5 @@
 # Install Ceph. Run on its virtual machines, through the lab host: the first one
-# creates the cluster, then adds the others. See docs/steps/ceph.md.
+# creates the cluster, then adds the others. See README.md, beside this file.
 #
 # Variables:
 #   vms_file       the virtual machines, as OpenTofu created them
@@ -15,7 +15,7 @@
   become: true
   # What runs once runs on the first virtual machine, never on another one.
   any_errors_fatal: true
-  vars_files: [vars.yml]
+  vars_files: [../../common/vars.yml, ../2-virtual-machines/vars.yml, ../3-single-sign-on/vars.yml, vars.yml]
 
   vars:
     ceph_image: quay.io/ceph/ceph:v{{ ceph_version }}
@@ -155,7 +155,7 @@
     # Ceph keeps what it saw of its disks and daemons for minutes: while
     # waiting, it is asked to look again.
     - name: Wait for the disks (a few minutes)
-      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      ansible.builtin.shell: "{{ watch }}"
       args:
         executable: /bin/bash
       changed_when: false
@@ -215,7 +215,7 @@
       run_once: true
 
     - name: Wait for Ceph's own pool
-      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      ansible.builtin.shell: "{{ watch }}"
       args:
         executable: /bin/bash
       changed_when: false
@@ -246,7 +246,7 @@
       run_once: true
 
     - name: Wait until Ceph is healthy (a few minutes)
-      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      ansible.builtin.shell: "{{ watch }}"
       args:
         executable: /bin/bash
       changed_when: false
@@ -292,7 +292,7 @@
     # --- Single sign-on ----------------------------------------------------
 
     # With it, the web interface sends people to Keycloak. To get Ceph's own
-    # form back: "ceph dashboard sso disable". See docs/steps/identity.md.
+    # form back: "ceph dashboard sso disable". See the README of single sign-on.
     - name: Read single sign-on's certificate
       ansible.builtin.slurp:
         src: "{{ sso_certificate_file }}"
@@ -308,7 +308,7 @@
       run_once: true
 
     - name: Wait until single sign-on answers
-      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      ansible.builtin.shell: "{{ watch }}"
       args:
         executable: /bin/bash
       changed_when: false
@@ -356,7 +356,7 @@
       run_once: true
 
     - name: Wait until Ceph's web interface answers
-      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      ansible.builtin.shell: "{{ watch }}"
       args:
         executable: /bin/bash
       changed_when: false

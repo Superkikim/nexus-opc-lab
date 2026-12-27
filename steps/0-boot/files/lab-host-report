@@ -23,8 +23,8 @@ from pathlib import Path
 
 # What the lab needs, besides the disks: see docs/getting-started.md. OpenTofu
 # gives the virtual machines their memory from the same file.
-SIZING = Path(__file__).resolve().parent.parent / "opentofu" / "sizing.json"
-SSDS = 2                # the system's mirror, see ansible/debian.yml; more are left unused
+SIZING = Path(__file__).resolve().parents[3] / "common" / "sizing.json"
+SSDS = 2                # the system's mirror, see debian.yml of Debian; more are left unused
 
 HOURS_PER_YEAR = 8766
 OLD_YEARS = 5           # years powered on
@@ -157,7 +157,7 @@ def build(lab_host, facts, ssd_gb, min_ssd_gb, min_hdds):
     ssds = [d for d in disks if d["kind"] == "SSD" and d["size_bytes"] >= min_ssd_gb * 1e9]
     hdds = [d for d in disks if d["kind"] == "HDD"]
     # The two the installation takes: NVMe first, then the smallest. See
-    # ansible/tasks/live-system.yml.
+    # common's tasks/live-system.yml.
     system = sorted(ssds, key=lambda d: (not d["name"].startswith("nvme"), d["size_bytes"], d["name"]))[:SSDS]
     sizes = [size(d["size_bytes"]) for d in system]
     if not sizes:

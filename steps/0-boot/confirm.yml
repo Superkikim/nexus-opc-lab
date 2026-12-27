@@ -10,11 +10,11 @@
   hosts: all
   gather_facts: false
   become: true
-  vars_files: [vars.yml]
+  vars_files: [../../common/vars.yml]
 
   tasks:
     - name: Check the live system, and select the disks
-      ansible.builtin.include_tasks: tasks/live-system.yml
+      ansible.builtin.include_tasks: "{{ common }}/tasks/live-system.yml"
 
     - name: Look for data on the disks
       ansible.builtin.command: wipefs --noheadings --output TYPE /dev/{{ item.name }}

@@ -1,6 +1,6 @@
 # Install monitoring: Prometheus (metrics), Loki (logs) and Grafana (to see
 # them), in containers. An agent on every server, Alloy, sends its metrics and logs.
-# See docs/steps/monitoring.md.
+# See README.md, beside this file.
 #
 # Hosts: the virtual machines, and the lab host itself.
 #
@@ -21,7 +21,7 @@
   hosts: "{{ monitoring_vm }}"
   gather_facts: false
   become: true
-  vars_files: [vars.yml]
+  vars_files: [../../common/vars.yml, ../1-debian-proxmox/vars.yml, ../3-single-sign-on/vars.yml, ../4-ceph/vars.yml, ../5-openstack/vars.yml, vars.yml]
 
   vars:
     certificate_dir: "{{ monitoring_dir }}/certificate"
@@ -67,7 +67,7 @@
         - "{{ certificate_dir }}"
 
     - name: Install Docker
-      ansible.builtin.include_tasks: tasks/docker.yml
+      ansible.builtin.include_tasks: "{{ common }}/tasks/docker.yml"
       vars:
         docker_tools: [nftables, unzip]
 
@@ -75,7 +75,7 @@
     # The lab host and the virtual machines send their metrics and logs, not
     # OpenStack's instances.
     - name: Let only the lab's servers reach Prometheus and Loki
-      ansible.builtin.include_tasks: tasks/firewall.yml
+      ansible.builtin.include_tasks: "{{ common }}/tasks/firewall.yml"
       vars:
         firewall_rules: |
           chain input {
@@ -91,7 +91,7 @@
     # The files have another syntax for variables: Prometheus and Grafana use {{ }}.
     - name: Configure the containers
       ansible.builtin.template:
-        src: monitoring/{{ item.src }}
+        src: "{{ item.src }}"
         dest: "{{ monitoring_dir }}/{{ item.dest }}"
         variable_start_string: "[["
         variable_end_string: "]]"
@@ -164,7 +164,7 @@
       register: plugin_unpacked
 
     - name: Make Grafana's certificate
-      ansible.builtin.include_tasks: tasks/make-certificate.yml
+      ansible.builtin.include_tasks: "{{ common }}/tasks/make-certificate.yml"
       vars:
         certificate_name: Grafana
         certificate_addresses: ["{{ vms[inventory_hostname].address }}"]
@@ -185,7 +185,7 @@
           floating_count | int, metric_sources | int, log_errors_window, log_errors_warning | int,
           kubernetes_nodes | list) }}
       ansible.builtin.template:
-        src: monitoring/lab.json
+        src: lab.json
         dest: "{{ dashboards_dir }}/lab.json"
         variable_start_string: "[["
         variable_end_string: "]]"
@@ -222,20 +222,20 @@
     # Only the broken lines are replaced: once Ceph fixes them, nothing is.
     - name: Check that Ceph's dashboards still need their correction
       ansible.builtin.debug:
-        msg: Ceph fixed its dashboard. Remove ceph_bug and ceph_fix from ansible/monitoring.yml.
+        msg: Ceph fixed its dashboard. Remove ceph_bug and ceph_fix from monitoring.yml.
       when: ceph_dashboards.results | map(attribute='stdout') | select('search', ceph_bug) | length == 0
 
     # As they are: their legends use {{ }}.
     - name: Install the lab's own dashboards
       ansible.builtin.copy:
-        src: templates/monitoring/dashboards/
+        src: templates/dashboards/
         dest: "{{ dashboards_dir }}/"
         mode: "0644"
 
     # --- Start -------------------------------------------------------------
 
     - name: Choose what the monitoring probes
-      ansible.builtin.include_tasks: tasks/probes.yml
+      ansible.builtin.include_tasks: "{{ common }}/tasks/probes.yml"
 
     - name: Start the containers (a few minutes)
       ansible.builtin.shell: |
@@ -246,7 +246,7 @@
       changed_when: false
 
     - name: Wait until they answer
-      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      ansible.builtin.shell: "{{ watch }}"
       args:
         executable: /bin/bash
       changed_when: false
@@ -291,7 +291,7 @@
     # OpenStack starts after the monitoring: the exporter waits for it.
     - name: Install what waits for OpenStack
       ansible.builtin.copy:
-        src: files/wait-for
+        src: "{{ common }}/files/wait-for"
         dest: /usr/local/sbin/lab-wait-for
         mode: "0755"
 
@@ -313,11 +313,11 @@
   hosts: all
   gather_facts: false
   become: true
-  vars_files: [vars.yml]
+  vars_files: [../../common/vars.yml, vars.yml]
 
   tasks:
     - name: Install the agent
-      ansible.builtin.include_tasks: tasks/agent.yml
+      ansible.builtin.include_tasks: "{{ common }}/tasks/agent.yml"
 
     # --- The description of the lab host ------------------------------------
 
@@ -398,11 +398,11 @@
 - name: Check the monitoring stack
   hosts: "{{ monitoring_vm }}"
   gather_facts: false
-  vars_files: [vars.yml]
+  vars_files: [../../common/vars.yml, vars.yml]
 
   tasks:
     - name: Wait for all the metrics (a few minutes)
-      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      ansible.builtin.shell: "{{ watch }}"
       args:
         executable: /bin/bash
       become: true

@@ -1,5 +1,5 @@
 # Alloy, the agent that sends the metrics and the logs of a server to the
-# monitoring virtual machine. See templates/monitoring/config.alloy.j2.
+# monitoring virtual machine. See templates/config.alloy.j2.
 #
 # Variables:
 #   agent_pushes  true on a server that may not read the lab's metrics and logs:
@@ -85,7 +85,7 @@
     content: "{{ item.content }}"
     mode: "0644"
   loop:
-    - { dest: "{{ agent_config }}", content: "{{ lookup('template', 'monitoring/config.alloy.j2') }}" }
+    - { dest: "{{ agent_config }}", content: "{{ lookup('template', common ~ '/templates/config.alloy.j2') }}" }
     - { dest: /etc/default/alloy, content: "CONFIG_FILE={{ agent_config }}\nCUSTOM_ARGS=--disable-reporting\nRESTART_ON_UPGRADE=true\n" }
     - { dest: /etc/systemd/system/alloy.service.d/lab.conf, content: "[Service]\nAmbientCapabilities=CAP_DAC_READ_SEARCH\n" }
   loop_control:

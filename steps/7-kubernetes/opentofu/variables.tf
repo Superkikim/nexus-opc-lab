@@ -1,4 +1,4 @@
-# Written by ansible/kubernetes-project.yml, from ansible/vars.yml.
+# Written by kubernetes-project.yml, from the variables of Ansible.
 
 variable "nodes" {
   description = "The instances of the cluster"

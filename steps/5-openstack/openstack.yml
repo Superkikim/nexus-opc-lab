@@ -1,5 +1,5 @@
 # Install OpenStack with Kolla-Ansible, which runs on the controller and talks to
-# the compute node. See docs/steps/openstack.md.
+# the compute node. See README.md, beside this file.
 #
 # Hosts: controller, compute, and the first Ceph virtual machine.
 #
@@ -21,17 +21,17 @@
   hosts: "{{ controller_vm }}:{{ compute_vm }}"
   gather_facts: false
   become: true
-  vars_files: [vars.yml]
+  vars_files: [../../common/vars.yml, vars.yml]
 
   tasks:
-    # OpenTofu chose the addresses of the virtual machines: see opentofu/main.tf.
+    # OpenTofu chose the addresses of the virtual machines: see main.tf of the virtual machines' opentofu folder.
     # Addresses compare like version numbers.
     - name: Check that the virtual machines leave OpenStack its addresses
       ansible.builtin.assert:
         that:
           - item not in [openstack_ips.internal, openstack_ips.api]
           - not (item is version(openstack_ips.first, '>=') and item is version(openstack_ips.last, '<='))
-        fail_msg: "{{ item }}, the address of a virtual machine, is one of OpenStack's: see openstack_ips in ansible/vars.yml."
+        fail_msg: "{{ item }}, the address of a virtual machine, is one of OpenStack's: see openstack_ips in common/vars.yml."
         quiet: true
       loop: "{{ vms.values() | map(attribute='address') }}"
       run_once: true
@@ -60,7 +60,7 @@
     # See docs/power.md.
     - name: Install what waits for the services OpenStack needs
       ansible.builtin.copy:
-        src: files/wait-for
+        src: "{{ common }}/files/wait-for"
         dest: /usr/local/sbin/lab-wait-for
         mode: "0755"
 
@@ -89,7 +89,7 @@
   hosts: "{{ controller_vm }}"
   gather_facts: false
   become: true
-  vars_files: [vars.yml]
+  vars_files: [../../common/vars.yml, ../2-virtual-machines/vars.yml, ../3-single-sign-on/vars.yml, ../4-ceph/vars.yml, vars.yml]
 
   vars:
     # The interfaces of the controller: for OpenStack itself, and for its instances.
@@ -141,7 +141,7 @@
       changed_when: true
 
     - name: Check this configuration
-      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      ansible.builtin.shell: "{{ watch }}"
       args:
         executable: /bin/bash
       changed_when: false
@@ -255,7 +255,7 @@
           changed_when: true
 
     - name: Make OpenStack's certificate
-      ansible.builtin.include_tasks: tasks/make-certificate.yml
+      ansible.builtin.include_tasks: "{{ common }}/tasks/make-certificate.yml"
       vars:
         certificate_dir: /etc/kolla/certificates
         certificate_name: OpenStack
@@ -296,7 +296,7 @@
       register: sso_trust
 
     - name: Wait until single sign-on answers
-      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      ansible.builtin.shell: "{{ watch }}"
       args:
         executable: /bin/bash
       changed_when: false
@@ -325,7 +325,7 @@
         that:
           - sso_description.json.token_endpoint.startswith(sso_internal_url)
           - sso_description.json.jwks_uri.startswith(sso_internal_url)
-        fail_msg: "Keycloak gave its token endpoint on another address than {{ sso_internal_url }}: see KC_HOSTNAME_BACKCHANNEL_DYNAMIC in ansible/templates/identity/compose.yml."
+        fail_msg: "Keycloak gave its token endpoint on another address than {{ sso_internal_url }}: see KC_HOSTNAME_BACKCHANNEL_DYNAMIC in compose.yml of single sign-on."
         quiet: true
 
     # --- Access to Ceph ----------------------------------------------------
@@ -440,7 +440,7 @@
     # A step of Kolla-Ansible says little while it downloads or starts: what it
     # does on both virtual machines is followed too.
     - name: Install OpenStack (up to an hour)
-      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      ansible.builtin.shell: "{{ watch }}"
       args:
         executable: /bin/bash
       vars:

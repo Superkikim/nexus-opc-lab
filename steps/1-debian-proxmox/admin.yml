@@ -11,7 +11,7 @@
 - name: Create the administration account
   hosts: all
   gather_facts: false
-  vars_files: [vars.yml]
+  vars_files: [../../common/vars.yml]
 
   tasks:
     - name: Install sudo

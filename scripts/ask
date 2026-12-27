@@ -11,7 +11,7 @@ unreachable. KEY is the name of a USB key made before. Writes continue,
 reinstall or new-key in ANSWER.
 install: press Enter to install Debian.
 disks: whether to use the additional SSDs, then to type ERASE. SURVEY is the file
-ansible/confirm.yml wrote about the disks. ANSWERS is written for the
+confirm.yml wrote about the disks. ANSWERS is written for the
 installation. With previous-lab, it says that the passwords and keys of the lab
 installed before are erased too. Nothing is erased here.
 restart: whether to restart the installed lab host on the USB key found in it;

@@ -1,4 +1,4 @@
-# The lab host, described by ansible/vms-prepare.yml.
+# The lab host, described by vms-prepare.yml.
 
 variable "node" {
   description = "Name of the lab host"

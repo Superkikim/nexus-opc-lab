@@ -1,5 +1,5 @@
 # The instances of Kubernetes, their network and what may reach them. See
-# docs/steps/kubernetes.md. The load balancers and the volumes are made later, by
+# ../README.md. The load balancers and the volumes are made later, by
 # the cluster itself.
 
 data "openstack_networking_network_v2" "external" {

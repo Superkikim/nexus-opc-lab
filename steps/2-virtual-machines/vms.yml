@@ -6,7 +6,7 @@
 - name: Check the virtual machines
   hosts: all
   gather_facts: false
-  vars_files: [vars.yml]
+  vars_files: [../../common/vars.yml, vars.yml]
 
   tasks:
     # vms-boot.yml saw them start: this is the last stage, the login.
@@ -17,7 +17,7 @@
     # cloud-init also installs the latest updates. 2: done, with warnings.
     # Its stages, as cloud-init records them. The last one installs the updates.
     - name: Wait until they are ready (a few minutes)
-      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      ansible.builtin.shell: "{{ watch }}"
       args:
         executable: /bin/bash
       changed_when: false

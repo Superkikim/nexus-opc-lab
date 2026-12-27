@@ -10,7 +10,7 @@
   hosts: all
   gather_facts: false
   become: true
-  vars_files: [vars.yml]
+  vars_files: [../../common/vars.yml, vars.yml]
 
   tasks:
     # --- SSH ---------------------------------------------------------------
@@ -155,7 +155,7 @@
 
     # The firewall takes up to 10 seconds to apply its configuration.
     - name: Wait for the firewall
-      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      ansible.builtin.shell: "{{ watch }}"
       args:
         executable: /bin/bash
       changed_when: false
@@ -193,7 +193,7 @@
         timeout: 30
 
     - name: Check the protection against failed logins
-      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      ansible.builtin.shell: "{{ watch }}"
       args:
         executable: /bin/bash
       changed_when: false

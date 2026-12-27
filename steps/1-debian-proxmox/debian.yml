@@ -1,6 +1,6 @@
 # Install Debian on the lab host, from the nexus-seed live system.
 # The disks the lab uses are erased, once confirm.yml has asked.
-# See docs/steps/debian-proxmox.md.
+# See README.md, beside this file.
 #
 # Variables:
 #   address_file         local file where the lab host's address is saved
@@ -19,7 +19,7 @@
   hosts: all
   gather_facts: false
   become: true
-  vars_files: [vars.yml]
+  vars_files: [../../common/vars.yml, vars.yml]
 
   vars:
     hostname: "{{ lab_host_name }}"
@@ -55,7 +55,7 @@
     # --- The live system and its disks ---------------------------------------
 
     - name: Check the live system, and select the disks
-      ansible.builtin.include_tasks: tasks/live-system.yml
+      ansible.builtin.include_tasks: "{{ common }}/tasks/live-system.yml"
 
     - name: Read your answer about the additional SSDs
       ansible.builtin.set_fact:
@@ -65,7 +65,7 @@
       ansible.builtin.include_tasks: tasks/used-disks.yml
 
     - name: Read the network configuration
-      ansible.builtin.include_tasks: tasks/read-network.yml
+      ansible.builtin.include_tasks: "{{ common }}/tasks/read-network.yml"
 
     # The question was asked before, by confirm.yml: see deploy.
 
@@ -308,7 +308,7 @@
 
     - name: Make LVM ignore them
       ansible.builtin.template:
-        src: lvmlocal.conf.j2
+        src: "{{ common }}/templates/lvmlocal.conf.j2"
         dest: "{{ target }}/etc/lvm/lvmlocal.conf"
         mode: "0644"
       vars:

@@ -1,7 +1,7 @@
 // The plan of the lab, drawn by Grafana's Business Text panel. Written by
 // nexus-opc-lab.
 //
-// lab_plan (ansible/filter_plugins/lab_plan.py) puts CONFIG above this script,
+// lab_plan (filter_plugins/lab_plan.py) puts CONFIG above this script,
 // and gives the queries it reads. The panel runs it each time the data change,
 // with "context".
 

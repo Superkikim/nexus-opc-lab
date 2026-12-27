@@ -1,11 +1,11 @@
-# The virtual machines of the lab. See docs/steps/virtual-machines.md.
+# The virtual machines of the lab. See ../README.md.
 
 # --- What to create ------------------------------------------------------------
 
 locals {
   # Memory of the lab host itself and of the virtual machines, in GiB: see
   # sizing.json, which the lab host report reads too.
-  memory = jsondecode(file("${path.module}/sizing.json")).memory_gib
+  memory = jsondecode(file("${path.module}/../../../common/sizing.json")).memory_gib
 
   # Size of an HDD's journal, in GiB.
   journal = 20
@@ -127,7 +127,7 @@ resource "proxmox_virtual_environment_vm" "vm" {
     ssd          = true
   }
 
-  # Ceph's SSD disks. Their HDD is added by ansible/vms-disks.yml.
+  # Ceph's SSD disks. Their HDD is added by vms-disks.yml.
   dynamic "disk" {
     for_each = each.value.ssd_disks
     content {
@@ -174,7 +174,7 @@ resource "proxmox_virtual_environment_vm" "vm" {
     prevent_destroy = true
 
     # Disks are only created: their HDD, added later, must stay. So must the
-    # power order, set by ansible/vms-power.yml.
+    # power order, set by vms-power.yml.
     ignore_changes = [disk, startup]
 
     precondition {

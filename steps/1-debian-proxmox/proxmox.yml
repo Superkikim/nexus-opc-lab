@@ -1,4 +1,4 @@
-# Install Proxmox VE on Debian. See docs/steps/debian-proxmox.md.
+# Install Proxmox VE on Debian. See README.md, beside this file.
 #
 # Variables:
 #   log           log of the long tasks
@@ -9,7 +9,7 @@
   hosts: all
   gather_facts: false
   become: true
-  vars_files: [vars.yml]
+  vars_files: [../../common/vars.yml, vars.yml]
 
   tasks:
     - name: Look for Proxmox VE
@@ -84,7 +84,7 @@
       changed_when: true
 
     - name: Wait for the web interface
-      ansible.builtin.shell: "{{ lookup('template', 'watch.sh.j2') }}"
+      ansible.builtin.shell: "{{ watch }}"
       args:
         executable: /bin/bash
       changed_when: false

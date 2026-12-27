@@ -172,11 +172,11 @@ fi
 
 # Ansible, and the library of the vault, in the project: nothing is installed on the computer itself.
 venv="$tools/venv"
-if ! cmp -s ansible/requirements.txt "$venv/requirements.txt"; then
+if ! cmp -s common/requirements.txt "$venv/requirements.txt"; then
     printf 'Installing Ansible...\n'
-    python3 -m venv "$venv" && retry "$venv/bin/pip" install -q --disable-pip-version-check -r ansible/requirements.txt ||
+    python3 -m venv "$venv" && retry "$venv/bin/pip" install -q --disable-pip-version-check -r common/requirements.txt ||
         die "cannot install Ansible."
-    cp ansible/requirements.txt "$venv/requirements.txt"
+    cp common/requirements.txt "$venv/requirements.txt"
 fi
 
 # OpenTofu, in the project too.
@@ -276,7 +276,7 @@ forget_lab() {
     prepare_ssh
 }
 
-export ANSIBLE_CONFIG="$PWD/ansible/ansible.cfg"
+export ANSIBLE_CONFIG="$PWD/common/ansible.cfg"
 export ANSIBLE_HOME="$PWD/$tools/ansible"
 export ANSIBLE_SSH_CONTROL_PATH_DIR="$sockets"
 export PYTHONWARNINGS=ignore
@@ -286,7 +286,7 @@ export PYTHONWARNINGS=ignore
 key_watcher=""
 restart_on_key() {
     local found device size label
-    if found="$(scripts/usb-key find "$lab_ssh" "$ADMIN_USER" "$installed_address" "$DATA_DIR/receiver/keys")"; then
+    if found="$(steps/0-boot/files/usb-key find "$lab_ssh" "$ADMIN_USER" "$installed_address" "$DATA_DIR/receiver/keys")"; then
         read -r device size label <<<"$found"
         scripts/ask restart "$device" "$size" "$label" "$sockets/restart" || die "no choice made."
         if [ "$(cat "$sockets/restart")" = yes ]; then
@@ -296,7 +296,7 @@ restart_on_key() {
     fi
     printf '\nPut the USB key in the lab host: it then restarts on it by itself.\n'
     (
-        until found="$(scripts/usb-key find "$lab_ssh" "$ADMIN_USER" "$installed_address" "$DATA_DIR/receiver/keys" 2>/dev/null)"; do
+        until found="$(steps/0-boot/files/usb-key find "$lab_ssh" "$ADMIN_USER" "$installed_address" "$DATA_DIR/receiver/keys" 2>/dev/null)"; do
             sleep 5
         done
         restart_lab_host "${found%% *}"
@@ -305,7 +305,7 @@ restart_on_key() {
 }
 
 restart_lab_host() {
-    if scripts/usb-key restart "$lab_ssh" "$ADMIN_USER" "$installed_address" "$1"; then
+    if steps/0-boot/files/usb-key restart "$lab_ssh" "$ADMIN_USER" "$installed_address" "$1"; then
         printf '\nThe lab host restarts on the USB key. If it does not, choose the key in its boot menu.\n'
     else
         printf '\nChoose the USB key in the boot menu of the lab host.\n'
@@ -531,7 +531,7 @@ wait_for_lab_host() {
 
 # Run a playbook, showing the progress of its long tasks on the first host.
 # Arguments: SSH configuration, user, playbook, and the hosts to run it on,
-# separated by commas (default: the lab host).
+# separated by commas (default: the lab host). The playbook is a path in steps/.
 playbook() {
     local hosts="${4:-$address}" variables
     variables="$(python3 -c 'import json, sys; print(json.dumps(dict(zip(sys.argv[1::2], sys.argv[2::2]))))' \
@@ -549,7 +549,7 @@ playbook() {
     scripts/progress "$1" "$2" "${hosts%%,*}" "$LOG" &
     progress=$!
     "$venv/bin/ansible-playbook" -i "$hosts," -u "$2" --ssh-common-args="-F '$1'" \
-        -e "@$lab_secrets" -e "$variables" "ansible/$3"
+        -e "@$lab_secrets" -e "$variables" "steps/$3"
     stop_progress
 }
 
@@ -664,14 +664,14 @@ if [ "$state" != installed ]; then
     wait_for_lab_host "$seed_ssh" "$SEED_USER" "$SSH_TIMEOUT" sudo -n true
 
     printf 'Checking the lab host...\n'
-    scripts/lab-host-report "$approved_file" "$seed_ssh" "$DATA_DIR/lab-host-report.md" "$SSD_GB" "$MIN_SSD_GB" "$MIN_HDDS"
+    steps/0-boot/files/lab-host-report "$approved_file" "$seed_ssh" "$DATA_DIR/lab-host-report.md" "$SSD_GB" "$MIN_SSD_GB" "$MIN_HDDS"
 
     # The last chance to read the report: installing Debian erases the disks.
     scripts/ask install || die "not confirmed."
     enter_time="$(date +%s)"
     # Nothing is recorded yet: the question is yours, and the log only says
     # what you answered.
-    playbook "$seed_ssh" "$SEED_USER" confirm.yml
+    playbook "$seed_ssh" "$SEED_USER" 0-boot/confirm.yml
     # An address: a lab was installed.
     previous_lab=""
     if [ -f "$address_file" ]; then
@@ -686,7 +686,7 @@ if [ "$state" != installed ]; then
     # --- Step 1: install Debian ----------------------------------------------
 
     step 1 "Debian and Proxmox VE"
-    playbook "$seed_ssh" "$SEED_USER" debian.yml
+    playbook "$seed_ssh" "$SEED_USER" 1-debian-proxmox/debian.yml
     printf '\nThe lab host restarts on Debian. This takes a few minutes.\n'
     address="$(cat "$address_file")"
     wait_for_lab_host "$lab_ssh" root "$RESTART_TIMEOUT" test -f /etc/debian_version
@@ -698,26 +698,26 @@ step 1 "Debian and Proxmox VE"
 
 # From now on, the administration account runs everything.
 if ! on_lab_host "$lab_ssh" "$ADMIN_USER" sudo -n true 2>/dev/null; then
-    playbook "$lab_ssh" root admin.yml
+    playbook "$lab_ssh" root 1-debian-proxmox/admin.yml
     on_lab_host "$lab_ssh" "$ADMIN_USER" sudo -n true || die "$ADMIN_USER cannot connect to $address."
 fi
 
 # --- Step 1, continued: install Proxmox VE -------------------------------------
 
 # The lab host restarts if its network changes.
-playbook "$lab_ssh" "$ADMIN_USER" network.yml
+playbook "$lab_ssh" "$ADMIN_USER" 1-debian-proxmox/network.yml
 address="$(cat "$address_file")"
 wait_for_lab_host "$lab_ssh" "$ADMIN_USER" "$RESTART_TIMEOUT" test ! -e "$RESTART_MARK"
 
 # The lab host restarts after Proxmox VE is installed.
-playbook "$lab_ssh" "$ADMIN_USER" proxmox.yml
+playbook "$lab_ssh" "$ADMIN_USER" 1-debian-proxmox/proxmox.yml
 wait_for_lab_host "$lab_ssh" "$ADMIN_USER" "$RESTART_TIMEOUT" test ! -e "$RESTART_MARK"
-playbook "$lab_ssh" "$ADMIN_USER" hardening.yml
+playbook "$lab_ssh" "$ADMIN_USER" 1-debian-proxmox/hardening.yml
 
 # --- Step 2: create the virtual machines ---------------------------------------
 
 step 2 "Virtual machines"
-playbook "$lab_ssh" "$ADMIN_USER" vms-prepare.yml
+playbook "$lab_ssh" "$ADMIN_USER" 2-virtual-machines/vms-prepare.yml
 
 # OpenTofu talks to Proxmox VE through SSH, which already trusts the lab host:
 # its certificate does not matter.
@@ -733,7 +733,7 @@ export TF_DATA_DIR="$PWD/$tofu_home/data"
 export TF_IN_AUTOMATION=1
 
 tofu() {
-    "$tofu_home/tofu" -chdir=opentofu "$@"
+    "$tofu_home/tofu" -chdir=steps/2-virtual-machines/opentofu "$@"
 }
 
 printf '\nCreating the virtual machines (a few minutes)...\n'
@@ -777,50 +777,50 @@ for name, vm in json.load(open(path)).items():
 EOF
 vms="$(python3 -c 'import json, sys; print(",".join(json.load(open(sys.argv[1]))))' "$vms_file")"
 # Ceph's virtual machines have the HDDs, in the order of their addresses, as
-# in vars.yml.
+# in common/vars.yml.
 ceph_vms="$(python3 -c 'import ipaddress, json, sys; vms = json.load(open(sys.argv[1])); print(",".join(sorted((name for name, vm in vms.items() if vm["hdd"]), key=lambda name: ipaddress.ip_address(vms[name]["address"]))))' "$vms_file")"
 
 # The local network only reaches what is meant for people.
-playbook "$lab_ssh" "$ADMIN_USER" lan-access.yml
-playbook "$lab_ssh" "$ADMIN_USER" vms-disks.yml
-playbook "$lab_ssh" "$ADMIN_USER" vms-power.yml
+playbook "$lab_ssh" "$ADMIN_USER" 2-virtual-machines/lan-access.yml
+playbook "$lab_ssh" "$ADMIN_USER" 2-virtual-machines/vms-disks.yml
+playbook "$lab_ssh" "$ADMIN_USER" 2-virtual-machines/vms-power.yml
 # Their start is seen from the lab host, then they are checked from the inside.
-playbook "$lab_ssh" "$ADMIN_USER" vms-boot.yml
-playbook "$lab_ssh" "$ADMIN_USER" vms.yml "$vms"
+playbook "$lab_ssh" "$ADMIN_USER" 2-virtual-machines/vms-boot.yml
+playbook "$lab_ssh" "$ADMIN_USER" 2-virtual-machines/vms.yml "$vms"
 
 # --- Step 3: install single sign-on ----------------------------------------------
 
 # Before the services that use it: each one plugs itself into it.
 step 3 "Single sign-on"
-playbook "$lab_ssh" "$ADMIN_USER" identity.yml "$IDENTITY_VM,$address"
+playbook "$lab_ssh" "$ADMIN_USER" 3-single-sign-on/identity.yml "$IDENTITY_VM,$address"
 
 # --- Step 4: install Ceph --------------------------------------------------------
 
 step 4 "Ceph"
-playbook "$lab_ssh" "$ADMIN_USER" ceph.yml "$ceph_vms"
+playbook "$lab_ssh" "$ADMIN_USER" 4-ceph/ceph.yml "$ceph_vms"
 
 # --- Step 5: install OpenStack ---------------------------------------------------
 
 step 5 "OpenStack"
 mkdir -p "$openstack_dir"
-playbook "$lab_ssh" "$ADMIN_USER" openstack.yml "$CONTROLLER_VM,$COMPUTE_VM,${ceph_vms%%,*}"
+playbook "$lab_ssh" "$ADMIN_USER" 5-openstack/openstack.yml "$CONTROLLER_VM,$COMPUTE_VM,${ceph_vms%%,*}"
 
 # --- Step 6: install monitoring --------------------------------------------------
 
 step 6 "Monitoring"
-playbook "$lab_ssh" "$ADMIN_USER" monitoring.yml "$MONITORING_VM,$vms,$address"
+playbook "$lab_ssh" "$ADMIN_USER" 6-monitoring/monitoring.yml "$MONITORING_VM,$vms,$address"
 
 # --- Step 7: install Kubernetes --------------------------------------------------
 
 step 7 "Kubernetes"
 mkdir -p "$kubernetes_dir"
-playbook "$lab_ssh" "$ADMIN_USER" kubernetes-project.yml "$CONTROLLER_VM"
+playbook "$lab_ssh" "$ADMIN_USER" 7-kubernetes/kubernetes-project.yml "$CONTROLLER_VM"
 
 # OpenTofu talks to OpenStack through SSH: its API is inside the lab. It is
 # prepared first: its download does not go that way.
 export TF_DATA_DIR="$PWD/$tofu_home/data-kubernetes"
 tofu_kubernetes() {
-    "$tofu_home/tofu" -chdir=opentofu/kubernetes "$@"
+    "$tofu_home/tofu" -chdir=steps/7-kubernetes/opentofu "$@"
 }
 retry tofu_kubernetes init -input=false -reconfigure -backend-config="path=$kubernetes_dir/terraform.tfstate" >/dev/null ||
     die "cannot prepare OpenTofu."
@@ -872,10 +872,10 @@ EOF
 # The control plane first: its long tasks are the ones deploy shows.
 nodes="$(python3 -c 'import json, sys; nodes = json.load(open(sys.argv[1]))["nodes"]; print(",".join(sorted(nodes, key=lambda name: (nodes[name]["role"] != "control", name))))' "$kubernetes_nodes")"
 kubernetes_control="${nodes%%,*}"
-playbook "$lab_ssh" "$ADMIN_USER" kubernetes.yml "$nodes,$MONITORING_VM"
+playbook "$lab_ssh" "$ADMIN_USER" 7-kubernetes/kubernetes.yml "$nodes,$MONITORING_VM"
 
 # Its front door has an address: show it on the lab host.
-playbook "$lab_ssh" "$ADMIN_USER" lan-access.yml
+playbook "$lab_ssh" "$ADMIN_USER" 2-virtual-machines/lan-access.yml
 
 # --- The end -------------------------------------------------------------------
 
