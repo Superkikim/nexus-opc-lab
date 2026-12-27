@@ -1,0 +1,11 @@
+name: Boot on the USB key
+doing: Starting the lab host on the USB key, then asking you to confirm the installation.
+ready: The lab host runs from the USB key, and you confirmed which disks to erase.
+files:
+  - title: USB key and live system (nexus-seed)
+    paths:
+      - receiver/keys/*.json
+      - receiver/cert.pem
+      - receiver/key.pem
+      - controller/id_ed25519
+      - controller/id_ed25519.pub

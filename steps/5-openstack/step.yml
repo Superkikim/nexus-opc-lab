@@ -1,0 +1,9 @@
+name: OpenStack
+doing: Installing the private cloud.
+ready: A private cloud, which makes instances, networks and volumes on request.
+pages: [openstack]
+passwords:
+  - { name: openstack_password, group: rescue, title: OpenStack, user: admin }
+  - { name: keystone_client_secret, group: internal, title: OpenStack to Keycloak, user: keystone }
+files:
+  - { title: OpenStack's command line, paths: [openstack/clouds.yaml, openstack/ca.pem] }

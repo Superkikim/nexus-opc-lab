@@ -1,0 +1,9 @@
+name: Debian and Proxmox VE
+doing: Installing Debian and Proxmox VE on the lab host.
+ready: The lab host runs Proxmox VE, ready for virtual machines.
+pages: [proxmox]
+passwords:
+  - { name: proxmox_password, group: rescue, title: Proxmox VE, user: "{admin_user}" }
+  - { name: root_password, group: rescue, title: The lab host's console, user: root }
+files:
+  - { title: SSH key of the lab, paths: [ssh/id_ed25519, ssh/id_ed25519.pub] }

@@ -1,0 +1,9 @@
+name: Monitoring
+doing: Installing the metrics, the logs and their dashboards.
+ready: One view of the whole lab, with its metrics and its logs.
+pages: [grafana]
+passwords:
+  - { name: grafana_password, group: rescue, title: Grafana, user: "{admin_user}" }
+  - { name: grafana_client_secret, group: internal, title: Grafana to Keycloak, user: grafana }
+  - { name: push_password, group: internal, title: Metrics and logs that are only received, user: kubernetes }
+  - { name: grafana_metrics_password, group: internal, title: Grafana's own metrics, user: prometheus }

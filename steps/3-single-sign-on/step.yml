@@ -1,0 +1,9 @@
+name: Single sign-on
+doing: Installing Keycloak, which holds the accounts of people.
+ready: One account opens the web pages, starting with Proxmox VE.
+pages: [keycloak]
+passwords:
+  - { name: sso_password, group: top, title: "Single sign-on, for every web interface", user: "{sso_user}" }
+  - { name: keycloak_password, group: rescue, title: "Keycloak, all realms", user: admin }
+  - { name: keycloak_database_password, group: internal, title: Keycloak's database, user: keycloak }
+  - { name: proxmox_client_secret, group: internal, title: Proxmox VE to Keycloak, user: proxmox }

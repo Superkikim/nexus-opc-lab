@@ -1,0 +1,5 @@
+name: Virtual machines
+doing: Creating the virtual machines, which are the servers of the lab.
+ready: The virtual machines run, and the local network only reaches what is meant for people.
+files:
+  - { title: OpenTofu's access to Proxmox VE, paths: [opentofu/token] }

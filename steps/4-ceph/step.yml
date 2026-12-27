@@ -1,0 +1,6 @@
+name: Ceph
+doing: Installing the storage.
+ready: Redundant storage, on the hard disks and the SSDs.
+pages: [ceph]
+passwords:
+  - { name: ceph_password, group: rescue, title: Ceph, user: "{admin_user}" }
