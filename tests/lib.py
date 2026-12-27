@@ -244,10 +244,27 @@ def expand(tree, use, source, task_file):
 
 # --- Rendering through Ansible -------------------------------------------------
 
-def fixtures(tree, work):
-    """The extra variables of a rendering, and the files they name, made in work."""
+def step_of(path):
+    """The number and the subject of the step a file belongs to, or None."""
+    found = re.search(r"/steps/(\d+)-([^/]+)/", str(path))
+    return (int(found[1]), found[2]) if found else None
+
+
+def fixtures(tree, work, step=None):
+    """The extra variables of a rendering, and the files they name, made in work.
+    With the number of a step: only what exists when this step runs."""
     data = load(FIXTURES)
+    made_by, declared = data.pop("made_by"), {}
+    for path in tree.root.glob("steps/*/step.yml"):
+        declared[step_of(path)] = load(path)
+    numbers = {subject: number for number, subject in declared}
+    for (number, _), content in declared.items():
+        for password in content.get("passwords") or []:
+            if step is not None and number > step:
+                data.pop(password["name"], None)
     for name, content in data.pop("files").items():
+        if step is not None and name in made_by and numbers[made_by[name]] > step:
+            continue
         path = work / "data" / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content if isinstance(content, str) else json.dumps(content))
@@ -309,8 +326,8 @@ def attempt(number, work, task):
 
 
 def render(tree, work, uses):
-    """Render each use of a template. Returns their texts, in the same order."""
-    extra = fixtures(tree, work)
+    """Render each use of a template, with what exists at its step. Returns their
+    texts, in the same order."""
     (work / "out").mkdir(parents=True, exist_ok=True)
     groups = {}
     for number, use in enumerate(uses):
@@ -321,12 +338,17 @@ def render(tree, work, uses):
                 "ansible.builtin.template": dict(use["delimiters"], src=str(use["path"]), dest=str(work / "out" / str(number)), mode="0644")}
         if use["loop"] is not None:
             task["loop"] = use["loop"]
-        groups.setdefault(playbook.name if play else "", []).append(
+        groups.setdefault(playbook if play else None, []).append(
             {"hosts": play.get("hosts", "all") if play else "all", "gather_facts": False, "vars_files": files,
              "vars": dict(play.get("vars") or {}, **use["vars"]) if play else {},
              "tasks": attempt(number, work, task)})
-    at_once(lambda group: run_plays(tree, work / ("run-" + group[0]), group[1], extra, hosts_of(Path(group[0]) if group[0] else None, extra)),
-            groups.items())
+
+    def run(group):
+        playbook, plays = group
+        folder = work / ("run-" + (playbook.name if playbook else ""))
+        extra = fixtures(tree, folder, step_of(playbook)[0] if playbook and step_of(playbook) else None)
+        run_plays(tree, folder, plays, extra, hosts_of(playbook, extra))
+    at_once(run, groups.items())
     results = []
     for number in range(len(uses)):
         path = work / "out" / str(number)

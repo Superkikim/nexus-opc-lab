@@ -51,6 +51,17 @@ kubernetes_openstack_password: fixture-13
 push_password: fixture-14
 grafana_metrics_password: fixture-15
 
+# The step that makes each of the files below that is not there from the start: a
+# template of a step before it is rendered without the file. Likewise for the
+# passwords, which the step.yml files declare.
+made_by:
+  vms.json: virtual-machines
+  openstack/ca.pem: openstack
+  openstack/clouds.yaml: openstack
+  kubernetes/gateway: kubernetes
+  kubernetes/openstack.json: kubernetes
+  kubernetes/nodes.json: kubernetes
+
 files:
   address: "10.77.0.1\n"
   id.pub: "ssh-ed25519 AAAAfixture lab\n"
