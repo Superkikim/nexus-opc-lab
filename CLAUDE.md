@@ -21,6 +21,10 @@ A service added to `./deploy` (Kubernetes, GitLab, a database console...) is not
 - its step comes after single sign-on in `deploy`
 - [steps/3-single-sign-on/README.md](steps/3-single-sign-on/README.md) says how to sign in to it
 
+## Every step brings its monitoring
+
+What a step installs is watched before the step ends: its metrics, its pages and its problems are in its `monitoring` folder, which [`common/tasks/monitor.yml`](common/tasks/monitor.yml) gives to the monitoring.
+
 ## Every secret goes into the vault
 
 A new password or secret is one more line of `passwords` in the `step.yml` of the step that brings it; a new key or access file, one of `files`. [`scripts/vault`](scripts/vault) reads them:

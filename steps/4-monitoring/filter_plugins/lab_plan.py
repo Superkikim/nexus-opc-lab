@@ -6,14 +6,12 @@ style (files/lab-panel.css).
 """
 
 import json
-import re
 from pathlib import Path
 
 PROMETHEUS = {"type": "prometheus", "uid": "prometheus"}
 LOKI = {"type": "loki", "uid": "loki"}
 
 FILES = Path(__file__).resolve().parent.parent / "files"
-RULES = FILES.parent / "templates" / "rules.yml"
 
 OPENSTACK_PROBLEMS = (
     'count({__name__=~"openstack_(nova|neutron|cinder)_agent_state"} == 0'
@@ -23,8 +21,12 @@ OPENSTACK_PROBLEMS = (
 
 # What the script reads, by name.
 QUERIES = {
+    # The layers whose step is done: see common's tasks/monitor.yml.
+    "layers": "lab_layer_installed",
     "up": 'up{job="server"}',
     "alerts": 'ALERTS{alertstate="firing"}',
+    # How many problems are looked for: all the rules but those of "layers".
+    "watched": 'sum(prometheus_rule_group_rules{rule_group!~".*;installed"})',
     # What lab-inventory finds on the lab host.
     "inventory": '{__name__=~"lab_.+"}',
     "cpu": '100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[2m])))',
@@ -64,8 +66,10 @@ QUERIES = {
         'nova_memory_available_bytes|nova_running_vms|cinder_volumes|neutron_floating_ips|glance_images)"}'
     ),
     "openstack_state": f"2 * ({OPENSTACK_PROBLEMS}) or vector(0)",
-    # Kubernetes' are not among the sources expected.
-    "sources": 'count(up{cluster!="kubernetes"} == 1)',
+    # What Prometheus reads itself, up or not. A server that stops sending is not
+    # there: the plan knows how many there are. Kubernetes has its own nodes.
+    "sources_up": 'count(up{cluster!="kubernetes"} == 1)',
+    "sources_read": 'count(up{cluster!="kubernetes", job!="server"})',
     "kubernetes": 'up{job="kubernetes"}',
     "keycloak": 'up{job="keycloak"}',
     "probes": "probe_success",
@@ -89,7 +93,7 @@ def target(name, expr, datasource):
 
 def lab_plan(vms, ceph_vms, controller_vm, compute_vm, monitoring_vm, web_pages, lab_host_address,
              dashboards, classes, vms_storage, lan_bridge, internal_bridge, internal_network,
-             floating_ips, sources, errors_window, errors_warning, kubernetes_nodes):
+             floating_ips, errors_window, errors_warning, kubernetes_nodes):
     """The panel. vms are the virtual machines as OpenTofu created them."""
     first = [monitoring_vm, *ceph_vms, controller_vm, compute_vm]
     order = first + sorted(set(vms) - set(first))
@@ -104,11 +108,8 @@ def lab_plan(vms, ceph_vms, controller_vm, compute_vm, monitoring_vm, web_pages,
         "internal_bridge": internal_bridge,
         "internal_network": internal_network,
         "floating_ips": floating_ips,
-        "sources": sources,
         "kubernetes_nodes": kubernetes_nodes,
         "errors": {"window": errors_window, "warning": errors_warning},
-        # What Prometheus watches: the names of its rules.
-        "watched": re.findall(r"- alert: (.+)", RULES.read_text()),
         "styles": (FILES / "lab-panel.css").read_text(),
     }
     script = f"const CONFIG = {json.dumps(config)};\n" + (FILES / "lab-panel.js").read_text()

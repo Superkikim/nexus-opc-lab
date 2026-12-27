@@ -1,0 +1,18 @@
+# Written by nexus-opc-lab. What is a problem for single sign-on.
+
+groups:
+  - name: single-sign-on
+    rules:
+      - alert: Many failed logins
+        expr: sum by (realm) (increase(keycloak_user_events_total{event="login", error!=""}[5m])) > 20
+        labels: { where: "Keycloak, realm {{ $labels.realm }}", dashboard: "[[ grafana_dashboards.keycloak ]]" }
+
+      - alert: Keycloak errors
+        expr: sum(rate(http_server_requests_seconds_count{job="keycloak", status=~"5.."}[5m])) > 0.1
+        for: 5m
+        labels: { where: "Keycloak", dashboard: "[[ grafana_dashboards.keycloak ]]" }
+
+      - alert: Keycloak waits for its database
+        expr: max(agroal_awaiting_count{job="keycloak"}) > 0
+        for: 5m
+        labels: { where: "Keycloak", dashboard: "[[ grafana_dashboards.keycloak ]]" }

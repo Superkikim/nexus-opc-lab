@@ -1,0 +1,14 @@
+# Written by nexus-opc-lab. What is a problem for Ceph.
+
+groups:
+  - name: ceph
+    rules:
+      - alert: Ceph warning
+        expr: max(ceph_health_status) == 1
+        for: 10m
+        labels: { where: Ceph }
+
+      - alert: Ceph error
+        expr: max(ceph_health_status) == 2
+        for: 1m
+        labels: { where: Ceph }

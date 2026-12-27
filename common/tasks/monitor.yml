@@ -1,0 +1,121 @@
+# Watch a layer of the lab: give the monitoring what its step brings in its
+# monitoring folder, then wait until its metrics arrive. Each step runs it for its
+# own layer, once the layer works. It runs on the monitoring virtual machine,
+# whatever the hosts of the play.
+#
+# The folder may hold, all optional:
+#   sources.yml   where Prometheus reads its metrics (scrape_configs)
+#   probes.yml    the pages and APIs that the blackbox exporter asks
+#   rules.yml     what is a problem
+#   dashboards/   its dashboards, in the folders of Grafana
+# The first three use [[ ]] for variables, as Prometheus uses {{ }}.
+#
+# Variables:
+#   monitor_layer   the name of the layer
+#   monitor_folder  the monitoring folder of its step
+#   monitor_pushed  the sources that agents send, and how many: { job: count }
+#   monitor_sent    metrics that come another way: one name of each is enough
+# The play also needs the variables of the monitoring's vars.yml.
+
+- name: Watch this layer
+  delegate_to: "{{ monitoring_vm }}"
+  become: true
+  vars:
+    # What its files hold, to wait for it.
+    layer_sources: "{{ (lookup('template', monitor_folder ~ '/sources.yml', variable_start_string='[[', variable_end_string=']]')
+      | from_yaml).scrape_configs if (monitor_folder ~ '/sources.yml') is exists else [] }}"
+    layer_probes: "{{ lookup('template', monitor_folder ~ '/probes.yml', variable_start_string='[[', variable_end_string=']]')
+      | from_yaml if (monitor_folder ~ '/probes.yml') is exists else [] }}"
+    # As lab-sources reads them.
+    layer_jobs: >-
+      {% for source in layer_sources %}
+      {{ source.job_name }}={{ source.static_configs | map(attribute='targets') | flatten | length }}
+      {% endfor %}
+      {% for job, count in (monitor_pushed | default({})).items() %}
+      {{ job }}={{ count }}
+      {% endfor %}
+    layer_services: "{{ layer_probes | map(attribute='labels') | map(attribute='service') | map('quote') | join(' ') }}"
+  block:
+    - name: Give the monitoring the sources, the probes and the problems of this layer
+      ansible.builtin.template:
+        src: "{{ monitor_folder }}/{{ item }}.yml"
+        dest: "{{ monitoring_dir }}/prometheus/{{ item }}/{{ monitor_layer }}.yml"
+        variable_start_string: "[["
+        variable_end_string: "]]"
+        mode: "0644"
+      loop: [sources, probes, rules]
+      when: (monitor_folder ~ '/' ~ item ~ '.yml') is exists
+
+    # The plan of the lab shows a layer without it as not installed yet, whatever
+    # its metrics say. With it, a layer that does not answer is down.
+    - name: Say that this layer is installed
+      ansible.builtin.copy:
+        dest: "{{ monitoring_dir }}/prometheus/rules/{{ monitor_layer }}-installed.yml"
+        content: |
+          # Written by nexus-opc-lab. This layer is installed: for the plan of the lab.
+          groups:
+            - name: installed
+              rules:
+                - record: lab_layer_installed
+                  expr: vector(1)
+                  labels: { layer: {{ monitor_layer }} }
+        mode: "0644"
+
+    # As they are: their legends use {{ }}. Grafana finds them by itself.
+    - name: Install the dashboards of this layer
+      ansible.builtin.copy:
+        src: "{{ monitor_folder }}/dashboards/"
+        dest: "{{ monitoring_dir }}/grafana/dashboards/"
+        mode: "0644"
+      when: (monitor_folder ~ '/dashboards') is exists
+
+    # Checked first: Prometheus would not start again with a file it refuses. It
+    # keeps its data and its other sources.
+    - name: Make Prometheus read its files again
+      ansible.builtin.shell: |
+        set -e
+        cd {{ monitoring_dir }}
+        docker compose exec -T prometheus promtool check config /etc/prometheus/prometheus.yml
+        docker compose kill -s SIGHUP prometheus
+      changed_when: false
+
+    - name: Wait until the monitoring sees this layer (a few minutes)
+      ansible.builtin.shell: "{{ watch }}"
+      args:
+        executable: /bin/bash
+      changed_when: false
+      vars:
+        watch_what: "Metrics of {{ monitor_layer }}"
+        # Where the agents send, and what Prometheus reads.
+        why_down: |
+          lab-sources
+          echo "What a server sends: its agent says why it fails in journalctl -u alloy"
+          cd {{ monitoring_dir }} && docker compose logs --no-color --tail 20 push prometheus
+        watch_stages:
+          - name: Prometheus has read its files
+            check: |
+              curl -sf --max-time 10 http://localhost:{{ prometheus_port }}/metrics | grep '^prometheus_config_last_reload_successful' | grep ' 1$' || return 1
+              curl -sf --max-time 10 'http://localhost:{{ prometheus_port }}/api/v1/query?query=lab_layer_installed' | grep -q '"layer":"{{ monitor_layer }}"'
+            diagnose: |
+              cd {{ monitoring_dir }} && docker compose ps -a && docker compose logs --no-color --tail 40 prometheus
+            stall: 90
+          - name: its sources are known
+            check: |
+              lab-sources known {{ layer_jobs }}
+            diagnose: "{{ why_down }}"
+          - name: its sources are up
+            check: |
+              lab-sources up {{ layer_jobs }}
+            diagnose: "{{ why_down }}"
+          - name: what it sends itself arrives
+            check: |
+              lab-sources sent {{ monitor_sent | default([]) | join(' ') }}
+            diagnose: "{{ why_down }}"
+          - name: its pages and APIs answer
+            check: |
+              lab-sources answer {{ layer_services }}
+            diagnose: |
+              lab-sources
+              cd {{ monitoring_dir }} && docker compose logs --no-color --tail 40 blackbox
+        watch_stall: 300
+        watch_limit: 900

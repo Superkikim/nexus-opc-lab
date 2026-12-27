@@ -1,0 +1,70 @@
+# Written by nexus-opc-lab. What is a problem for the servers, for
+# the pages of every layer and for the monitoring itself: shown on the "Lab" dashboard.
+
+groups:
+  - name: monitoring
+    rules:
+      # --- The servers ---
+
+      - alert: Server down
+        expr: last_over_time(up{job="server"}[1d]) unless up{job="server"}
+        for: 1m
+        labels: { where: "{{ $labels.instance }}" }
+
+      - alert: Disk almost full
+        expr: max by (instance, mountpoint) (1 - node_filesystem_avail_bytes{fstype=~"ext4|xfs|vfat"} / node_filesystem_size_bytes) > 0.9
+        for: 10m
+        labels: { where: "{{ $labels.instance }}, {{ $labels.mountpoint }}" }
+
+      - alert: Memory almost full
+        expr: max by (instance) (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 0.95
+        for: 10m
+        labels: { where: "{{ $labels.instance }}" }
+
+      # --- What the other layers give ---
+
+      - alert: No metrics
+        expr: up{job!~"server|kubernetes"} == 0
+        for: 5m
+        labels: { where: "{{ $labels.job }} {{ $labels.instance }}" }
+
+      - alert: Page not answering
+        expr: probe_success{job="probe", group="web"} == 0
+        for: 5m
+        labels: { where: "{{ $labels.service }}", dashboard: "[[ grafana_dashboards.endpoints ]]" }
+
+      - alert: Certificate expires soon
+        expr: probe_ssl_earliest_cert_expiry{job="probe"} - time() < 14 * 86400
+        for: 10m
+        labels: { where: "{{ $labels.service }}", dashboard: "[[ grafana_dashboards.endpoints ]]" }
+
+      # --- The monitoring itself ---
+
+      - alert: Rules failing
+        expr: increase(prometheus_rule_evaluation_failures_total[5m]) > 0
+        labels: { where: "Prometheus", dashboard: "[[ grafana_dashboards.monitoring ]]" }
+
+      - alert: Configuration refused
+        expr: prometheus_config_last_reload_successful == 0
+        for: 5m
+        labels: { where: "Prometheus", dashboard: "[[ grafana_dashboards.monitoring ]]" }
+
+      - alert: Metrics storage almost full
+        expr: (prometheus_tsdb_storage_blocks_bytes + prometheus_tsdb_wal_storage_size_bytes + prometheus_tsdb_head_chunks_storage_size_bytes) / prometheus_tsdb_retention_limit_bytes > 0.9
+        for: 10m
+        labels: { where: "Prometheus", dashboard: "[[ grafana_dashboards.monitoring ]]" }
+
+      - alert: Loki errors
+        expr: sum(rate(loki_request_duration_seconds_count{status_code=~"5.."}[5m])) > 0.1 or sum(increase(loki_ingester_chunks_flush_failures_total[10m])) > 0 or sum(increase(loki_panic_total[10m])) > 0
+        for: 5m
+        labels: { where: "Loki", dashboard: "[[ grafana_dashboards.monitoring ]]" }
+
+      - alert: Logs refused
+        expr: sum by (reason) (rate(loki_discarded_samples_total[5m])) > 0
+        for: 15m
+        labels: { where: "Loki, {{ $labels.reason }}", dashboard: "[[ grafana_dashboards.monitoring ]]" }
+
+      - alert: Old logs not removed
+        expr: time() - (loki_boltdb_shipper_compact_tables_operation_last_successful_run_timestamp_seconds > 0) > 3 * 3600
+        for: 1h
+        labels: { where: "Loki", dashboard: "[[ grafana_dashboards.monitoring ]]" }

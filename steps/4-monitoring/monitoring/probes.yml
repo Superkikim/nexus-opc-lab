@@ -1,0 +1,4 @@
+# Written by nexus-opc-lab. Grafana.
+{% set page = web_pages | selectattr('id', 'equalto', 'grafana') | first %}
+- targets: ["https://[[ page.address ]]:[[ page.port ]]/"]
+  labels: { service: "[[ page.title ]]", group: web }

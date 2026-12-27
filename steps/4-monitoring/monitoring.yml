@@ -1,12 +1,13 @@
 # Install monitoring: Prometheus (metrics), Loki (logs) and Grafana (to see
 # them), in containers. An agent on every server, Alloy, sends its metrics and logs.
-# See README.md, beside this file.
+# Then watch what is installed: the servers, Proxmox VE, single sign-on and the
+# monitoring itself. Each later step adds its own layer: see common's
+# tasks/monitor.yml. See README.md, beside this file.
 #
 # Hosts: the virtual machines, and the lab host itself.
 #
 # Variables:
 #   vms_file          the virtual machines, as OpenTofu created them
-#   openstack_dir     local folder of how to reach OpenStack
 #   log               log of the long tasks
 #   grafana_password  password of Grafana
 #   monitoring_vm     name of the monitoring virtual machine
@@ -21,27 +22,20 @@
   hosts: "{{ monitoring_vm }}"
   gather_facts: false
   become: true
-  vars_files: [../../common/vars.yml, ../1-debian-proxmox/vars.yml, ../3-single-sign-on/vars.yml, ../5-ceph/vars.yml, ../6-openstack/vars.yml, vars.yml]
+  vars_files: [../../common/vars.yml, ../1-debian-proxmox/vars.yml, ../3-single-sign-on/vars.yml, vars.yml]
 
   vars:
     certificate_dir: "{{ monitoring_dir }}/certificate"
     dashboards_dir: "{{ monitoring_dir }}/grafana/dashboards"
     # The users in the containers.
     grafana_uid: "472"
-    exporter_uid: "65534"
+    prometheus_uid: "65534"
     # nginx's workers, which read the passwords.
     nginx_uid: "101"
-    # OpenStack's certificate, as the OpenStack exporter sees it.
-    exporter_ca: /etc/openstack/ca.pem
     plugins_dir: "{{ monitoring_dir }}/grafana/plugins"
     plugin_archive: "{{ plugins_dir }}/{{ business_text_plugin }}-{{ business_text_version }}.zip"
     # OpenStack's floating IPs: from the first to the last.
     floating_count: "{{ (openstack_ips.last.split('.') | last | int) - (openstack_ips.first.split('.') | last | int) + 1 }}"
-    # A bug of Ceph's "Host Overview" dashboard: in two queries, "hostname" is
-    # among the filters instead of at the end, and Grafana shows a parse error.
-    # https://bugzilla.redhat.com/show_bug.cgi?id=2380071
-    ceph_bug: '\{hostname, (cluster=~\\"\$cluster\|\\", )\}\)'
-    ceph_fix: '{\1}, hostname)'
 
   tasks:
     # --- The software ------------------------------------------------------
@@ -52,9 +46,11 @@
         state: directory
         mode: "0755"
       loop:
-        - "{{ monitoring_dir }}/prometheus"
+        # What each layer brings: a file of its name in each.
+        - "{{ monitoring_dir }}/prometheus/sources"
+        - "{{ monitoring_dir }}/prometheus/probes"
+        - "{{ monitoring_dir }}/prometheus/rules"
         - "{{ monitoring_dir }}/loki"
-        - "{{ monitoring_dir }}/openstack"
         - "{{ monitoring_dir }}/push"
         - "{{ monitoring_dir }}/blackbox"
         # Grafana complains if one is missing.
@@ -63,7 +59,7 @@
         - "{{ monitoring_dir }}/grafana/provisioning/datasources"
         - "{{ monitoring_dir }}/grafana/provisioning/plugins"
         - "{{ plugins_dir }}"
-        - "{{ dashboards_dir }}/Ceph"
+        - "{{ dashboards_dir }}"
         - "{{ certificate_dir }}"
 
     - name: Install Docker
@@ -99,7 +95,6 @@
       loop:
         - { src: compose.yml, dest: compose.yml }
         - { src: prometheus.yml, dest: prometheus/prometheus.yml }
-        - { src: rules.yml, dest: prometheus/rules.yml }
         - { src: loki.yml, dest: loki/loki.yml }
         - { src: push.conf, dest: push/push.conf }
         - { src: blackbox.yml, dest: blackbox/blackbox.yml }
@@ -127,22 +122,18 @@
         sso_client_secret: "{{ grafana_client_secret }}"
         sso_client_pages: ["{{ grafana_url }}/login/generic_oauth", "{{ grafana_url }}/login"]
 
-    - name: Configure access to OpenStack and Grafana's secrets
+    - name: Give the containers their passwords
       ansible.builtin.copy:
         dest: "{{ monitoring_dir }}/{{ item.dest }}"
         content: "{{ item.content }}"
         owner: "{{ item.owner }}"
         mode: "0600"
       loop:
-        - { dest: openstack/clouds.yaml, content: "{{ clouds | to_nice_yaml }}", owner: "{{ exporter_uid }}" }
-        - { dest: openstack/ca.pem, content: "{{ lookup('file', openstack_ca) }}\n", owner: "{{ exporter_uid }}" }
         - { dest: push/users, content: "{{ push_user }}:{PLAIN}{{ push_password }}\n", owner: "{{ nginx_uid }}" }
         - { dest: grafana.env, content: "GF_SECURITY_ADMIN_PASSWORD={{ grafana_password }}\nGF_AUTH_GENERIC_OAUTH_CLIENT_SECRET={{ grafana_client_secret }}\nGF_METRICS_BASIC_AUTH_PASSWORD={{ grafana_metrics_password }}\n", owner: root }
-        # What Prometheus shows to read them. It runs as the same user as the exporter.
-        - { dest: prometheus/grafana-password, content: "{{ grafana_metrics_password }}", owner: "{{ exporter_uid }}" }
-      vars:
-        clouds: "{{ lookup('file', openstack_clouds) | from_yaml | combine({'clouds': {cloud_name: {'cacert': exporter_ca}}}, recursive=true) }}"
-      register: access
+        # What Prometheus shows to read Grafana's metrics.
+        - { dest: prometheus/grafana-password, content: "{{ grafana_metrics_password }}", owner: "{{ prometheus_uid }}" }
+      register: passwords
       no_log: true
 
     # Grafana's own panels cannot draw the plan of the lab.
@@ -188,8 +179,8 @@
       vars:
         plan: >-
           {{ vms | lab_plan(ceph_vms, controller_vm, compute_vm, monitoring_vm, web_pages, lab_host_address,
-          plan_dashboards, ceph_classes, vms_storage, lan_bridge, internal_bridge, internal_network,
-          floating_count | int, metric_sources | int, log_errors_window, log_errors_warning | int,
+          grafana_dashboards | combine({'server': servers_dashboard.uid}), ceph_classes, vms_storage, lan_bridge,
+          internal_bridge, internal_network, floating_count | int, log_errors_window, log_errors_warning | int,
           kubernetes_nodes | list) }}
       ansible.builtin.template:
         src: lab.json
@@ -210,46 +201,22 @@
       retries: "{{ download_retries }}"
       delay: "{{ download_pause }}"
 
-    - name: Read Ceph's own dashboards
-      ansible.builtin.command: cephadm shell -- cat /etc/grafana/dashboards/ceph-dashboard/{{ item }}.json
-      loop: [ceph-cluster-advanced, hosts-overview, host-details, osds-overview, osd-device-details, pool-overview, pool-detail]
-      register: ceph_dashboards
-      delegate_to: "{{ ceph_vms | first }}"
-      changed_when: false
-
-    - name: Install Ceph's dashboards
-      ansible.builtin.copy:
-        dest: "{{ dashboards_dir }}/Ceph/{{ item.item }}.json"
-        content: "{{ item.stdout | regex_replace(ceph_bug, ceph_fix) }}\n"
-        mode: "0644"
-      loop: "{{ ceph_dashboards.results }}"
-      loop_control:
-        label: "{{ item.item }}"
-
-    # Only the broken lines are replaced: once Ceph fixes them, nothing is.
-    - name: Check that Ceph's dashboards still need their correction
-      ansible.builtin.debug:
-        msg: Ceph fixed its dashboard. Remove ceph_bug and ceph_fix from monitoring.yml.
-      when: ceph_dashboards.results | map(attribute='stdout') | select('search', ceph_bug) | length == 0
-
-    # As they are: their legends use {{ }}.
-    - name: Install the lab's own dashboards
-      ansible.builtin.copy:
-        src: templates/dashboards/
-        dest: "{{ dashboards_dir }}/"
-        mode: "0644"
-
     # --- Start -------------------------------------------------------------
 
-    - name: Choose what the monitoring probes
-      ansible.builtin.include_tasks: "{{ common }}/tasks/probes.yml"
+    - name: Install what says whether the metrics arrive
+      ansible.builtin.template:
+        src: lab-sources
+        dest: /usr/local/sbin/lab-sources
+        variable_start_string: "[["
+        variable_end_string: "]]"
+        mode: "0755"
 
     - name: Start the containers (a few minutes)
       ansible.builtin.shell: |
         {{ log_task }}
         cd {{ monitoring_dir }}
         retry timeout {{ download_limit }} docker compose --progress plain pull
-        docker compose --progress plain up -d --remove-orphans {{ '--force-recreate' if configuration is changed or access is changed or plugin_unpacked is changed or sso_trust is changed else '' }}
+        docker compose --progress plain up -d --remove-orphans {{ '--force-recreate' if configuration is changed or passwords is changed or plugin_unpacked is changed or sso_trust is changed else '' }}
       changed_when: false
 
     - name: Wait until they answer
@@ -292,29 +259,6 @@
               curl -ksi --max-time 10 https://localhost:{{ grafana_port }}/api/health | head -n 20
         watch_stall: 180
         watch_limit: 900
-
-    # --- The exporter of OpenStack -----------------------------------------
-
-    # OpenStack starts after the monitoring: the exporter waits for it.
-    - name: Install what waits for OpenStack
-      ansible.builtin.copy:
-        src: "{{ common }}/files/wait-for"
-        dest: /usr/local/sbin/lab-wait-for
-        mode: "0755"
-
-    - name: Write how the exporter of OpenStack starts
-      ansible.builtin.template:
-        src: openstack-exporter.service.j2
-        dest: /etc/systemd/system/lab-openstack-exporter.service
-        mode: "0644"
-      register: exporter_service
-
-    - name: Start the exporter of OpenStack
-      ansible.builtin.systemd_service:
-        name: lab-openstack-exporter
-        state: "{{ 'restarted' if configuration is changed or access is changed or exporter_service is changed else 'started' }}"
-        enabled: true
-        daemon_reload: true
 
 - name: Send the metrics and the logs
   hosts: all
@@ -402,84 +346,26 @@
       changed_when: false
       when: inventory_hostname not in vms
 
-- name: Check the monitoring stack
+- name: Watch what is installed
   hosts: "{{ monitoring_vm }}"
   gather_facts: false
-  vars_files: [../../common/vars.yml, vars.yml]
+  vars_files: [../../common/vars.yml, ../1-debian-proxmox/vars.yml, ../3-single-sign-on/vars.yml, vars.yml]
 
   tasks:
-    - name: Wait for all the metrics (a few minutes)
-      ansible.builtin.shell: "{{ watch }}"
-      args:
-        executable: /bin/bash
-      become: true
-      changed_when: false
+    # The steps after this one do it for their own layer.
+    - name: Watch each layer
+      ansible.builtin.include_tasks: "{{ common }}/tasks/monitor.yml"
       vars:
-        watch_what: "Metrics"
-        watch_stages:
-          - name: Prometheus answers
-            check: |
-              python3 - <<'EOF'
-              import collections, json, sys, urllib.request
-              # "up" also holds the sources that the agents push, unlike the targets of Prometheus.
-              url = "http://localhost:{{ prometheus_port }}/api/v1/query?query=up%7Bcluster%21%3D%22kubernetes%22%7D"  # not Kubernetes: step 7
-              result = json.load(urllib.request.urlopen(url, timeout=10))["data"]["result"]
-              def name(r):
-                  return r["metric"].get("job", "") + " " + r["metric"].get("instance", "")
-              print(len(result), "sources known")
-              EOF
-            diagnose: |
-              curl -si --max-time 10 http://localhost:{{ prometheus_port }}/-/ready
-          - name: every source is known
-            check: |
-              python3 - <<'EOF'
-              import collections, json, sys, urllib.request
-              # "up" also holds the sources that the agents push, unlike the targets of Prometheus.
-              url = "http://localhost:{{ prometheus_port }}/api/v1/query?query=up%7Bcluster%21%3D%22kubernetes%22%7D"  # not Kubernetes: step 7
-              result = json.load(urllib.request.urlopen(url, timeout=10))["data"]["result"]
-              def name(r):
-                  return r["metric"].get("job", "") + " " + r["metric"].get("instance", "")
-              jobs = collections.Counter(r["metric"].get("job", "") for r in result)
-              print("%d of {{ metric_sources }} known: %s" % (len(result), ", ".join("%s %d" % j for j in sorted(jobs.items()))))
-              sys.exit(len(result) < {{ metric_sources | int }})
-              EOF
-            diagnose: |
-              echo "Sources known, and whether they are up (1):"
-              curl -s --max-time 10 'http://localhost:{{ prometheus_port }}/api/v1/query?query=up' |
-                  python3 -c 'import json, sys; [print(r["metric"].get("job"), r["metric"].get("instance"), r["value"][1]) for r in json.load(sys.stdin)["data"]["result"]]'
-              curl -s --max-time 10 'http://localhost:{{ prometheus_port }}/api/v1/targets?state=active' |
-                  python3 -c 'import json, sys; [print(t["scrapeUrl"], t["lastError"]) for t in json.load(sys.stdin)["data"]["activeTargets"] if t["lastError"]]'
-          - name: every source is up
-            check: |
-              python3 - <<'EOF'
-              import collections, json, sys, urllib.request
-              # "up" also holds the sources that the agents push, unlike the targets of Prometheus.
-              url = "http://localhost:{{ prometheus_port }}/api/v1/query?query=up%7Bcluster%21%3D%22kubernetes%22%7D"  # not Kubernetes: step 7
-              result = json.load(urllib.request.urlopen(url, timeout=10))["data"]["result"]
-              def name(r):
-                  return r["metric"].get("job", "") + " " + r["metric"].get("instance", "")
-              good = sum(r["value"][1] == "1" for r in result)
-              down = sorted(name(r) for r in result if r["value"][1] != "1")
-              print("%d of {{ metric_sources }} up%s" % (good, "; down: " + ", ".join(down) if down else ""))
-              sys.exit(good < {{ metric_sources | int }})
-              EOF
-            diagnose: |
-              echo "Sources known, and whether they are up (1):"
-              curl -s --max-time 10 'http://localhost:{{ prometheus_port }}/api/v1/query?query=up' |
-                  python3 -c 'import json, sys; [print(r["metric"].get("job"), r["metric"].get("instance"), r["value"][1]) for r in json.load(sys.stdin)["data"]["result"]]'
-              curl -s --max-time 10 'http://localhost:{{ prometheus_port }}/api/v1/targets?state=active' |
-                  python3 -c 'import json, sys; [print(t["scrapeUrl"], t["lastError"]) for t in json.load(sys.stdin)["data"]["activeTargets"] if t["lastError"]]'
-          - name: every page and API answers
-            check: |
-              python3 - <<'EOF'
-              import json, sys, urllib.request
-              url = "http://localhost:{{ prometheus_port }}/api/v1/query?query=probe_success"
-              result = json.load(urllib.request.urlopen(url, timeout=10))["data"]["result"]
-              down = sorted(r["metric"]["service"] for r in result if r["value"][1] != "1")
-              print("%d of %d answer%s" % (len(result) - len(down), len(result), "; not: " + ", ".join(down) if down else ""))
-              sys.exit(bool(down) or not result)
-              EOF
-            diagnose: |
-              cd {{ monitoring_dir }} && docker compose logs --no-color --tail 40 blackbox prometheus
-        watch_stall: 300
-        watch_limit: 900
+        monitor_layer: "{{ layer.name }}"
+        monitor_folder: "{{ playbook_dir }}/{{ layer.folder }}"
+        monitor_pushed: "{{ layer.pushed | default({}) }}"
+        monitor_sent: "{{ layer.sent | default([]) }}"
+      loop:
+        # Proxmox VE sends its metrics, and the collector the disks it finds.
+        - { name: proxmox, folder: ../1-debian-proxmox/monitoring, sent: [proxmox_vm_cpus, lab_disk_bytes] }
+        - { name: single-sign-on, folder: ../3-single-sign-on/monitoring }
+        # The agents: the virtual machines, and the lab host.
+        - { name: monitoring, folder: monitoring, pushed: { server: "{{ groups.all | length }}" } }
+      loop_control:
+        loop_var: layer
+        label: "{{ layer.name }}"

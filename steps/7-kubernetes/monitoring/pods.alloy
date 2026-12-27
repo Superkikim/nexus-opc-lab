@@ -1,0 +1,30 @@
+// Written by nexus-opc-lab. Sent with the logs of the node: see config.alloy.
+
+// The logs of the pods, as the kubelet keeps them: their names are in their path.
+local.file_match "pods" {
+	path_targets = [{
+		__path__ = "/var/log/pods/*/*/*.log",
+		host     = constants.hostname,
+		source   = "kubernetes",
+	}]
+}
+
+loki.source.file "pods" {
+	targets    = local.file_match.pods.targets
+	forward_to = [loki.process.pods.receiver]
+}
+
+loki.process "pods" {
+	forward_to = [loki.write.monitoring.receiver]
+
+	stage.cri { }
+
+	stage.regex {
+		source     = "filename"
+		expression = "/var/log/pods/(?P<namespace>[^_]+)_(?P<pod>[^_]+)_[^/]+/(?P<service_name>[^/]+)/"
+	}
+
+	stage.labels {
+		values = { namespace = "", pod = "", service_name = "" }
+	}
+}

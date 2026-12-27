@@ -2,6 +2,10 @@
 
 name: monitoring
 
+# A layer may add a container of its own to this network.
+networks:
+  default: { name: [[ monitoring_network ]] }
+
 services:
   # The metrics.
   prometheus:
@@ -31,34 +35,6 @@ services:
       - ./loki:/etc/loki:ro
       - loki:/loki
     restart: always
-
-  # The metrics of OpenStack. It asks for some that OpenStack does not have here.
-  # It starts with lab-openstack-exporter, once OpenStack answers: OpenStack starts
-  # after the monitoring (see docs/power.md).
-  openstack-exporter:
-    profiles: [openstack]
-    image: ghcr.io/openstack-exporter/openstack-exporter:[[ openstack_exporter_version ]]
-    # It also needs this to trust OpenStack's certificate, as it does not always
-    # use the one in its configuration.
-    environment:
-      SSL_CERT_FILE: "[[ exporter_ca ]]"
-    # It asks OpenStack on its address inside the lab: Keystone's public address is
-    # the lab host's, which the virtual machines cannot reach.
-    command:
-      - --endpoint-type=internal
-      - --disable-deprecated-metrics
-      # Its value changes at every read: new series each time.
-      - --disable-cinder-agent-uuid
-      - --disable-metric=nova-security_groups
-      - --disable-metric=neutron-vpn_endpoint_groups
-      - --disable-metric=neutron-vpn_ike_policies
-      - --disable-metric=neutron-vpn_ipsec_policies
-      - --disable-metric=neutron-vpn_services
-      - --disable-metric=neutron-vpn_siteconnections
-      - [[ cloud_name ]]
-    user: "[[ exporter_uid ]]"
-    volumes: ["./openstack:[[ exporter_ca | dirname ]]:ro"]
-    restart: "no"
 
   # Where Kubernetes' nodes send theirs: they cannot read anything there.
   push:

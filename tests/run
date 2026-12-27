@@ -144,7 +144,7 @@ def templates(tree):
     and made-up values, into what its name says. So does every variable."""
     uses = list(lib.template_uses(tree))
     for use in uses:
-        if not use["path"]:
+        if not use["path"] and not use["optional"]:
             yield "%s: Ansible would not find the template %s" % (tree.relative(use["playbook"]), use["source"])
     found = [use for use in uses if use["path"]]
     used = set()

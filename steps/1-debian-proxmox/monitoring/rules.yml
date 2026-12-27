@@ -1,0 +1,14 @@
+# Written by nexus-opc-lab. What is a problem on the lab host's storage.
+
+groups:
+  - name: debian-proxmox
+    rules:
+      - alert: Virtual machine storage almost full
+        expr: max(proxmox_storage_used{storage="[[ vms_storage ]]"} / proxmox_storage_total) > 0.85
+        for: 10m
+        labels: { where: Proxmox VE }
+
+      - alert: SSD mirror degraded
+        expr: max by (instance, device) (node_md_disks_required - ignoring (state) node_md_disks{state="active"}) > 0
+        for: 1m
+        labels: { where: "{{ $labels.instance }}" }

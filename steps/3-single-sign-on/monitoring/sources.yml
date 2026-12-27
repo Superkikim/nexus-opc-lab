@@ -1,0 +1,7 @@
+# Written by nexus-opc-lab. The metrics of single sign-on.
+
+scrape_configs:
+  - job_name: keycloak
+    scheme: https
+    tls_config: { ca_file: /etc/sso.pem }
+    static_configs: [{ targets: ["[[ vms[identity_vm].address ]]:[[ keycloak_management_port ]]"] }]

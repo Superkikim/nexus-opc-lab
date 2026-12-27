@@ -23,6 +23,21 @@ keystone_client: keystone
 # (debian_image).
 openstack_image: debian
 
+# What gives OpenStack's metrics, in a container beside the monitoring's:
+# https://github.com/openstack-exporter/openstack-exporter
+openstack_exporter_version: 2.0.0-alpha
+exporter_dir: /opt/openstack-exporter
+
+# OpenStack's APIs, on its public address: the monitoring probes them.
+openstack_apis:
+  identity: { port: "{{ openstack_ports.identity }}", path: /v3 }
+  compute: { port: "{{ openstack_ports.compute }}", path: / }
+  placement: { port: "{{ openstack_ports.placement }}", path: / }
+  network: { port: 9696, path: / }
+  image: { port: 9292, path: / }
+  volume: { port: 8776, path: / }
+  load balancer: { port: 9876, path: / }
+
 # The network that makes instances reachable: the internal network itself.
 instances_network: external
 

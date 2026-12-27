@@ -95,7 +95,7 @@ Its web interface and API are encrypted.
 - **Kubernetes' nodes** are instances, so they send their metrics and logs to another port, 9443. It is encrypted, asks for a password of its own, and only receives. A node taken over could add false data, not read the lab's.
 - **The agent on each server** is not root, but can read every file there, without changing any: OpenStack's log files belong to its containers. On each node of Kubernetes, it holds a *token*, a password for programs, whose account may only read metrics. This token does not expire.
 - **The collector on the lab host,** which describes its disks and network cards, runs as root, as listing LVM volumes requires. It only reads, and writes one file.
-- **The `monitoring` virtual machine** holds the password of OpenStack's `admin`: it needs an administrator to see the whole cloud. It may also open Proxmox VE's web interface, to check that it answers.
+- **The `monitoring` virtual machine** holds the password of OpenStack's `admin` once OpenStack is installed: its exporter, which reads the metrics of the cloud, needs an administrator to see all of it. It may also open Proxmox VE's web interface, to check that it answers.
 
 ### The installation
 

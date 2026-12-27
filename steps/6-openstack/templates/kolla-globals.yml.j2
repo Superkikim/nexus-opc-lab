@@ -45,7 +45,7 @@ octavia_provider_drivers: "ovn:OVN provider"
 octavia_provider_agents: "ovn"
 
 # The metrics of the database and of the queue, on the controller's own address,
-# for the lab's Prometheus: see prometheus.yml of the monitoring.
+# for the lab's Prometheus: see monitoring/sources.yml.
 # Kolla-Ansible only installs its exporters with "enable_prometheus", which also
 # turns on RabbitMQ's own metrics. Its server and everything else stay off.
 enable_prometheus: true

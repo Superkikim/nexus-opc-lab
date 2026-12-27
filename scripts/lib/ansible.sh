@@ -10,15 +10,16 @@ prepare_ansible() {
 }
 
 # Run a playbook on the installed lab, with its administration account.
-# Arguments: the playbook, and its hosts: see playbook_as.
+# Arguments: the playbook, its hosts, and another server to follow: see playbook_as.
 playbook() {
     playbook_as "$lab_ssh" "$ADMIN_USER" "$@"
 }
 
 # Run a playbook, showing the progress of its long tasks on the first host.
-# Arguments: SSH configuration, user, playbook, and the hosts to run it on,
-# separated by commas (default: the lab host). The playbook is one of the running
-# step, or the path of another one.
+# Arguments: SSH configuration, user, playbook, the hosts to run it on, separated
+# by commas (default: the lab host), and another server where long tasks run, to
+# show their progress too (optional). The playbook is one of the running step, or
+# the path of another one.
 playbook_as() {
     local file="$3" hosts="${4:-$address}" variables
     if [[ "$file" != */* ]]; then
@@ -36,7 +37,8 @@ playbook_as() {
         kubernetes_dir "$kubernetes_dir" kubernetes_nodes_file "$kubernetes_nodes" \
         kubernetes_gateway_file "$kubernetes_gateway" kubernetes_control_vm "${kubernetes_control:-}" \
         download_tries "$DOWNLOAD_TRIES" download_pause "$DOWNLOAD_PAUSE")"
-    scripts/progress "$1" "$2" "${hosts%%,*}" "$LOG" &
+    # shellcheck disable=SC2086 # no argument if it is empty
+    scripts/progress "$1" "$2" "$LOG" "${hosts%%,*}" ${5:-} &
     progress=$!
     "$venv/bin/ansible-playbook" -i "$hosts," -u "$2" --ssh-common-args="-F '$1'" \
         -e "@$lab_secrets" -e "$variables" "$file"

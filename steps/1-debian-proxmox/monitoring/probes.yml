@@ -1,0 +1,4 @@
+# Written by nexus-opc-lab. The web page of Proxmox VE, on the lab host itself.
+{% set page = web_pages | selectattr('id', 'equalto', 'proxmox') | first %}
+- targets: ["https://[[ internal_gateway ]]:[[ page.lan_port ]]/"]
+  labels: { service: "[[ page.title ]]", group: web }
