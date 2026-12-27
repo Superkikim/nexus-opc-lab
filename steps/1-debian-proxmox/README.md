@@ -37,7 +37,7 @@ Ansible does this step. It is a tool that connects to a computer over SSH, and b
 2. It takes two SSDs of 500 GB or more for the system: NVMe first, then the smallest.
 3. It partitions them, mirrors the system on both SSDs, and installs Debian. You can find the partitions in the [“Partitions” section of Architecture](../../docs/architecture.md#partitions).
 4. The lab host restarts on Debian.
-5. Ansible installs Proxmox VE, and the lab host restarts, so that Proxmox VE's services start as they will at every boot, among them the one that starts and stops the virtual machines in order.
+5. Ansible creates the account `opc` and the lab's internal network. Then it installs Proxmox VE, and the lab host restarts, so that Proxmox VE's services start as they will at every boot, among them the one that starts and stops the virtual machines in order.
 6. Ansible secures the lab host.
 
 Proxmox VE is installed and upgraded only once. Later runs leave its updates to you. You can find how the lab host is protected in the [“Protection of the lab host” section of Security](../../docs/security.md#protection-of-the-lab-host).

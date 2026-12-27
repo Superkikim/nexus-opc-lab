@@ -4,7 +4,7 @@
 
 ## What it is
 
-A new computer has no system, so your computer has nothing to connect to. [nexus-seed](https://github.com/Superkikim/nexus-seed) solves this: it makes a USB key that starts a small Linux system in the lab host's memory.
+A new computer has no system, so your computer has nothing to connect to. A separate project, [nexus-seed](https://github.com/Superkikim/nexus-seed), solves this: it makes a USB key that starts a small Linux system in the lab host's memory.
 
 This system accepts orders only once you approve the lab host, on its own keyboard, with a code from your phone. That proves that you are in front of the right computer: the next step erases its disks. The key itself holds no secret.
 
@@ -48,7 +48,7 @@ The report only advises: you decide whether to continue. This is a lab: old or w
 
 Leave the USB key plugged in until Debian is installed.
 
-The lab host keeps the address it receives from DHCP: reserve it on your DHCP server.
+The lab host keeps the address it receives from DHCP: reserve it on your DHCP server. To choose another one, you can find `--ip` in the [“Options” section](#options) below.
 
 ## Confirm the installation
 
@@ -116,7 +116,7 @@ The last question, here for an example machine:
 
 ## How it works
 
-Once the lab host is approved, nexus-seed saves the lab host's description (address, disks, network cards) as `receiver/approved.json` in the [data directory](../../docs/workflow.md#where-your-data-goes), then stops. The next step reads that file.
+Once the lab host is approved, nexus-seed saves the lab host's description (address, disks, network cards) as `receiver/approved.json` in the [data directory](../../docs/workflow.md#where-your-data-goes), then stops. The rest of the installation reads that file.
 
 Ansible then looks at the disks, and `scripts/ask` asks you the questions: your answers are written in the log. With fewer than two SSDs of 500 GB or more, it stops and says why.
 
