@@ -56,7 +56,7 @@ In reading order. You need no knowledge of the software to begin.
 | 6 | ⚙️ | Prometheus, Loki and Grafana are installed: one view of the whole lab | [Monitoring](docs/steps/monitoring.md) |
 | 7 | ⚙️ | Kubernetes is installed: a platform for your applications | [Kubernetes](docs/steps/kubernetes.md) |
 
-✋ Interactive: you have something to do · ⚙️ Automated: nothing to do
+✋ Interactive · ⚙️ Automated
 
 ## Built with
 
