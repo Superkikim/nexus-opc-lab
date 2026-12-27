@@ -3,6 +3,7 @@
 
 Usage: report EVENTS_FILE RESULT RUN_DIR <DETAILS
        report --title TEXT
+       report --answers EVENTS_FILE
        report --services SERVICES_FILE
 
 RESULT is SUCCESS, FAILED or INTERRUPTED. RUN_DIR, if not empty, is the folder
@@ -10,7 +11,8 @@ of the run: the report tells where its log and its page are. EVENTS_FILE is
 described in lablog.py.
 
 The report ends with DETAILS, shown as they are. With --title, it shows
-TEXT as the title of a step. With --services, it shows the web pages of the lab,
+TEXT as the title of a step. With --answers, it shows what you answered so far,
+which starts the log. With --services, it shows the web pages of the lab,
 as deploy saved them in SERVICES_FILE. Python 3 standard library only.
 """
 
@@ -35,8 +37,18 @@ def services(path):
         print("  " + "  ".join(cell.ljust(width) for cell, width in zip(row, widths)).rstrip(), flush=True)
 
 
+def answers(path):
+    """What was answered, with its time."""
+    for event in events(path):
+        if event["kind"] == "answer":
+            print("%s  %s" % (time.strftime("%H:%M:%S", time.localtime(event["time"])), event["message"]), flush=True)
+
+
 def main():
     rule = "=" * WIDTH
+    if len(sys.argv) == 3 and sys.argv[1] == "--answers":
+        answers(sys.argv[2])
+        return
     if len(sys.argv) == 3 and sys.argv[1] == "--services":
         services(sys.argv[2])
         return

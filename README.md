@@ -66,16 +66,17 @@ In reading order. You need no knowledge of the software to begin.
 deploy       the command: it runs the steps, in order
 steps/       one folder for each step
 common/      what several steps use
-scripts/     the programs that deploy runs on your computer
+scripts/     the programs that deploy runs on your computer, and its functions (scripts/lib)
 docs/        the pages that are not about one step
 ```
 
-The folder of a step is named after its number and its subject, such as `steps/5-ceph`. It holds what belongs to this step:
+The folder of a step is named after its number and its subject, such as `steps/5-ceph`: `./deploy` finds the steps by these names, and runs them in this order. It holds what belongs to this step:
 
 | In the folder of a step | What it is |
 |---|---|
 | `README.md` | Its page of this documentation |
 | `step.yml` | What it brings: its title, and its passwords, files and web pages |
+| `run.sh` | What `./deploy` does during this step |
 | `vars.yml` | Its versions and settings |
 | `*.yml` (the other ones) | Its *playbooks*: the lists of tasks that Ansible, the tool that configures the servers, runs |
 | `templates`, `files`, `tasks`, `opentofu`, `filter_plugins` | What its playbooks use, when it has some. [OpenTofu](https://opentofu.org) is the tool that creates the virtual machines |

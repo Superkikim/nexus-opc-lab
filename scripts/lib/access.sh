@@ -1,0 +1,31 @@
+# How to reach the lab, once it is installed.
+#
+# shellcheck shell=bash disable=SC2034,SC2154 # variables shared with the other files
+
+# Passwords are named, never shown.
+access() {
+    scripts/report --services "$services_file"
+    cat <<EOF
+
+  Passwords and keys are in the lab's vault, a KeePass database:
+    $vault_file
+  Open it with KeePassXC: https://keepassxc.org/download/
+  Its password is vault_password in $vault_store. Do not hesitate to
+  change it in KeePassXC, according to your security needs: deploy then asks
+  for it.
+  Every page also takes $SSO_USER, through single sign-on: it is the first
+  entry of the vault. It manages the other accounts, in Keycloak. The accounts
+  above stay, for the day single sign-on is down.
+  On Proxmox VE, the realm is "sso" for $SSO_USER, "Linux PAM" for $ADMIN_USER.
+  The browser warns about the certificates: they are the lab's own, accept them.
+
+  SSH to the lab host, or to a virtual machine:
+    ssh -F "$lab_ssh" $address
+    ssh -F "$lab_ssh" ${vms%%,*}
+  Virtual machines: ${vms//,/, }
+  Kubernetes' nodes: ${nodes//,/, }
+EOF
+    if [ -z "$ip" ]; then
+        printf '  Reserve the address %s on your DHCP server, or use --ip.\n' "$address"
+    fi
+}

@@ -1,0 +1,54 @@
+# What every part of deploy uses.
+#
+# shellcheck shell=bash disable=SC2034,SC2154 # variables shared with the other files
+
+# Stop deploy. Argument: why, also for the final report.
+die() {
+    printf 'deploy: error: %s\n' "$*" >&2
+    event error message "$*"
+    exit 1
+}
+
+# Add an event to the ones of the run, once it has a folder.
+# Arguments: its kind, then the name and the value of each field: see lablog.py.
+event() {
+    if [ -n "${LAB_EVENTS:-}" ]; then
+        python3 scripts/lablog.py "$@"
+    fi
+}
+
+# Run a command, again if it fails: see DOWNLOAD_TRIES. A first argument
+# "--tries N" gives another number.
+retry() {
+    local try=1 tries=$DOWNLOAD_TRIES
+    if [ "$1" = --tries ]; then
+        tries=$2
+        shift 2
+    fi
+    until "$@"; do
+        [ "$try" -lt "$tries" ] || return 1
+        try=$((try + 1))
+        printf 'It failed: try %s of %s in %s seconds.\n' "$try" "$tries" "$DOWNLOAD_PAUSE"
+        sleep "$DOWNLOAD_PAUSE"
+    done
+}
+
+# The programs that run in the background, stopped when deploy ends.
+progress=""       # scripts/progress, during a playbook
+key_watcher=""    # what waits for the USB key, during the first step
+stop_progress() {
+    stop_background "$progress"
+    progress=""
+}
+stop_key_watcher() {
+    stop_background "$key_watcher"
+    key_watcher=""
+}
+
+# Stop a program that runs in the background. Argument: its process, or nothing.
+stop_background() {
+    if [ -n "$1" ]; then
+        kill "$1" 2>/dev/null || true
+        wait "$1" 2>/dev/null || true
+    fi
+}

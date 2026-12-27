@@ -8,7 +8,7 @@ How to use `./deploy` once you know the lab: follow a run, find out why it stopp
 | Read what it shows | [What it shows](#what-it-shows), [The log and the page](#the-log-and-the-page) |
 | Repair a run that stopped | [If it stops](#if-it-stops) |
 | Continue, apply a change, or start over | [Run it again](#run-it-again) |
-| Get a newer version of the lab | [Update an installed lab](#update-an-installed-lab) |
+| Get a newer version of the lab | [Update the lab](#update-the-lab) |
 | Open a page or run a command | [Reach the lab](#reach-the-lab) |
 | Find a password | [Passwords and keys](#passwords-and-keys) |
 | Know what to keep, and where it is | [Where your data goes](#where-your-data-goes) |
@@ -141,11 +141,11 @@ The page is one file: it has its data inside, needs no server, and works offline
 | Report | What failed, on top: a run that stopped opens here. Duration, errors, warnings and changes; each step with its duration, the changes each tool made, and what failed or warned. |
 | Log | Two views: the events, in a table that scrolls, filtered by step, tool, host or status and searched; or the console text, searched. |
 
-`console.log` starts with the commit of the code that ran. `events.jsonl` has everything, `--verbose` or not: each step, each task of Ansible and its result on each host, and each resource OpenTofu created, changed or destroyed.
+`console.log` starts with the commit of the code that ran. `events.jsonl` has everything, `--verbose` or not: each step, when it starts and when it is done, each question and your answer, each task of Ansible and its result on each host, and each resource OpenTofu created, changed or destroyed.
 
 None of these files holds a password, but they hold your network's addresses: they stay in the data directory, which Git ignores.
 
-The USB key's step is not in them: it shows a QR code. Neither is what you are asked before the installation, the disks to erase: deploy writes your answers at the top of the log, as the first lines of step 1.
+What step 0 shows is not in `console.log`, as it has a QR code: the log starts with your answers, then step 1. A run that stops before step 1 installed nothing, and leaves no folder.
 
 ## If it stops
 
@@ -200,19 +200,14 @@ With 2 and 3, the lab is erased once you confirm: Enter, then `ERASE`. Its passw
 
 An installed lab host starts on its SSDs first. If it answers, `./deploy` offers to restart it on the USB key, for this time only; with a new key, it does so as soon as you put the key in it. Otherwise, choose the key in the firmware's boot menu. Then type the code from your app: `./deploy` says when. With 3, `./deploy` first makes the new key, with a new QR code to scan. You can find how in the [“Run” section of Boot the lab host](../steps/0-boot/README.md#run).
 
-## Update an installed lab
+## Update the lab
 
 ```sh
 git pull --recurse-submodules
 ./deploy
 ```
 
-Choose **Continue**, the first choice of the [“Run it again” section](#run-it-again). It adds what is new, and keeps the lab host and its data. On a lab installed before:
-
-- **[Single sign-on](../steps/3-single-sign-on/README.md) (step 3):** `./deploy` creates the `identity` virtual machine with memory taken from `compute`, and installs OpenStack's services again. `compute` only gives that memory back once it is shut down: when the run ends, turn the lab off and on. You can find how on the [Power off and on page](power.md).
-- **[Kubernetes](../steps/7-kubernetes/README.md) (step 7):** `./deploy` installs OpenStack's services again, to add its load balancers (Octavia).
-
-Installing OpenStack's services again is a full Kolla-Ansible run: it takes a while.
+Choose **Continue**, the first choice of the [“Run it again” section](#run-it-again). It adds what is new, and keeps the lab host and its data.
 
 ## Reach the lab
 
@@ -261,7 +256,7 @@ One clone of this repository is one lab. `./deploy` puts everything it makes in 
 
 | Folder | What | Keep it? |
 |---|---|---|
-| `lab` | The data directory: the vault, the keys, what OpenTofu knows of the virtual machines, and the `logs` of your runs | **As long as the lab exists** |
+| `lab` | The data directory: the vault, the keys, what OpenTofu knows of the virtual machines, the list of the installed steps (`steps.json`), and the `logs` of your runs | **As long as the lab exists** |
 | `tools` | Ansible and OpenTofu | No: `./deploy` installs them again |
 
 For a second lab host, use a second clone.
