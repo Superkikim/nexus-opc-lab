@@ -42,16 +42,14 @@ Each level needs those under it. The lab starts from the bottom, and stops from 
 |---|---|---|---|
 | 1 | 6 | The lab host: Proxmox VE and the network | Power |
 | 2 | 5 | `monitoring`, `identity` | The lab host. They start first: one watches the others, the other lets you in. |
-| 3 | 4 | Ceph: `ceph1` to `ceph5` | The lab host |
+| 3 | 4 | Ceph: `ceph1`, `ceph2` and so on, one per HDD | The lab host |
 | 4 | 3 | `controller`: OpenStack's services | Ceph, which holds the images and volumes |
 | 5 | 2 | `compute` | The controller, and Ceph |
 | 6 | 1 | OpenStack's instances | `compute`, and their disks in Ceph |
 
-The number of Ceph virtual machines depends on the number of HDDs.
-
 ## Inside a virtual machine
 
-A virtual machine that is on is not ready yet: its services need each other too. Each one starts only once what it needs answers, and stops before it. [`lab-wait-for`](../common/files/wait-for) does the waiting, for ten minutes at most. A service that waits writes why in its log: `journalctl -u <service>`.
+A virtual machine that is on is not ready yet: its services need each other too. Each one starts only once what it needs answers, and stops before it. The waiting is done by the script [`lab-wait-for`](../common/files/wait-for), for ten minutes at most. A service that waits writes why in its log: `journalctl -u <service>`.
 
 These are the services of OpenStack. MariaDB is its database, RabbitMQ carries the messages between its services, and Keystone checks who may do what: almost all the others need them. ProxySQL passes the requests on to the database. In Nova, which runs the instances, the scheduler chooses where each one goes. It asks Placement, which knows the room left.
 

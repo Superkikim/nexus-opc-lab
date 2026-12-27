@@ -35,7 +35,7 @@ The first page is the **Lab** dashboard. If no dot on it is orange or red, every
 | **Node Exporter Full** | This step | Everything about one server: the community's [Node Exporter Full](https://grafana.com/grafana/dashboards/1860) dashboard |
 | **Ceph** (folder) | [Step 5](../5-ceph/README.md) | Ceph's own dashboards, with one of their bugs corrected: you can find it in the [Red Hat bug report 2380071](https://bugzilla.redhat.com/show_bug.cgi?id=2380071) |
 | **OpenStack** (folder) | [Step 6](../6-openstack/README.md) | Instances, the hypervisor's capacity, volumes, networks, floating IPs, images and agents; then its database (MariaDB) and its queue (RabbitMQ) |
-| **Kubernetes** (folder) | [Step 7](../7-kubernetes/README.md) | The cluster: nodes, volumes, API server and etcd; and its pods, with their logs |
+| **Kubernetes** (folder) | [Step 7](../7-kubernetes/README.md) | The cluster: nodes, volumes, API server and etcd (the cluster's database); and its pods, with their logs |
 | **Identity** (folder) | This step | Keycloak, with its logins and failures |
 | **Monitoring** (folder) | This step | Which pages and APIs answer and when their certificates expire; how Prometheus, Loki and Grafana are doing |
 | *Drilldown > Logs* | This step | The logs of all the servers, in one place |
@@ -49,7 +49,7 @@ The plan draws the lab as the layers of its architecture, from the hardware up t
 | Sign | Meaning |
 |---|---|
 | A dot | The state: green, fine; orange, a problem; red, down; grey, not used, or not installed yet |
-| A tank | How full it is: orange above 80 %, red above 90 % |
+| A tank | How full it is: orange from 80 %, red from 90 % |
 | The errors in the logs | Counted over the last 5 minutes: their dot turns orange above 100 |
 
 The plan knows every layer from the start. A layer turns from grey to colour when its step ends. From then on, a layer that stops answering is red, not grey: its step leaves a mark in Prometheus, the metric `lab_layer_installed`.
@@ -58,11 +58,11 @@ The plan knows every layer from the start. A layer turns from grey to colour whe
 |---|---|
 | Kubernetes | Each node: its state, processor and memory |
 | OpenStack | Instances, processors and memory used, volumes, floating IPs, images |
-| Ceph storage | Its health, its daemons, and how full each storage class is |
+| Ceph storage | Its health, its daemons (the programs that run it), and how full each storage class is |
 | Virtual machines | Each one, with its processor, its memory and one line for each of its disks: how full it is (for a journal, what Ceph has written on it), and its path on a click |
 | Proxmox VE | What is given to the virtual machines, their disks, the bridges |
 | Debian | The storage as Debian holds it, one line for each disk and each mirror, by path: partitions, mirror, filesystems. What Proxmox VE or a virtual machine takes is only named |
-| Bare metal | Every disk (space used, temperature of the SSDs, activity), the processor, the memory, and every network card |
+| Bare metal | Every disk (space used, temperature of the NVMe SSDs, activity), the processor, the memory, and every network card |
 
 Click a layer or a box: a menu opens, to manage it in its web interface, or to open its dashboards and logs. On the side, **Keycloak** and **Pages and APIs** say whether single sign-on and the lab's pages answer. The web interfaces open on the lab host's address, and each asks you to sign in. You can find more in the [“Access” section of Security](../../docs/security.md#access).
 
@@ -70,7 +70,7 @@ The plan takes the height it needs: only the page scrolls.
 
 Disks and network cards are not written down anywhere: a collector on the lab host, [`lab-inventory`](files/lab-inventory), finds them every 30 seconds. A lab host with 20 disks shows 20 disks.
 
-The lab uses one network card. Another one shows in grey, as not used. A card becomes used once you give it something to do (a bridge, a bond or an address): it is then green, or red if its cable is out.
+The lab uses one network card. Another one shows in grey, as not used. A card becomes used once it is part of a bridge (which connects virtual machines to it) or of a bond (which joins it to another card), or once it has an address. It is then green, or red if its cable is out.
 
 The plan is drawn by [`lab-panel.js`](files/lab-panel.js), in Grafana's [Business Text](https://grafana.com/grafana/plugins/marcusolsson-dynamictext-panel/) plugin, which `./deploy` installs. Grafana's own panels cannot draw it.
 
@@ -86,10 +86,10 @@ Everything runs in containers, in the `monitoring` virtual machine:
 | Loki | Stores the logs |
 | Grafana | Shows both |
 
-1. Ansible installs them.
+1. Ansible installs them, and creates Grafana's client in Keycloak, for single sign-on.
 2. It installs an *agent*, Alloy, on every server: a small program that sends the server's metrics and logs.
 3. Proxmox VE sends its own metrics. Prometheus collects those of Keycloak and of the monitoring itself.
-4. A fourth container, the Blackbox exporter, asks every page and API whether it answers.
+4. Another container, the Blackbox exporter, asks every page and API whether it answers.
 5. Ceph, OpenStack and Kubernetes add theirs at the end of their own steps.
 
 Prometheus and Loki have no password: they accept data only from the lab host and the virtual machines, not from OpenStack's instances.
@@ -106,7 +106,7 @@ What there is to watch in a layer is written with the step that installs it, in 
 | `dashboards/` | The dashboards, in their Grafana folder |
 | `*.alloy` | What the agents of its servers send besides their own metrics and logs |
 
-A step uses only the ones it needs. This step installs the folders of steps 1 to 4. Steps 5, 6 and 7 install their own.
+A step has only the ones it needs. This step installs its own, and those of steps 1 and 3, which come before it. Steps 5, 6 and 7 install their own.
 
 They all do it with the same tasks, [`common/tasks/monitor.yml`](../../common/tasks/monitor.yml). These check the files before Prometheus reads them, then wait until each new source sends its metrics and each new page answers. A step whose metrics do not arrive fails, and says which one is missing. You can run this step again on a complete lab: what the other steps added stays.
 
