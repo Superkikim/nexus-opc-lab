@@ -255,8 +255,8 @@ def data_of(run, result):
 
 def write_page(run):
     """report.html, in the folder of the run."""
-    # Nothing in the data can end the script that holds it.
-    data = json.dumps(data_of(run, result_of(run)), ensure_ascii=False).replace("</", "<\\/")
+    # Nothing in the data can end the script that holds it, nor open a comment there.
+    data = json.dumps(data_of(run, result_of(run)), ensure_ascii=False).replace("<", "\\u003c")
     write_html(run / "report.html", data)
 
 
