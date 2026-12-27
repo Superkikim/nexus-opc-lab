@@ -246,15 +246,13 @@ ssh -F deploy_data/lab/ssh/config ceph1
 
 ### The tunnel, for the rest
 
-Some things are not reachable this way: the API of Kubernetes, which its command line `kubectl` uses, the console of an instance, and what runs in the instances. For these, open a *tunnel*: SSH carries the connections of an application to the lab host, which makes them from inside the lab. It lasts as long as this command runs:
+Some things are not reachable this way: the APIs of OpenStack and Kubernetes, which their command lines use, the console of an instance, and what runs in the instances. For these, open a *tunnel*: SSH carries the connections of an application to the lab host, which makes them from inside the lab. It lasts as long as this command runs:
 
 ```sh
 ssh -F deploy_data/lab/ssh/config -D 1080 -N <lab host address>
 ```
 
 Then tell the application to send its connections there, to the *SOCKS proxy* `localhost:1080`. A browser has a setting for it. For a command, use `https_proxy=socks5h://localhost:1080`.
-
-The OpenStack client needs a route instead of the tunnel. You can find why in the [“Check” section of OpenStack](../steps/6-openstack/README.md#check).
 
 ## Passwords and keys
 

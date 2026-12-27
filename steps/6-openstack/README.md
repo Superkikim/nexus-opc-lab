@@ -30,13 +30,18 @@ There is also a command line, on the controller:
 ssh -F deploy_data/lab/ssh/config controller sudo openstack service list
 ```
 
-Or from your computer, with the OpenStack client (for example: `pipx install python-openstackclient`). OpenStack's API is inside the lab, so first add a route on your computer to the internal network, `10.77.0.0/24`, through the lab host. The [tunnel](../../docs/workflow.md#the-tunnel-for-the-rest) is not enough: from the lab host, the client cannot reach the address that Keystone, OpenStack's accounts, gives it. You can find what the route opens in the [“What your local network reaches” section of Security](../../docs/security.md#what-your-local-network-reaches).
+Or from your computer, with the OpenStack client. Its API is inside the lab: open the [tunnel](../../docs/workflow.md#the-tunnel-for-the-rest). The client needs `pysocks` to go through it. For example, with `pipx`:
+
+```sh
+pipx install python-openstackclient
+pipx inject python-openstackclient pysocks
+```
 
 `./deploy` saved the access of the client, the cloud `lab`, in the data directory:
 
 ```sh
 export OS_CLIENT_CONFIG_FILE=deploy_data/lab/openstack/clouds.yaml
-openstack --os-cloud lab service list
+https_proxy=socks5h://localhost:1080 openstack --os-cloud lab service list
 ```
 
 ## What is created

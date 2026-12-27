@@ -50,12 +50,16 @@
               iifname "{{ lan_bridge }}" tcp dport {{ keystone_lan_port }} dnat ip to {{ openstack_ips.api }}:{{ openstack_ports.identity }}
           }
 
-          # Only the lab host itself reaches single sign-on on its own address: Proxmox VE
-          # accepts only one, the one of the browsers. The virtual machines call
-          # Keycloak directly, inside the lab.
+          # The same from the lab host itself. Proxmox VE reaches single sign-on this way:
+          # it accepts only one address for it, the one of the browsers. So does what
+          # goes through the SSH tunnel. The virtual machines call Keycloak directly,
+          # inside the lab.
           chain pages_from_here {
               type nat hook output priority -100; policy accept;
-              ip daddr {{ lab_host_address }} tcp dport {{ sso_lan_port }} dnat ip to {{ vms[identity_vm].address }}:{{ sso_port }}
+          {% for page in web_pages if page.address | default('') %}
+              ip daddr {{ lab_host_address }} tcp dport {{ page.lan_port }} dnat ip to {{ page.address }}:{{ page.port }}
+          {% endfor %}
+              ip daddr {{ lab_host_address }} tcp dport {{ keystone_lan_port }} dnat ip to {{ openstack_ips.api }}:{{ openstack_ports.identity }}
           }
 
           # The answer comes back through the lab host.
