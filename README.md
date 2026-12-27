@@ -36,7 +36,7 @@ In reading order. You need no knowledge of the software to begin.
 | 1 | [Getting started](docs/getting-started.md) | What do I need, and how do I install the lab? |
 | 2 | [Architecture](docs/architecture.md) | What did I install? |
 | 3 | [Decisions](docs/decisions.md) | Why is it built this way? |
-| 4 | [The steps](#the-steps) | How does each layer work, and how do I use it? |
+| 4 | [The installation steps](#the-steps) | What does each step do, and how do I check it? |
 | 5 | [Workflow](docs/workflow.md) | How do I run it again, update it, or find out why it stopped? |
 | 6 | [Power off and on](docs/power.md) | How do I turn it off, and what happens then? |
 | 7 | [Security](docs/security.md) | How is it protected, and what are its limits? |
