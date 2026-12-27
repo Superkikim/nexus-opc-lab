@@ -4,8 +4,8 @@
 Usage: simulate [-v] [WORD...]
 
 deploy runs in a temporary copy of the repository, on a pseudo-terminal which
-answers its questions. Ansible, OpenTofu, ssh and nexus-seed are stubs: see
-stubs/sim.py. WORD runs only the scenarios whose name has it. -v shows what
+answers its questions. Ansible, OpenTofu, ssh, nexus-seed and the browser are
+stubs: see stubs/sim.py. WORD runs only the scenarios whose name has it. -v shows what
 deploy says.
 """
 
@@ -33,6 +33,8 @@ TESTS = Path(__file__).resolve().parent
 RESULTS = ("_SUCCESS", "_FAILED", "_INTERRUPTED")
 # Seconds one run of deploy may take.
 LIMIT = 120
+# Seconds for the live page to catch up with a run that waits.
+CATCH_UP = 2.5
 # The programs deploy must not reach for, or only as a stub.
 STUBS = ["ssh", "ssh-keygen", "ping", "mktemp", "open", "xdg-open", "osascript", "browser", "curl", "scp", "pip", "ansible"]
 
@@ -77,7 +79,10 @@ def deploy(sim, repo, run, answers):
            "PYTHONPATH": str(TESTS / "stubs"), "PYTHONDONTWRITEBYTECODE": "1", "NO_COLOR": "1", "LANG": "en_US.UTF-8",
            "BROWSER": str(sim / "bin" / "browser") + " %s", "TERM": "dumb"}
     (sim / "plan.json").write_text(json.dumps(run))
-    (sim / "interrupt-now").unlink(missing_ok=True)
+    for name in ("interrupt-now", "kill-now", "peek.js"):
+        (sim / name).unlink(missing_ok=True)
+    if run.get("no_live_page"):
+        (repo / "deploy_data" / "lab" / "logs" / "live.html").mkdir(parents=True)
     pid, terminal = pty.fork()
     if pid == 0:
         try:
@@ -87,8 +92,8 @@ def deploy(sim, repo, run, answers):
             os.execve("/bin/bash", ["bash", "./deploy"], env)
         finally:
             os._exit(127)
-    output, asked, interrupted = b"", 0, False
-    waiting = [answers[name] for name in run["answers"]]
+    output, asked, interrupted, killed = b"", 0, False, False
+    waiting = [[name, *answers[name]] for name in run["answers"]]
     deadline = time.monotonic() + LIMIT
     status = None
     while status is None:
@@ -102,16 +107,23 @@ def deploy(sim, repo, run, answers):
             except OSError:
                 time.sleep(0.05)
         if waiting:
-            prompt, answer = waiting[0]
+            name, prompt, answer = waiting[0]
             found = output.find(prompt.encode(), asked)
             if found >= 0:
                 asked = found + len(prompt)
                 waiting.pop(0)
                 time.sleep(0.2)
+                # What the live page holds while this question waits.
+                if run.get("peek") == name:
+                    time.sleep(CATCH_UP)
+                    shutil.copy(repo / "deploy_data" / "lab" / "logs" / "live.js", sim / "peek.js")
                 os.write(terminal, (answer + "\n").encode())
         if not interrupted and (sim / "interrupt-now").exists():
             interrupted = True
             os.killpg(pid, signal.SIGINT)
+        if not killed and (sim / "kill-now").exists():
+            killed = True
+            os.kill(pid, signal.SIGKILL)    # deploy only: its programs live on
         done, code = os.waitpid(pid, os.WNOHANG)
         if done:
             status = os.waitstatus_to_exitcode(code)
@@ -125,7 +137,7 @@ def deploy(sim, repo, run, answers):
         output += chunk
     os.close(terminal)
     if waiting:
-        status = "%s, and it never asked: %s" % (status, waiting[0][0])
+        status = "%s, and it never asked: %s" % (status, waiting[0][1])
     return status, output.decode("utf-8", "replace"), pid
 
 
@@ -165,6 +177,88 @@ def check_events(events, run):
         yield "the questions and answers are %s, for %s" % (talk, run["answers"])
 
 
+def state_of(path):
+    """The data of live.js, or of a copy of it."""
+    text = path.read_text()
+    return json.loads(text[text.index("(") + 1:text.rindex(")")])
+
+
+def check_live(sim, logs, run, found, done, answered):
+    """What is wrong in the page that follows the run, once the run is over."""
+    opened = [item["arguments"][-1].rsplit("/", 1)[-1] for item in found if item["kind"] == "browser"]
+    terminal = run.get("terminal", True)
+    # Once, at the start. Without it, the page of the run, at the end.
+    expected = [] if not terminal else ["report.html" if run.get("no_live_page") else "live.html"]
+    if opened != expected:
+        yield "the browser opened %s, not %s" % (opened, expected)
+    if run.get("no_live_page"):
+        return
+    if not (logs / "live.html").is_file():
+        yield "no live.html"
+    elif '<script id="data" type="application/json">null</script>' not in (logs / "live.html").read_text():
+        yield "live.html has not null for its data: its script would stop"
+    state = state_of(logs / "live.js")
+    result = run.get("live", run["result"])
+    if state["result"] != result:
+        yield "live.js ends with %s, not %s" % (state["result"], result)
+    installed = [step["number"] for step in state["steps"] if step["status"] == "done" or step["before"]]
+    if installed != done:
+        yield "live.js has the steps %s installed, not %s" % (installed, done)
+    failed = [step["number"] for step in state["steps"] if step["status"] in ("failed", "stopped")]
+    if result == "SUCCESS" and failed:
+        yield "live.js says the steps %s failed, after a success" % failed
+    if result != "SUCCESS" and answered and not failed:
+        yield "live.js names no step that failed"
+    if run.get("lab_report") and not (state["lab_host"] and state["lab_host"]["requirements"]):
+        yield "live.js has no report of the lab host"
+    # The parts of the log hold all of it.
+    events, console = [], ""
+    for number in range(len(state["log"])):
+        text = (logs / "live-log" / ("%d.js" % number)).read_text()
+        part = json.loads(text[text.index("{"):text.rindex(")")])
+        events += part["events"]
+        console += part["console"]
+    kept = logs / state["folder"] / "console.log"
+    if kept.is_file() and console != kept.read_text(errors="replace"):
+        yield "the parts of the log do not hold console.log"
+    if run["result"] == "FAILED" and not any(event.get("status") == "failed" for event in events):
+        yield "the parts of the log lack what failed"
+
+
+def check_peek(sim, run):
+    """What is wrong in what the live page held during the run."""
+    if "peek" not in run:
+        return
+    if not (sim / "peek.js").is_file():
+        yield "live.js was not seen during the run"
+        return
+    state = state_of(sim / "peek.js")
+    running = [step["number"] for step in state["steps"] if step["status"] == "running"]
+    seen = {"result": state["result"], "running": running, "waiting": bool(state["waiting"]), "task": state["task"]}
+    wanted = dict(run["peek_shows"], result=None)
+    if any(seen[key] != value for key, value in wanted.items()):
+        yield "during the run, live.js had %s, not %s" % (seen, wanted)
+    if "beat" not in state:
+        yield "live.js has no beat"
+
+
+def check_killed(sim, repo, run, data, status, group):
+    """What is wrong after deploy was killed: the page's program ends with it."""
+    found = records(sim)
+    if status != run["status"]:
+        yield "exit status %s, not %s" % (status, run["status"])
+    left = leftovers(group, sim)
+    if any("--live" in command for command in left):
+        yield "the program of the live page outlives deploy"
+    state = state_of(repo / "deploy_data" / "lab" / "logs" / "live.js")
+    if state["result"] is not None:
+        yield "live.js ends with %s, when deploy said nothing" % state["result"]
+    # Killed, deploy could not remove its temporary folder.
+    for item in found:
+        if item["kind"] == "mktemp":
+            shutil.rmtree(item["path"], ignore_errors=True)
+
+
 def check(sim, repo, run, data, status, group):
     """What is wrong after a run."""
     found = records(sim)
@@ -188,6 +282,7 @@ def check(sim, repo, run, data, status, group):
 
     lab = repo / "deploy_data" / "lab"
     logs = lab / "logs"
+    yield from check_peek(sim, run)
     # The steps installed: all of them after a success.
     numbers = sorted(int(path.name.split("-")[0]) for path in (repo / "steps").iterdir())
     done = [number for number in numbers if number <= run.get("done", numbers[-1])]
@@ -195,10 +290,12 @@ def check(sim, repo, run, data, status, group):
     kept = json.loads(path.read_text())["done"] if path.exists() else []
     if kept != done:
         yield "steps.json has the steps %s, not %s" % (kept, done)
+    yield from check_live(sim, logs, run, found, done, "install" in run["answers"])
+    yield from check_secrets(lab, logs)
     if run["result"] is None:
         # Nothing was installed: its folder is not kept.
         for folder in logs.iterdir():
-            if folder.is_dir() and not folder.is_symlink() and not folder.name.endswith(RESULTS):
+            if (folder / "events.jsonl").is_file() and not folder.is_symlink() and not folder.name.endswith(RESULTS):
                 yield "the folder of the run is left: %s" % folder.name
         return
     latest = logs / "latest"
@@ -227,7 +324,16 @@ def check(sim, repo, run, data, status, group):
             yield "no playbook was given %s" % name
     for name in sorted(wanted - set(entries)):
         yield "the vault has no entry %s" % name
-    secret = {entry.password for entry in entries.values() if entry.password} | {password}
+
+
+def check_secrets(lab, logs):
+    """No password of the vault is in the logs, nor on a page."""
+    try:
+        password = json.loads((lab / "secrets.json").read_text())["vault_password"]
+        vault = PyKeePass(str(lab / "vault.kdbx"), password=password)
+    except (OSError, KeyError):
+        return  # no vault yet, or a password that is not kept
+    secret = {entry.password for entry in vault.entries if entry.password} | {password}
     for path in logs.rglob("*"):
         if path.is_file():
             text = path.read_text(errors="replace")
@@ -245,7 +351,8 @@ def scenario(spec, data, verbose):
             if number > 1:
                 time.sleep(1)
             status, output, group = deploy(sim, repo, run, data["answers"])
-            problems = list(check(sim, repo, run, data, status, group))
+            checked = check_killed if "kill" in run else check
+            problems = list(checked(sim, repo, run, data, status, group))
             if verbose:
                 print(output)
             if problems:

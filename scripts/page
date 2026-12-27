@@ -1,23 +1,39 @@
 #!/usr/bin/env python3
-"""Make the page of a run of deploy: its lab, its report and its log.
+"""Make the pages of the runs of deploy: their lab, their report and their log.
 
 Usage: page LOGS_DIR [--run NAME] [--open] [--choose]
+       page LOGS_DIR --start RUN_DIR VAULT PASSWORD_STORE SERVICES_FILE
+            STEPS_FILE SSO_USER [--open] STEP_FOLDER...
+       page LOGS_DIR --live RUN_DIR DEPLOY_PID
+       page LOGS_DIR --end RUN_DIR RESULT
 
-LOGS_DIR holds one folder for each run. The page of a run is report.html, in
-its folder: one file, with its data inside, which works without a server and
-offline. runs.js, in LOGS_DIR, lists the runs: every page loads it, to let you
-choose another run.
+LOGS_DIR holds one folder for each run. Both kinds of page come from
+page.html, work without a server and offline, and load runs.js, in LOGS_DIR,
+which lists the runs.
+
+report.html, in the folder of a run, is one file with its data inside:
 
   --run NAME   Make the page of this run only (default: of all the runs)
   --open       Open the page in the browser: of the run, or of the last one
   --choose     Ask which run to open (the last one by default), and open it
 
-Python 3 standard library only.
+LOGS_DIR/live.html follows the run that goes on. It loads live.js beside it
+again every few seconds, and the log from live-log/ when it is shown:
+
+  --start      Make the page as the run starts, and with --open show it. It
+               keeps in the folder of the run what the pages need to know of the
+               steps. It needs PyYAML, which the venv of deploy has
+  --live       Keep live.js up to date, as long as deploy lives
+  --end        Write how the run ended. RESULT: SUCCESS, FAILED or INTERRUPTED
+
+Python 3 standard library only, except --start.
 """
 
 import json
 import os
 import pathlib
+import signal
+import subprocess
 import sys
 import time
 import webbrowser
@@ -26,6 +42,24 @@ from lablog import annotated, by_tool, date, duration, events, steps
 
 RESULTS = ("SUCCESS", "FAILED", "INTERRUPTED")
 TEMPLATE = pathlib.Path(__file__).with_name("page.html")
+# In the folder of a run: its steps, and where the lab keeps what the page shows.
+DECLARED = "page.json"
+# Where page.html takes the data of a run, as JSON.
+DATA = "/*DATA*/null"
+# The name of the folder of a run starts with its time, this long.
+STAMP = len("2026-01-15_18-30-00")
+
+TURN = 1        # seconds between two looks at the run
+BEAT = 5        # seconds: live.js is written at least this often
+SILENCE = 30    # seconds without a beat: the page says deploy is not heard from
+# The log is in parts, so that only what is new is read again.
+PARTS = "live-log"      # their folder, in the logs
+PART_EVENTS = 200
+PART_CHARS = 32768
+# The events that the log shows.
+LOGGED = ("result", "warning", "error")
+# Tasks whose name says little to who does not know Ansible.
+PLAIN = {"Gathering Facts": "Read the state of the servers"}
 
 
 def runs(logs):
@@ -41,63 +75,324 @@ def result_of(run):
 
 def label_of(run):
     """When a run started, from the name of its folder: 2026-12-11_18-46-54."""
-    return run.name[:10] + " " + run.name[11:19].replace("-", ":")
+    return run.name[:10] + " " + run.name[11:STAMP].replace("-", ":")
 
 
 def read_text(path):
     try:
-        return path.read_text(errors="replace")
+        return pathlib.Path(path).read_text(encoding="utf-8", errors="replace")
     except OSError:
         return ""
 
 
-def data_of(run):
-    """Everything the page of a run shows."""
-    found = events(run / "events.jsonl")
-    done = steps(found)
-    result = result_of(run)
-    start = done[0]["start"] if done else 0
-    end = found[-1]["time"] if found else 0
-    ends = [step["start"] for step in done[1:]] + [end]
-    for step, finish in zip(done, ends):
-        step["seconds"] = finish - step["start"]
-        step["duration"] = duration(step["seconds"])
-        step["by_tool"] = by_tool(step)
-        failed = bool(step["failures"]) or (step is done[-1] and result in ("FAILED", "INTERRUPTED"))
-        step["status"] = "failed" if failed else "ok"
+def read_json(path, default):
+    """What a JSON file holds, or the default: a missing file breaks no page."""
     try:
-        services = json.loads(read_text(run / "services.json"))
+        found = json.loads(read_text(path))
     except ValueError:
-        services = None
+        return default
+    return found if isinstance(found, type(default)) else default
+
+
+def write(path, text):
+    """Write a file at once: a page never reads half of it."""
+    new = path.with_name(path.name + ".new")
+    new.write_text(text, encoding="utf-8")
+    os.replace(new, path)
+
+
+def declare(folders):
+    """What the step.yml of each step says, for the pages. No value of a secret."""
+    import yaml
+
+    declared = []
+    for folder in folders:
+        step = yaml.safe_load(read_text(pathlib.Path(folder) / "step.yml")) or {}
+        declared.append({
+            "number": int(pathlib.Path(folder).name.split("-")[0]),
+            "name": step.get("name", ""),
+            "doing": step.get("doing", ""),
+            "ready": step.get("ready", ""),
+            "pages": step.get("pages") or [],
+            "passwords": [{key: entry.get(key) for key in ("name", "group", "title")} for entry in step.get("passwords") or []],
+        })
+    return sorted(declared, key=lambda step: step["number"])
+
+
+def steps_of(found, declared, installed, result):
+    """Every step of the lab, with where it stands in this run."""
+    ran = steps(found)
+    by_number = {step["number"]: step for step in ran}
+    known = {step["number"] for step in declared}
+    declared = declared + [{"number": step["number"], "name": step["name"]} for step in ran if step["number"] not in known]
+    declared.sort(key=lambda step: step["number"])
+    # The first step only runs to install the lab host: nothing installed before
+    # stays then.
+    before = set() if declared and declared[0]["number"] in by_number else set(installed)
+    done = {event["number"]: event["time"] for event in found if event["kind"] == "done"}
+    ends = {step["number"]: after["start"] for step, after in zip(ran, ran[1:])}
+    last = ran[-1]["number"] if ran else None
+
+    listed = []
+    for step in declared:
+        number = step["number"]
+        entry = {"number": number, "name": step.get("name", ""), "doing": step.get("doing", ""), "ready": step.get("ready", ""),
+                 "before": number in before, "status": "before" if number in before else "todo",
+                 "start": None, "seconds": 0, "duration": "", "tasks": 0, "changes": 0, "by_tool": "-",
+                 "failures": [], "warnings": []}
+        this = by_number.get(number)
+        if this:
+            # deploy only goes to a step once the one before is finished.
+            if number != last or number in done or result == "SUCCESS":
+                entry["status"] = "done"
+            else:
+                entry["status"] = {None: "running", "FAILED": "failed"}.get(result, "stopped")
+            end = done.get(number) or ends.get(number) or found[-1]["time"]
+            entry.update(start=this["start"], seconds=end - this["start"], duration=duration(end - this["start"]),
+                         tasks=this["tasks"], changes=this["changes"], by_tool=by_tool(this), warnings=this["warnings"])
+            # What failed, and was repaired by the playbook or let through, is not an error.
+            if entry["status"] in ("failed", "stopped"):
+                entry["failures"] = this["failures"]
+        listed.append(entry)
+    return listed
+
+
+def pages_of(services, declared, listed, sso_user, result):
+    """The lab's web pages: whether each one works yet, and the accounts for it."""
+    passwords = {entry["name"]: entry for step in declared for entry in step.get("passwords", [])}
+    by_number = {step["number"]: step for step in listed}
+    usable = {number for number, step in by_number.items() if step["status"] == "done" or step["before"]}
+    # Single sign-on is ready once the step that brings its account is.
+    top = next(((step["number"], entry["title"]) for step in declared for entry in step.get("passwords", []) if entry.get("group") == "top"),
+               (None, None))
+    cards = []
+    for page in services.get("pages") or []:
+        number = next((step["number"] for step in declared if page.get("id") in step.get("pages", [])), None)
+        own = {"user": page.get("user", ""),
+               "entry": page.get("entry") or passwords.get(page.get("password"), {}).get("title") or page.get("password", "")}
+        if top[0] in usable and sso_user and own["user"] != sso_user:
+            accounts = [dict(user=sso_user, entry=top[1], label="Sign in as"), dict(own, label="If single sign-on is down")]
+        else:
+            accounts = [dict(own, label="Sign in as")]
+        url = ""
+        if services.get("lab_host") and page.get("lan_port"):
+            url = "https://%s:%s%s" % (services["lab_host"], page["lan_port"], page.get("path") or "")
+        cards.append({
+            "title": page.get("title", ""), "what": page.get("what", ""), "icon": page.get("icon", ""), "url": url,
+            "step": number, "step_name": by_number.get(number, {}).get("name", ""),
+            "open": bool(url) and (number in usable or result == "SUCCESS"), "accounts": accounts,
+        })
+    return sorted(cards, key=lambda card: (card["step"] is None, card["step"] or 0))
+
+
+def data_of(run, result):
+    """Everything the page of a run shows. result is None while the run goes on."""
+    found = events(run / "events.jsonl")
+    info = read_json(run / DECLARED, {})
+    declared = info.get("steps") or []
+    listed = steps_of(found, declared, info.get("installed") or [], result)
+
+    task, waiting, answers, lab_host, errors = None, None, [], None, []
+    for event in found:
+        kind = event["kind"]
+        if kind in ("step", "done", "ask", "answer"):
+            task = None
+        if kind == "task":
+            task = PLAIN.get(event["name"], event["name"])
+        elif kind == "ask":
+            waiting = event["message"]
+        elif kind == "answer":
+            waiting = None
+            answers.append({"time": event["time"], "message": event["message"]})
+        elif kind == "step":
+            waiting = None
+        elif kind == "lab_host":
+            lab_host = {"verdict": event.get("verdict", ""), "requirements": event.get("requirements") or []}
+        elif kind == "error":
+            errors.append(event["message"])
+    stopped = next((step for step in listed if step["status"] in ("failed", "stopped")), None)
+
+    services = read_json(run / "services.json", {})
+    # The run that goes on has no copy of the web pages yet.
+    if not services and info.get("services_file") and result_of(run) == "UNFINISHED":
+        services = read_json(info["services_file"], {})
+    vault = info.get("vault") or services.get("vault") or ""
+    store = info.get("password_store") or ""
+    sso_user = services.get("sso_user") or info.get("sso_user") or ""
+    # While the first step goes on, a vault found is the one of a lab to erase.
+    installing = bool(listed) and listed[0]["status"] == "running"
+
+    start = next((event["time"] for event in found if event["kind"] == "step"), found[0]["time"] if found else 0)
+    end = found[-1]["time"] if found else 0
     return {
-        "run": run.name,
+        "run": run.name[:STAMP],
+        "folder": run.name,
         "result": result,
         "start": start,
         "end": end,
         "started": date(start) if start else "",
-        "finished": date(end) if end else "",
         "duration": duration(end - start),
-        "steps": done,
-        "errors": sum(len(step["failures"]) for step in done),
-        "warnings": [{"step": step["name"], "message": warning} for step in done for warning in step["warnings"]],
-        "events": list(annotated(found)),
+        "steps": listed,
+        "task": task,
+        "waiting": waiting if result is None else None,
+        "answers": answers,
+        "lab_host": lab_host,
+        "errors": stopped["failures"] if stopped else errors if result not in (None, "SUCCESS") else [],
+        "warnings": [{"step": step["name"], "message": warning} for step in listed for warning in step["warnings"]],
+        "pages": pages_of(services, declared, listed, sso_user, result),
+        "vault": {
+            "exists": bool(vault) and os.path.exists(vault) and not installing,
+            "path": vault,
+            "store": store,
+            # The password you chose yourself is not kept. Only that is read.
+            "chosen": os.path.isfile(store) and "vault_password" not in read_json(store, {}),
+        },
+        "events": [event for event in annotated(found) if event["kind"] in LOGGED],
         "console": read_text(run / "console.log"),
-        "services": services,
     }
 
 
 def write_page(run):
     """report.html, in the folder of the run."""
     # Nothing in the data can end the script that holds it.
-    data = json.dumps(data_of(run), ensure_ascii=False).replace("</", "<\\/")
-    page = TEMPLATE.read_text().replace("/*DATA*/null", data)
-    (run / "report.html").write_text(page)
+    data = json.dumps(data_of(run, result_of(run)), ensure_ascii=False).replace("</", "<\\/")
+    write_html(run / "report.html", data)
 
 
-def write_index(logs):
+def write_html(path, data):
+    write(path, TEMPLATE.read_text(encoding="utf-8").replace(DATA, data))
+
+
+def write_index(logs, but=""):
     """runs.js, which lists the runs for the pages."""
-    listed = [{"dir": run.name, "result": result_of(run), "label": label_of(run)} for run in runs(logs)]
-    (pathlib.Path(logs) / "runs.js").write_text("window.RUNS = %s;\n" % json.dumps(listed))
+    listed = [{"dir": run.name, "result": result_of(run), "label": label_of(run)} for run in runs(logs) if run.name != but]
+    write(pathlib.Path(logs) / "runs.js", "window.RUNS = %s;\n" % json.dumps(listed))
+
+
+class Live:
+    """live.js and the parts of the log, for the page that follows a run."""
+
+    def __init__(self, logs, run):
+        self.logs, self.run = pathlib.Path(logs), pathlib.Path(run)
+        self.parts = {}                     # what each part of the log holds
+        self.seen, self.data = None, None   # the files read, and what they gave
+        self.said, self.written = None, 0   # what live.js holds, and since when
+
+    def files(self):
+        """The size and the time of each file the page comes from."""
+        info = read_json(self.run / DECLARED, {})
+        paths = [self.run / "events.jsonl", self.run / "console.log", self.run / DECLARED,
+                 info.get("services_file"), info.get("vault"), info.get("password_store")]
+        found = []
+        for path in paths:
+            try:
+                stat = os.stat(path)
+                found.append((stat.st_size, stat.st_mtime_ns))
+            except (OSError, TypeError):
+                found.append(None)
+        return found
+
+    def publish(self, result=None):
+        """Write what changed, or a beat: deploy is still there."""
+        seen, now = self.files(), time.time()
+        if seen[0] is None:     # the folder of the run is being renamed
+            return
+        if seen != self.seen or result:
+            self.seen, self.data = seen, data_of(self.run, result)
+        elif now - self.written < BEAT:
+            return
+        state = {key: value for key, value in self.data.items() if key not in ("events", "console")}
+        state["log"] = self.write_log()
+        if state != self.said or now - self.written >= BEAT:
+            self.said, self.written = state, now
+            state = dict(state, beat=now, silence=SILENCE)
+            write(self.logs / "live.js", "LAB.state(%s);\n" % json.dumps(state, ensure_ascii=False))
+
+    def write_log(self):
+        """Write the parts of the log that changed. Returns what each one holds."""
+        found, text = self.data["events"], self.data["console"]
+        count = max(-(-len(found) // PART_EVENTS), -(-len(text) // PART_CHARS))
+        holds = []
+        for number in range(count):
+            part = {"events": found[number * PART_EVENTS:(number + 1) * PART_EVENTS],
+                    "console": text[number * PART_CHARS:(number + 1) * PART_CHARS]}
+            holds.append("%d-%d" % (len(part["events"]), len(part["console"])))
+            if self.parts.get(number) != holds[number]:
+                (self.logs / PARTS).mkdir(exist_ok=True)
+                write(self.logs / PARTS / ("%d.js" % number), "LAB.part(%s, %d, %s, %s);\n" %
+                      (json.dumps(self.data["run"]), number, json.dumps(holds[number]), json.dumps(part, ensure_ascii=False)))
+                self.parts[number] = holds[number]
+        return holds
+
+
+def start(logs, arguments):
+    """The page of a run that starts: live.html, its first data, and what the
+    pages need of the steps."""
+    opened = "--open" in arguments
+    run, vault, store, services, installed, sso_user, *folders = [item for item in arguments if item != "--open"]
+    logs, run = pathlib.Path(logs), pathlib.Path(run)
+    write(run / DECLARED, json.dumps({
+        "steps": declare(folders),
+        "installed": read_json(installed, {}).get("done") or [],
+        "vault": vault, "password_store": store, "services_file": services, "sso_user": sso_user,
+    }))
+    for old in (logs / PARTS).glob("*.js"):
+        old.unlink()
+    write_index(logs, but=run.name)
+    Live(logs, run).publish()
+    page = logs / "live.html"
+    write_html(page, "null")     # its data is in live.js
+    print("Follow this run in your browser: %s" % page, flush=True)
+    if opened:
+        open_apart(page)
+
+
+def open_apart(page):
+    """Open a page in the browser, from a program of its own: deploy must not wait
+    for a browser, and Ctrl-C must not close it."""
+    # Without a screen, the browser would be one that takes over the terminal.
+    if sys.platform.startswith("linux") and not any(os.environ.get(name) for name in ("DISPLAY", "WAYLAND_DISPLAY", "BROWSER")):
+        return
+    opener = subprocess.Popen(
+        [sys.executable, "-c", "import sys, webbrowser; webbrowser.open(sys.argv[1])", page.resolve().as_uri()],
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    try:
+        opener.wait(5)
+    except subprocess.TimeoutExpired:
+        pass
+
+
+def alive(process):
+    try:
+        os.kill(process, 0)
+    except OSError:
+        return False
+    return True
+
+
+def follow(logs, run, deploy):
+    """Keep the page up to date as long as deploy lives. deploy stops it; if
+    deploy dies without a word, it ends by itself and the page tells."""
+    # Ctrl-C and a closed terminal stop deploy, which then says how the run ended.
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    signal.signal(signal.SIGHUP, signal.SIG_IGN)
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit())
+    parent = os.getppid()
+    live = Live(logs, run)
+    while os.getppid() == parent and alive(deploy):
+        try:
+            live.publish()
+        except Exception:   # a full disk, a file half written: the next turn tries again
+            pass
+        time.sleep(TURN)
+
+
+def end(logs, run, result):
+    """The last data of the page: how the run ended."""
+    run = pathlib.Path(run)
+    Live(logs, run).publish(result)
+    # A folder without its result in its name is not kept.
+    write_index(logs, but="" if result_of(run) == result else run.name)
 
 
 def choose(logs):
@@ -126,6 +421,18 @@ def main():
     if not arguments or arguments[0].startswith("-"):
         sys.exit(__doc__)
     logs, options = arguments[0], arguments[1:]
+    if options[:1] == ["--start"] and len(options) > 7:
+        try:
+            start(logs, options[1:])
+        except Exception as error:
+            sys.exit("The page of this run could not be made, and deploy goes on without it: %s" % error)
+        return
+    if options[:1] == ["--live"] and len(options) == 3:
+        follow(logs, options[1], int(options[2]))
+        return
+    if options[:1] == ["--end"] and len(options) == 3:
+        end(logs, options[1], options[2])
+        return
     name = options[options.index("--run") + 1] if "--run" in options else None
     if not os.path.isdir(logs) or not runs(logs):
         sys.exit("No run yet: nothing was logged.")

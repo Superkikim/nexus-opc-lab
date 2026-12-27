@@ -4,309 +4,647 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>nexus-opc-lab</title>
-<!-- Made by scripts/page. The data of the run is at the end: nothing is loaded from the Internet. -->
+<!-- Made by scripts/page, as report.html, with the data of the run at the end,
+     and as live.html, which reads it from live.js. Nothing comes from the Internet. -->
 <style>
 :root {
-  --bg: #f6f7f9; --card: #ffffff; --text: #1d2330; --muted: #667085; --line: #e3e6ec;
-  --accent: #2f6fed; --ok: #1f8a4c; --warn: #b7791f; --bad: #c0392b; --info: #2f6fed;
+  color-scheme: light dark;
+  --bg: #f6f7f9; --card: #ffffff; --text: #1d2330; --muted: #5b6577; --line: #e3e6ec;
+  --accent: #2563eb; --ok: #1a7a43; --warn: #9a6614; --bad: #b93325; --info: #2563eb; --on: #ffffff;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #12151c; --card: #1b2029; --text: #e6e9ef; --muted: #98a2b3; --line: #2b3240;
-    --accent: #6ea0ff; --ok: #4cc27f; --warn: #e0a84a; --bad: #ef6b5b; --info: #6ea0ff;
+    --bg: #12151c; --card: #1b2029; --text: #e6e9ef; --muted: #98a2b3; --line: #2f3746;
+    --accent: #7aa7ff; --ok: #4cc27f; --warn: #e0a84a; --bad: #ef6b5b; --info: #7aa7ff; --on: #10131a;
   }
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { height: 100%; }
 body { display: flex; flex-direction: column; margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, sans-serif; }
-header { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; padding: 18px 28px 0; }
+a { color: var(--accent); }
+header { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 16px 28px 0; }
 h1 { margin: 0; font-size: 22px; }
 h2 { font-size: 16px; margin: 28px 0 10px; }
-.badge { padding: 2px 10px; border-radius: 12px; font-weight: 600; font-size: 13px; color: #fff; }
-.SUCCESS, .ok { background: var(--ok); }
-.FAILED, .failed { background: var(--bad); }
-.INTERRUPTED, .UNFINISHED { background: var(--warn); }
-select, input { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
-nav { display: flex; gap: 4px; padding: 14px 28px 0; border-bottom: 1px solid var(--line); }
+.badge { padding: 2px 10px; border-radius: 12px; font-weight: 600; font-size: 13px; color: var(--on); background: var(--info); }
+.badge.SUCCESS { background: var(--ok); }
+.badge.FAILED { background: var(--bad); }
+.badge.INTERRUPTED, .badge.UNFINISHED, .badge.warn { background: var(--warn); }
+.badge.turn { background: var(--accent); }
+.when { color: var(--muted); }
+select, input { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; max-width: 100%; }
+#runs { margin-left: auto; }
+.only-read { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Where the run stands. */
+#banner { display: flex; gap: 14px; margin: 12px 28px 0; padding: 12px 18px; background: var(--card); border: 1px solid var(--line); border-left: 6px solid var(--info); border-radius: 10px; }
+#banner .sign { font-size: 24px; line-height: 1.3; }
+#banner h2 { margin: 0; font-size: 19px; }
+#banner p, #banner ul { margin: 2px 0 0; }
+#banner ul { padding-left: 18px; }
+#banner li { overflow-wrap: anywhere; }
+#banner .words { min-width: 0; max-height: 30vh; overflow: auto; }
+#banner.ok { border-left-color: var(--ok); }
+#banner.bad { border-color: var(--bad); border-left-width: 6px; }
+#banner.warn { border-color: var(--warn); border-left-width: 6px; }
+#banner.turn { border: 2px solid var(--accent); border-left-width: 6px; background: color-mix(in srgb, var(--accent) 12%, var(--card)); }
+
+nav { display: flex; gap: 4px; padding: 8px 28px 0; border-bottom: 1px solid var(--line); }
 nav button { font: inherit; background: none; color: var(--muted); border: 0; border-bottom: 3px solid transparent; padding: 8px 16px; cursor: pointer; }
-nav button.on { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+nav button[aria-current] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+button:focus-visible, a:focus-visible, summary:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 main { flex: 1; min-height: 0; overflow: auto; padding: 8px 28px 28px; }
-main > section { max-width: 1200px; }
-section { display: none; }
-section.on { display: block; }
-#log.on { display: flex; flex-direction: column; height: 100%; }
+main > section { max-width: 1100px; }
+main > section { display: none; }
+main > section.on { display: block; }
+#log.on { display: flex; flex-direction: column; height: 100%; max-width: none; }
+
+/* The vault. */
+.start { margin-top: 16px; background: var(--card); border: 2px solid var(--accent); border-radius: 12px; padding: 4px 22px 12px; }
+.start h2 { font-size: 18px; margin: 12px 0 4px; }
+.start ol { margin: 0; padding-left: 22px; }
+.start li { margin: 8px 0; }
+.start code { display: inline-block; max-width: 100%; margin-right: 8px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); font-size: 13px; overflow-wrap: anywhere; user-select: all; }
+.start button { font: inherit; font-size: 13px; color: var(--accent); background: none; border: 1px solid var(--line); border-radius: 6px; padding: 2px 10px; cursor: pointer; }
+.start .advice { font-weight: 600; margin: 10px 0 2px; }
+
+/* The web pages. */
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.card { display: block; min-width: 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; color: inherit; text-decoration: none; }
+a.card { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+a.card:hover { border-color: var(--accent); }
+.card h3 { margin: 0; font-size: 17px; }
+a.card h3 { color: var(--accent); }
+.card .icon { margin-right: 8px; }
+.card p { margin: 2px 0 0; color: var(--muted); }
+.card .opens { color: var(--accent); font-weight: 600; font-size: 13px; }
+.card dl { margin: 8px 0 0; font-size: 13px; }
+.card dt { color: var(--muted); margin-top: 6px; }
+.card dd { margin: 0; overflow-wrap: anywhere; }
+.card.locked { background: transparent; border-style: dashed; }
+.card.locked h3 { color: var(--muted); }
+.note { color: var(--muted); font-size: 13px; margin: 10px 0; }
+
+/* The steps. */
+.steps { list-style: none; margin: 0; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+.step { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; padding: 12px 16px; border-top: 1px solid var(--line); }
+.step:first-child { border-top: 0; }
+.mark { width: 28px; height: 28px; border: 2px solid var(--line); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: var(--muted); }
+.step h3 { display: inline; margin: 0 10px 0 0; font-size: 16px; }
+.state { display: inline-block; font-size: 13px; font-weight: 600; color: var(--muted); }
+.step p { margin: 2px 0 0; }
+.step.todo p, .step.before p { color: var(--muted); }
+.step.running { background: color-mix(in srgb, var(--info) 9%, transparent); }
+.step.running .mark { border-color: var(--info); color: var(--info); }
+.step.running .state { color: var(--info); }
+.step.done .mark { background: var(--ok); border-color: var(--ok); color: var(--on); }
+.step.done .state { color: var(--ok); }
+.step.before .mark { border-color: var(--ok); color: var(--ok); }
+.step.failed .mark { background: var(--bad); border-color: var(--bad); color: var(--on); }
+.step.failed .state { color: var(--bad); }
+.step.stopped .mark { background: var(--warn); border-color: var(--warn); color: var(--on); }
+.step.stopped .state { color: var(--warn); }
+.step .task { font-size: 13px; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: no-preference) {
+  .step.running .mark { animation: beat 1.6s ease-in-out infinite; }
+  @keyframes beat { 50% { opacity: .35; } }
+}
+details { margin-top: 8px; }
+summary { cursor: pointer; color: var(--accent); }
+details ul { margin: 6px 0; padding-left: 20px; }
+.wide { overflow-x: auto; margin-top: 8px; }
+.wide table { font-size: 13px; }
+
+/* The report and the log. */
+.facts { display: flex; flex-wrap: wrap; gap: 12px; margin: 20px 0; }
+.fact { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 18px; min-width: 130px; }
+.fact b { display: block; font-size: 22px; }
+.fact span { color: var(--muted); font-size: 13px; }
+table { border-collapse: collapse; width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+th, td { text-align: left; padding: 7px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; font-size: 13px; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bar { height: 8px; border-radius: 4px; background: var(--accent); min-width: 2px; }
+.pill { display: inline-block; padding: 0 8px; border-radius: 10px; color: var(--on); font-size: 12px; white-space: nowrap; background: var(--info); }
+.pill.ok { background: var(--ok); }
+.pill.skipped, .pill.ignored { background: var(--muted); }
+.pill.warning, .pill.stopped { background: var(--warn); }
+.pill.error, .pill.failed, .pill.unreachable { background: var(--bad); }
+.filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; align-items: center; }
+.filters input[type=search] { flex: 1; min-width: 180px; max-width: 320px; }
 .scroll { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
 .scroll table { border: 0; }
 .scroll th { position: sticky; top: 0; background: var(--card); box-shadow: 0 1px 0 var(--line); }
 .scroll pre { margin: 0; border: 0; min-height: 100%; }
 .views { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
 .views button { font: inherit; color: var(--muted); background: var(--card); border: 0; padding: 5px 14px; cursor: pointer; }
-.views button.on { color: #fff; background: var(--accent); }
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
-.card { display: block; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; color: inherit; text-decoration: none; }
-a.card:hover { border-color: var(--accent); }
-.card .icon { font-size: 30px; }
-.card h3 { margin: 6px 0 2px; font-size: 18px; }
-.card p { margin: 0 0 10px; color: var(--muted); }
-.card dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: 13px; }
-.card dt { color: var(--muted); }
-.card dd { margin: 0; overflow-wrap: anywhere; }
-.facts { display: flex; flex-wrap: wrap; gap: 16px; margin: 20px 0; }
-.fact { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 18px; min-width: 140px; }
-.fact b { display: block; font-size: 22px; }
-.fact span { color: var(--muted); font-size: 13px; }
-table { border-collapse: collapse; width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
-th, td { text-align: left; padding: 7px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
-th { color: var(--muted); font-weight: 600; font-size: 13px; }
-td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-.bar { height: 8px; border-radius: 4px; background: var(--accent); min-width: 2px; }
-.pill { display: inline-block; padding: 0 8px; border-radius: 10px; color: #fff; font-size: 12px; }
-.changed, .info { background: var(--info); }
-.skipped, .ignored { background: var(--muted); }
-.warning { background: var(--warn); }
-.error, .unreachable { background: var(--bad); }
-.filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; align-items: center; }
-.filters input[type=search] { min-width: 240px; }
-#log td:nth-child(1) { white-space: nowrap; color: var(--muted); }
-#log td.message, pre { font-family: ui-monospace, monospace; font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
-pre { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
-/* The columns of the cards below: the edges line up. */
-.top { margin-top: 20px; }
-.side { grid-column: -2 / -1; display: flex; flex-direction: column; gap: 16px; }
-.side .card { flex: 1; }
-.start { grid-column: 1 / -2; min-width: 0; background: var(--card); border: 2px solid var(--accent); border-radius: 12px; padding: 4px 22px 12px; }
-.start h2 { font-size: 20px; margin: 14px 0 6px; }
-.start ol { margin: 0; padding-left: 22px; }
-.start li { margin: 8px 0; }
-.start code { display: inline-block; max-width: 100%; margin-right: 8px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); font-size: 13px; overflow-wrap: anywhere; user-select: all; }
-.start button { font: inherit; font-size: 13px; color: var(--accent); background: none; border: 1px solid var(--line); border-radius: 6px; padding: 2px 10px; cursor: pointer; }
-button.card { font: inherit; text-align: left; cursor: pointer; }
-button.card:hover { border-color: var(--accent); }
-.card.go h3 { margin-top: 0; color: var(--accent); }
-.card.go p { margin: 0; }
-@media (max-width: 620px) { .start, .side { grid-column: 1 / -1; } }
-.stopped { background: var(--card); border: 2px solid var(--bad); border-radius: 12px; padding: 4px 22px 12px; margin-top: 20px; }
-.stopped h2 { font-size: 20px; margin: 14px 0 6px; }
-.stopped li { overflow-wrap: anywhere; white-space: pre-wrap; }
-.note { color: var(--muted); font-size: 13px; margin-top: 18px; }
+.views button[aria-pressed=true] { color: var(--on); background: var(--accent); }
+#events { table-layout: fixed; min-width: 820px; overflow-wrap: anywhere; }
+#events th:nth-child(1) { width: 6em; }
+#events th:nth-child(2) { width: 12%; }
+#events th:nth-child(3), #events th:nth-child(5) { width: 7em; }
+#events th:nth-child(4) { width: 9em; }
+#events th:nth-child(6) { width: 26%; }
+#events td:nth-child(1) { white-space: nowrap; color: var(--muted); }
+#events td.message, pre { font-family: ui-monospace, monospace; font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+pre { background: var(--card); padding: 12px; }
 ul.list { padding-left: 20px; }
+ul.list li { overflow-wrap: anywhere; }
+
+/* A phone: the whole page scrolls. */
+@media (max-width: 620px) {
+  html, body { height: auto; }
+  header, nav { padding-left: 12px; padding-right: 12px; }
+  header { padding-top: 12px; }
+  #runs { margin-left: 0; }
+  #banner { margin: 10px 12px 0; padding: 10px 12px; gap: 10px; }
+  #banner .words { max-height: none; }
+  main { overflow: visible; padding: 4px 12px 20px; }
+  .start { padding: 2px 14px 10px; }
+  .step { padding: 12px 10px; gap: 10px; }
+  #log.on { height: 85vh; }
+  #report th:nth-child(3), #report td:nth-child(3) { display: none; }   /* the bars */
+  th, td { padding: 6px 8px; }
+  details th, details td { padding: 5px 4px; }
+
+}
 </style>
 </head>
 <body>
 <header>
   <h1>nexus-opc-lab</h1>
   <span id="result" class="badge"></span>
-  <span id="when" style="color: var(--muted)"></span>
-  <select id="runs" title="Run" style="margin-left: auto"></select>
+  <span id="when" class="when"></span>
+  <select id="runs" aria-label="Run"></select>
 </header>
-<nav>
-  <button data-tab="lab">Lab</button>
-  <button data-tab="report">Report</button>
-  <button data-tab="log">Log</button>
+<p id="say" class="only-read" role="status" aria-live="polite"></p>
+<div id="banner"><span class="sign" aria-hidden="true">…</span><div class="words"><h2>Waiting for ./deploy</h2></div></div>
+<noscript><p style="margin: 20px 28px">This page needs JavaScript.</p></noscript>
+<nav aria-label="Views">
+  <button type="button" data-tab="lab">Lab</button>
+  <button type="button" data-tab="report">Report</button>
+  <button type="button" data-tab="log">Log</button>
 </nav>
 <main>
-  <section id="lab">
-    <div class="cards top">
-      <div class="start" id="start" hidden></div>
-      <div class="side" id="more"></div>
-    </div>
+  <section id="lab" aria-label="Lab">
+    <div id="vault"></div>
     <h2>The lab's pages</h2>
-    <div class="cards" id="cards"></div>
-    <p class="note" id="labnote"></p>
-  </section>
-  <section id="report">
-    <div class="stopped" id="stopped" hidden></div>
-    <div class="facts" id="facts"></div>
+    <div id="pages"></div>
     <h2>Steps</h2>
-    <table><thead><tr><th>Step</th><th class="num">Duration</th><th style="width:25%"></th><th class="num">Tasks</th><th>Changes, by tool</th><th>Status</th></tr></thead><tbody id="steps"></tbody></table>
+    <ol id="progress" class="steps"></ol>
+  </section>
+  <section id="report" aria-label="Report">
+    <div id="facts" class="facts"></div>
+    <h2>Steps</h2>
+    <div class="wide"><table><thead><tr><th>Step</th><th class="num">Duration</th><th style="width:20%"></th><th class="num">Tasks</th><th>Changes, by tool</th><th>Status</th></tr></thead><tbody id="timings"></tbody></table></div>
     <div id="problems"></div>
   </section>
-  <section id="log">
+  <section id="log" aria-label="Log">
     <div class="filters">
-      <span id="eventfilters" class="filters" style="margin:0"><select id="fstep"></select>
-      <select id="ftool"></select>
-      <select id="fhost"></select>
-      <select id="fstatus">
-        <option value="notable">Changes and problems</option>
-        <option value="problems">Problems only</option>
-        <option value="all">Everything</option>
-        <optgroup label="Only">
-          <option value="changed">changed</option><option value="ok">ok</option><option value="skipped">skipped</option>
-          <option value="ignored">ignored</option><option value="failed">failed</option><option value="unreachable">unreachable</option>
-          <option value="warning">warning</option><option value="error">error</option>
-        </optgroup>
-      </select></span>
-      <input id="ftext" type="search" placeholder="Search a task or a message">
-      <span class="views"><button id="vevents" class="on">Events</button><button id="vconsole">Console text</button></span>
-      <span id="count" style="color: var(--muted)"></span>
+      <span id="eventfilters" class="filters" style="margin:0">
+        <select id="fstep" aria-label="Step"><option value="">All steps</option></select>
+        <select id="ftool" aria-label="Tool"><option value="">All tools</option></select>
+        <select id="fhost" aria-label="Host"><option value="">All hosts</option></select>
+        <select id="fstatus" aria-label="Status">
+          <option value="notable">Changes and problems</option>
+          <option value="problems">Problems only</option>
+          <option value="all">Everything</option>
+          <optgroup label="Only">
+            <option value="changed">changed</option><option value="ok">ok</option><option value="skipped">skipped</option>
+            <option value="ignored">ignored</option><option value="failed">failed</option><option value="unreachable">unreachable</option>
+            <option value="warning">warning</option><option value="error">error</option>
+          </optgroup>
+        </select>
+      </span>
+      <input id="ftext" type="search" placeholder="Search a task or a message" aria-label="Search the log">
+      <span class="views"><button type="button" id="vevents" aria-pressed="true">Events</button><button type="button" id="vconsole" aria-pressed="false">Console text</button></span>
+      <span id="count" class="when"></span>
     </div>
-    <div class="scroll">
+    <div class="scroll" id="scroll">
       <table id="events"><thead><tr><th>Time</th><th>Step</th><th>Tool</th><th>Host</th><th>Status</th><th>Task</th><th>Message</th></tr></thead><tbody></tbody></table>
       <pre id="console" hidden></pre>
     </div>
   </section>
 </main>
 <script id="data" type="application/json">/*DATA*/null</script>
-<script src="../runs.js"></script>
 <script>
 "use strict";
-const data = JSON.parse(document.getElementById("data").textContent);
 const $ = (id) => document.getElementById(id);
+const embedded = JSON.parse($("data").textContent);
+const live = embedded === null;           // live.html: the run goes on
+const logs = live ? "" : "../";           // the folder of the logs, from here
+const POLL = 2000;                        // how often live.js is read again, in ms
+let data = embedded;                      // the run, without its log
+let events = live ? [] : embedded.events; // the log: the events, and the console text
+let text = live ? "" : embedded.console;
+let timers = [], copied = null;
 
 // Build an element: tag, class and text; children after.
-function el(tag, className, text, ...children) {
+function el(tag, className, content, ...children) {
   const node = document.createElement(tag);
   if (className) node.className = className;
-  if (text !== undefined && text !== null) node.textContent = text;
-  node.append(...children);
+  if (content !== undefined && content !== null && content !== "") node.textContent = content;
+  node.append(...children.filter((child) => child !== null));
   return node;
 }
+function attributes(node, values) {
+  for (const [name, value] of Object.entries(values)) node.setAttribute(name, value);
+  return node;
+}
+// Change in the page only what differs: the scroll, the selected text, the open
+// parts and the focus stay.
+function morph(old, next) {
+  if (old.nodeName !== next.nodeName) { old.replaceWith(next); return; }
+  if (old.nodeType === Node.TEXT_NODE) {
+    if (old.nodeValue !== next.nodeValue) old.nodeValue = next.nodeValue;
+    return;
+  }
+  // A part is opened or closed only when the run says so, else it is yours.
+  const closing = old.getAttribute("data-auto") !== next.getAttribute("data-auto");
+  for (const { name } of [...old.attributes]) if (name !== "open" && !next.hasAttribute(name)) old.removeAttribute(name);
+  for (const { name, value } of [...next.attributes]) if (name !== "open" && old.getAttribute(name) !== value) old.setAttribute(name, value);
+  if (closing && old.nodeName === "DETAILS") old.open = next.open;
+  const have = [...old.childNodes], want = [...next.childNodes];
+  want.forEach((child, index) => { if (index < have.length) morph(have[index], child); else old.append(child); });
+  for (const extra of have.slice(want.length)) extra.remove();
+}
+function fill(id, ...children) {
+  const next = $(id).cloneNode(false);
+  next.append(...children.filter((child) => child !== null));
+  morph($(id), next);
+}
+function link(content, url) {
+  return attributes(el("a", "", content), { href: url, target: "_blank", rel: "noopener" });
+}
 const clock = (seconds) => new Date(seconds * 1000).toLocaleTimeString([], { hour12: false });
-
-// --- The head ----------------------------------------------------------------
-$("result").textContent = data.result;
-$("result").classList.add(data.result);
-$("when").textContent = data.started + (data.finished ? "  ·  " + data.duration : "");
-document.title = "nexus-opc-lab " + data.started;
-const runs = window.RUNS || [{ dir: data.run, result: data.result, label: data.run }];
-for (const run of runs) {
-  const option = el("option", "", run.label + "  " + run.result.toLowerCase());
-  option.value = run.dir;
-  option.selected = run.dir === data.run;
-  $("runs").append(option);
+// As lablog.py shows a duration.
+function duration(seconds) {
+  if (seconds < 60) return Math.floor(seconds) + " s";
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return minutes + " min";
+  return Math.floor(minutes / 60) + " h " + String(minutes % 60).padStart(2, "0") + " min";
 }
-$("runs").onchange = (event) => { location.href = "../" + event.target.value + "/report.html" + location.hash; };
 
-// --- Tabs --------------------------------------------------------------------
-function show(tab) {
-  for (const button of document.querySelectorAll("nav button")) button.classList.toggle("on", button.dataset.tab === tab);
-  for (const section of document.querySelectorAll("section")) section.classList.toggle("on", section.id === tab);
-  history.replaceState(null, "", "#" + tab);
+// --- Where the run stands ----------------------------------------------------
+const silent = () => live && data.result === null && Date.now() / 1000 - data.beat > data.silence;
+const now = () => silent() ? data.beat : Date.now() / 1000;
+const current = () => data.steps.find((step) => ["running", "failed", "stopped"].includes(step.status));
+const lastStep = () => data.steps.length ? data.steps[data.steps.length - 1].number : 0;
+
+function situation() {
+  const step = current(), again = "Run ./deploy again: it continues where it stopped.";
+  // A run that stops before step 1 keeps no folder: nothing was installed.
+  const nothing = data.result !== "SUCCESS" && data.folder === data.run && data.result !== "UNFINISHED" ? "This run installed nothing." : null;
+  if (data.result === null) {
+    if (silent()) return { kind: "warn", badge: "NOT HEARD", sign: "?", title: "Nothing heard from ./deploy since " + clock(data.beat),
+      lines: ["It may have stopped, its terminal may be closed, or the computer went to sleep. Look at the terminal.", again] };
+    if (data.waiting) return { kind: "turn", badge: "YOUR TURN", sign: "\u{1F449}", title: "Your turn: answer in the terminal", lines: [data.waiting] };
+    // Between two steps, and after the last one, none is running.
+    const ran = data.steps.filter((one) => one.status === "done");
+    const between = !ran.length ? "Starting" : ran[ran.length - 1].number === lastStep() ? "Finishing" : "Installing";
+    return { kind: "run", badge: "RUNNING", sign: "⏳",
+      title: step ? (step.before ? "Checking again" : "Installing") + ": step " + step.number + " of " + lastStep() + ", " + step.name : between,
+      lines: ["Look, but change nothing before the end.", step && data.task ? "Now: " + data.task : null] };
+  }
+  if (data.result === "SUCCESS") return { kind: "ok", badge: data.result, sign: "✅", title: "The lab is installed",
+    lines: ["It took " + data.duration + "."] };
+  const where = step ? " at step " + step.number + ": " + step.name : " before the installation started";
+  if (data.result === "FAILED") {
+    const more = data.errors.length - 3;
+    return { kind: "bad", badge: data.result, sign: "✕", title: "Failed" + where,
+      failures: data.errors.length ? data.errors.slice(0, 3) : ["The terminal says why."],
+      lines: [more > 0 ? "And " + more + " more: see the Report." : null, nothing, again] };
+  }
+  return { kind: "warn", badge: data.result, sign: "■",
+    title: data.result === "INTERRUPTED" ? "Stopped" + where : "This run did not end", lines: [nothing, again] };
 }
-for (const button of document.querySelectorAll("nav button")) button.onclick = () => show(button.dataset.tab);
-const stopped = data.result === "FAILED" || data.result === "INTERRUPTED";
-show(["lab", "report", "log"].includes(location.hash.slice(1)) ? location.hash.slice(1) : stopped ? "report" : "lab");
+
+function banner() {
+  const now_ = situation();
+  $("banner").className = now_.kind;
+  fill("banner", attributes(el("span", "sign", now_.sign), { "aria-hidden": "true" }),
+    el("div", "words", "", el("h2", "", now_.title),
+      now_.failures ? el("ul", "", "", ...now_.failures.map((failure) => el("li", "", failure))) : null,
+      ...now_.lines.filter((line) => line).map((line) => el("p", "", line))));
+  // For a screen reader: said when it changes.
+  const said = now_.title + ". " + (now_.kind === "turn" ? data.waiting : "");
+  if ($("say").textContent !== said) $("say").textContent = said;
+
+  if ($("result").textContent !== now_.badge) $("result").textContent = now_.badge;
+  $("result").className = "badge " + (data.result || now_.kind);
+  const lasted = data.result === null ? (data.start ? duration(now() - data.start) : "") : data.duration;
+  $("when").textContent = data.started + (data.started && lasted ? "  ·  " + lasted : "");
+  const title = (now_.kind === "turn" ? "Your turn" : now_.kind === "run" ? "Installing" : now_.badge === "SUCCESS" ? "Installed" : now_.title)
+    + " · nexus-opc-lab";
+  if (document.title !== title) document.title = title;
+}
 
 // --- Lab ---------------------------------------------------------------------
-for (const [tab, title, what] of [["report", "Report", "How long each step took, what changed, and any warning or error."],
-    ["log", "Log", "Every task of Ansible and every resource of OpenTofu, with a search: for when something goes wrong."]]) {
-  const card = el("button", "card go", "", el("h3", "", title + " \u2192"), el("p", "", what));
-  card.onclick = () => show(tab);
-  $("more").append(card);
+// A path to copy: selected in one click where the browser refuses to copy.
+function path(value) {
+  const done = copied && copied.value === value && copied.until > Date.now();
+  return el("div", "", "", el("code", "", value),
+    attributes(el("button", "", done ? "Copied" : "Copy"), { type: "button", "data-copy": value }));
 }
-if (data.services) {
-  for (const page of data.services.pages) {
-    const url = "https://" + data.services.lab_host + ":" + page.lan_port + (page.path || "");
-    const card = el("a", "card", "", el("div", "icon", page.icon || ""), el("h3", "", page.title), el("p", "", page.what || ""),
-      el("dl", "", "", el("dt", "", "Address"), el("dd", "", url), el("dt", "", "User"), el("dd", "", page.user), el("dt", "", "In the vault"), el("dd", "", page.entry || page.password)));
-    card.href = url;
-    card.target = "_blank";
-    card.rel = "noopener";
-    $("cards").append(card);
-  }
-  const link = (text, url) => {
-    const a = el("a", "", text);
-    a.href = url;
-    a.target = "_blank";
-    a.rel = "noopener";
-    return a;
-  };
+document.addEventListener("click", (event) => {
+  const value = event.target.dataset && event.target.dataset.copy;
+  if (!value || !navigator.clipboard) return;
+  navigator.clipboard.writeText(value).then(() => { copied = { value, until: Date.now() + 3000 }; render(); });
+});
+
+function vault() {
+  const box = data.vault;
+  if (!box.exists) { fill("vault"); return; }
   const download = (system, anchor) => link(system, "https://keepassxc.org/download/#" + anchor);
-  // A path to copy: selected in one click where the browser refuses to copy.
-  const path = (value) => {
-    const button = el("button", "", "Copy");
-    button.onclick = () => navigator.clipboard.writeText(value).then(() => { button.textContent = "Copied"; });
-    return el("div", "", "", el("code", "", value), button);
-  };
-  const vault = data.services.vault || "vault.kdbx";
-  const secrets = vault.replace(/[^\/]*$/, "secrets.json");
-  // The single sign-on account: the one that manages the accounts, in Keycloak.
-  const account = data.services.pages.find((page) => page.id === "keycloak");
-  const step = (title, ...content) => el("li", "", "", el("b", "", title), ...content);
-  $("start").append(el("h2", "", "\u{1F511} Start here: your passwords"), el("ol", "", "",
-    step("Open the lab's vault with KeePassXC", " (", download("Windows", "windows"), ", ", download("Linux", "linux"), ", ",
-      download("macOS", "mac"), ")", path(vault)),
-    step("Its password is vault_password", ", in this file. Do not hesitate to change it, according to your security needs.", path(secrets)),
-    step("Sign in to any page below" + (account ? " as " + account.user : ""),
-      ". Its password is in the vault. Your browser warns about the certificate: it is the lab's own, accept it.")));
-  $("start").hidden = false;
-} else {
-  $("labnote").textContent = "This run did not get as far as opening the lab's pages.";
+  const item = (title, ...content) => el("li", "", "", el("b", "", title), ...content);
+  fill("vault", el("div", "start", "", el("h2", "", "\u{1F511} Start here: your passwords"), el("ol", "", "",
+      item("Open the lab's vault with KeePassXC", " (", download("Windows", "windows"), ", ", download("Linux", "linux"), ", ",
+        download("macOS", "mac"), ")", path(box.path)),
+      box.chosen
+        ? item("Its password is the one you chose.")
+        : item("Its password is vault_password", ", in this file.", path(box.store)),
+      item("Open a page below", ": it says which account to use, and the entry of the vault that holds its password."
+        + " Your browser warns about the certificate: it is the lab's own, accept it.")),
+    el("p", "advice", data.result === "SUCCESS"
+      ? "Do not hesitate to change the vault's password, according to your security needs."
+      : "Do not change any password until the lab is successfully deployed.")));
+}
+
+function card(page) {
+  const title = el("h3", "", "", attributes(el("span", "icon", page.icon), { "aria-hidden": "true" }), page.title);
+  if (!page.open) {
+    return el("div", "card locked", "", title, el("p", "", page.what),
+      el("p", "", page.step === null ? "Not ready yet." : "Opens when step " + page.step + ", " + page.step_name + ", is ready."));
+  }
+  const list = el("dl", "", "", el("dt", "", "Address"), el("dd", "", page.url));
+  for (const account of page.accounts) {
+    list.append(el("dt", "", account.label), el("dd", "", "", el("b", "", account.user), " · in the vault: " + account.entry));
+  }
+  return attributes(el("a", "card", "", title, el("p", "", page.what), list, el("p", "opens", "Open ↗")),
+    { href: page.url, target: "_blank", rel: "noopener" });
+}
+
+function webPages() {
+  if (data.pages.length) { fill("pages", el("div", "cards", "", ...data.pages.map(card))); return; }
+  fill("pages", el("p", "note", data.result === null ? "The web pages of the lab appear here, each one ready with its step."
+    : "This run did not get as far as the lab's web pages."));
+}
+
+const LABELS = { todo: "To come", before: "Installed before", running: "In progress", done: "Ready", failed: "Failed", stopped: "Stopped here" };
+const SIGNS = { done: "✓", before: "✓", running: "●", failed: "✕", stopped: "■" };
+
+function labReport(step) {
+  if (!data.lab_host) return null;
+  // Whether each one is met comes early: it stays in view on a phone.
+  const rows = data.lab_host.requirements.map((row) => el("tr", "", "", el("td", "", row.name), el("td", "", row.found),
+    el("td", "", "", el("span", "pill " + (row.met ? "ok" : "failed"), row.met ? "✓ met" : "✕ not met")),
+    el("td", "", row.minimum), el("td", "", row.recommended)));
+  const head = el("tr", "", "", ...["", "Found", "", "Minimum", "Recommended"].map((name) => el("th", "", name)));
+  return detail(step, "Report of the lab host: " + data.lab_host.verdict,
+    el("div", "wide", "", el("table", "", "", el("thead", "", "", head), el("tbody", "", "", ...rows))));
+}
+function answers(step) {
+  if (!data.answers.length) return null;
+  return detail(step, "Your answers (" + data.answers.length + ")",
+    el("ul", "", "", ...data.answers.map((answer) => el("li", "", clock(answer.time) + "  " + answer.message))));
+}
+// A part that folds: open while its step goes on.
+function detail(step, title, content) {
+  const open = step.status === "running" || step.status === "failed" || step.status === "stopped";
+  const node = attributes(el("details", "", "", el("summary", "", title), content), { "data-auto": open ? "open" : "closed" });
+  node.open = open;
+  return node;
+}
+
+function progressStep(step) {
+  const again = step.before && step.status === "running";
+  let label = again ? "Checking again" : LABELS[step.status];
+  if (step.status === "todo" && data.result !== null) label = "Not started";
+  if (step.status === "running") label += " · " + duration(Math.max(0, now() - step.start));
+  else if (step.duration) label += " · " + step.duration;
+  // The first step only installs the lab host: when it is not run, its sentence
+  // would not be true.
+  const sentence = step.status === "before" && step.number === data.steps[0].number
+    ? "Only needed to install the lab host: not run this time."
+    : step.status === "done" || step.status === "before" ? step.ready : step.doing;
+  const body = el("div", "", "", el("h3", "", step.number + ". " + step.name), el("span", "state", label), el("p", "", sentence));
+  if (again) body.append(el("p", "task", "It was installed before: deploy checks it, and applies what changed."));
+  if (step.status === "running" && data.result === null) {
+    if (data.waiting) body.append(el("p", "task", "Waits for your answer in the terminal."));
+    else if (data.task) body.append(el("p", "task", (silent() ? "Last heard: " : "Now: ") + data.task));
+  }
+  // What the first step found and asked.
+  if (step.number === data.steps[0].number) {
+    for (const part of [labReport(step), answers(step)]) if (part) body.append(part);
+  }
+  return el("li", "step " + step.status, "",
+    attributes(el("span", "mark", SIGNS[step.status] || String(step.number)), { "aria-hidden": "true" }), body);
 }
 
 // --- Report ------------------------------------------------------------------
-for (const [value, label] of [[data.duration, "Duration"], [data.errors, "Errors"], [data.warnings.length, "Warnings"],
-    [data.steps.reduce((sum, step) => sum + step.changes, 0), "Changes"]]) {
-  $("facts").append(el("div", "fact", "", el("b", "", String(value)), el("span", "", label)));
+const stateOf = (step) => ({ done: "ok", running: "running", failed: "failed", stopped: "stopped" })[step.status];
+
+function report() {
+  const ran = data.steps.filter((step) => step.start !== null);
+  const seconds = (step) => step.status === "running" ? Math.max(0, now() - step.start) : step.seconds;
+  const total = data.result === null ? (data.start ? duration(now() - data.start) : "0 s") : data.duration;
+  fill("facts", ...[[total, "Duration"], [data.errors.length, "Errors"], [data.warnings.length, "Warnings"],
+    [ran.reduce((sum, step) => sum + step.changes, 0), "Changes"]].map(([value, label]) =>
+      el("div", "fact", "", el("b", "", String(value)), el("span", "", label))));
+  const longest = Math.max(1, ...ran.map(seconds));
+  fill("timings", ...ran.map((step) => {
+    const bar = el("div", "bar");
+    bar.style.width = Math.max(1, Math.round(100 * seconds(step) / longest)) + "%";
+    return el("tr", "", "", el("td", "", step.number + ". " + step.name), el("td", "num", duration(seconds(step))), el("td", "", "", bar),
+      el("td", "num", String(step.tasks)), el("td", "", step.by_tool), el("td", "", "", el("span", "pill " + stateOf(step), stateOf(step))));
+  }));
+  const problems = (title, rows) => rows.length
+    ? [el("h2", "", title), el("ul", "list", "", ...rows.map((row) => el("li", "", row)))] : [];
+  fill("problems", ...problems("Errors", data.errors),
+    ...problems("Warnings", data.warnings.map((warning) => warning.step + ": " + warning.message.split("\n")[0])));
 }
-const longest = Math.max(1, ...data.steps.map((step) => step.seconds));
-for (const step of data.steps) {
-  const bar = el("div", "bar");
-  bar.style.width = Math.max(1, Math.round(100 * step.seconds / longest)) + "%";
-  $("steps").append(el("tr", "", "", el("td", "", step.number + ". " + step.name), el("td", "num", step.duration), el("td", "", "", bar),
-    el("td", "num", String(step.tasks)), el("td", "", step.by_tool), el("td", "", "", el("span", "pill " + step.status, step.status))));
-}
-function problems(title, rows) {
-  if (!rows.length) return;
-  $("problems").append(el("h2", "", title), el("ul", "list", "", ...rows.map((row) => el("li", "", row))));
-}
-const errors = data.steps.flatMap((step) => step.failures.map((failure) => step.name + ": " + failure));
-const last = data.steps[data.steps.length - 1];
-if (stopped && last) {
-  $("stopped").append(el("h2", "", (data.result === "FAILED" ? "Failed" : "Stopped") + " at step " + last.number + ": " + last.name),
-    el("ul", "list", "", ...errors.map((error) => el("li", "", error))),
-    el("p", "", "Run ./deploy again: it continues where it stopped."));
-  $("stopped").hidden = false;
-} else {
-  problems("Errors", errors);
-}
-problems("Warnings", data.warnings.map((warning) => warning.step + ": " + warning.message.split("\n")[0]));
 
 // --- Log ---------------------------------------------------------------------
-const names = (list, all) => [all, ...new Set(list)];
-for (const [id, list, all] of [["fstep", data.steps.map((step) => step.name), "All steps"],
-    ["ftool", data.events.filter((event) => event.tool).map((event) => event.tool), "All tools"],
-    ["fhost", data.events.filter((event) => event.host).map((event) => event.host), "All hosts"]]) {
-  names(list, all).forEach((name, index) => { const option = el("option", "", name); option.value = index ? name : ""; $(id).append(option); });
-}
 const PROBLEMS = ["failed", "unreachable", "warning", "error"];
-function status(event) { return event.kind === "result" ? event.status : event.kind; }
+const SHOWN = 2000;                       // the most events in the table
+const status = (event) => event.kind === "result" ? event.status : event.kind;
+let drawn = { key: null, events: 0, text: 0, matched: 0 };
+const asText = () => $("vconsole").getAttribute("aria-pressed") === "true";
 
-function draw() {
-  const text = $("ftext").value.toLowerCase();
-  const rows = data.events.filter((event) => {
-    if (!["result", "warning", "error"].includes(event.kind)) return false;
-    if ($("fstep").value && event.step !== $("fstep").value) return false;
-    if ($("ftool").value && event.tool !== $("ftool").value) return false;
-    if ($("fhost").value && event.host !== $("fhost").value) return false;
-    const kind = status(event);
-    if ($("fstatus").value === "problems" && !PROBLEMS.includes(kind)) return false;
-    if ($("fstatus").value === "notable" && !PROBLEMS.includes(kind) && kind !== "changed") return false;
-    if (!["notable", "problems", "all"].includes($("fstatus").value) && kind !== $("fstatus").value) return false;
-    return !text || ((event.task || "") + " " + (event.message || "")).toLowerCase().includes(text);
-  });
-  const body = $("events").querySelector("tbody");
-  body.replaceChildren(...rows.slice(0, 2000).map((event) => el("tr", "", "", el("td", "", clock(event.time)), el("td", "", event.step),
-    el("td", "", event.tool || ""), el("td", "", event.host || ""), el("td", "", "", el("span", "pill " + status(event), status(event))), el("td", "", event.task || ""),
-    el("td", "message", event.message || ""))));
-  $("count").textContent = rows.length + " events" + (rows.length > 2000 ? ", the first 2000 shown" : "");
-  // The console, as text, with the same search.
-  $("console").textContent = data.console.split("\n").filter((line) => !text || line.toLowerCase().includes(text)).join("\n");
-  // Two views, with their own filters: the events, or the console text.
-  const asText = $("vconsole").classList.contains("on");
-  $("events").hidden = asText;
-  $("console").hidden = !asText;
-  $("eventfilters").hidden = asText;
-  if (asText) $("count").textContent = "";
+function matches(event, search) {
+  if ($("fstep").value && event.step !== $("fstep").value) return false;
+  if ($("ftool").value && event.tool !== $("ftool").value) return false;
+  if ($("fhost").value && event.host !== $("fhost").value) return false;
+  const kind = status(event), wanted = $("fstatus").value;
+  if (wanted === "problems" && !PROBLEMS.includes(kind)) return false;
+  if (wanted === "notable" && !PROBLEMS.includes(kind) && kind !== "changed") return false;
+  if (!["notable", "problems", "all"].includes(wanted) && kind !== wanted) return false;
+  return !search || ((event.task || "") + " " + (event.message || "")).toLowerCase().includes(search);
 }
+// New choices are added: what you chose stays.
+function choices(id, names) {
+  const known = new Set([...$(id).options].map((option) => option.value));
+  for (const name of names) if (name && !known.has(name)) {
+    known.add(name);
+    $(id).append(attributes(el("option", "", name), { value: name }));
+  }
+}
+
+// Add to the log what is new, or draw it all again if the filters changed.
+function drawLog() {
+  if (!data || !$("log").classList.contains("on")) return;
+  choices("fstep", data.steps.map((step) => step.name));
+  choices("ftool", events.map((event) => event.tool));
+  choices("fhost", events.map((event) => event.host));
+  const search = $("ftext").value.toLowerCase(), box = $("scroll");
+  const key = JSON.stringify([asText(), search, $("fstep").value, $("ftool").value, $("fhost").value, $("fstatus").value]);
+  const again = key !== drawn.key;
+  // At its end, the log follows what comes.
+  const atEnd = !again && box.scrollHeight - box.scrollTop - box.clientHeight < 4;
+  const body = $("events").querySelector("tbody");
+  if (again) {
+    drawn = { key, events: 0, text: 0, matched: 0 };
+    body.replaceChildren();
+    $("console").textContent = "";
+    box.scrollTop = 0;
+  }
+  $("events").hidden = asText();
+  $("console").hidden = !asText();
+  $("eventfilters").hidden = asText();
+
+  const rows = events.slice(drawn.events).filter((event) => matches(event, search));
+  drawn.events = events.length;
+  drawn.matched += rows.length;
+  body.append(...rows.slice(-SHOWN).map((event) => el("tr", "", "", el("td", "", clock(event.time)), el("td", "", event.step),
+    el("td", "", event.tool || ""), el("td", "", event.host || ""), el("td", "", "", el("span", "pill " + status(event), status(event))),
+    el("td", "", event.task || ""), el("td", "message", event.message || ""))));
+  while (body.rows.length > SHOWN) body.deleteRow(0);
+
+  // The console, as text, with the same search: whole lines while it goes on.
+  const upto = data.result === null ? text.lastIndexOf("\n") + 1 : text.length;
+  if (upto > drawn.text) {
+    let more = text.slice(drawn.text, upto);
+    if (search) more = more.split("\n").filter((line) => line.toLowerCase().includes(search)).map((line) => line + "\n").join("");
+    if (more) $("console").append(more);
+    drawn.text = upto;
+  }
+  const count = asText() ? "" : drawn.matched + " events" + (drawn.matched > SHOWN ? ", the last " + SHOWN + " shown" : "");
+  if ($("count").textContent !== count) $("count").textContent = count;
+  if (atEnd) box.scrollTop = box.scrollHeight;
+}
+
+// --- The whole page ----------------------------------------------------------
+function render() {
+  if (!data) return;
+  banner();
+  vault();
+  webPages();
+  fill("progress", ...data.steps.map(progressStep));
+  report();
+}
+
+// --- Tabs and filters --------------------------------------------------------
+function show(tab) {
+  for (const button of document.querySelectorAll("nav button")) {
+    if (button.dataset.tab === tab) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  }
+  for (const section of document.querySelectorAll("main > section")) section.classList.toggle("on", section.id === tab);
+  history.replaceState(null, "", "#" + tab);
+  readLog();
+  drawLog();
+}
+for (const button of document.querySelectorAll("nav button")) button.onclick = () => show(button.dataset.tab);
 for (const id of ["vevents", "vconsole"]) $(id).onclick = () => {
-  $("vevents").classList.toggle("on", id === "vevents");
-  $("vconsole").classList.toggle("on", id === "vconsole");
-  draw();
+  for (const other of ["vevents", "vconsole"]) $(other).setAttribute("aria-pressed", String(other === id));
+  drawLog();
 };
-for (const id of ["fstep", "ftool", "fhost", "fstatus", "ftext"]) $(id).oninput = draw;
-draw();
+for (const id of ["fstep", "ftool", "fhost", "fstatus", "ftext"]) $(id).oninput = drawLog;
+
+// --- The runs ----------------------------------------------------------------
+function load(source, after) {
+  const script = document.createElement("script");
+  script.src = source;
+  script.onload = script.onerror = () => { script.remove(); if (after) after(); };
+  document.head.append(script);
+}
+// The other runs, each with its page. live.html also offers the one it follows.
+function listRuns() {
+  const list = [];
+  if (live) list.push(["", "This run"]);
+  for (const run of window.RUNS || []) {
+    if (!(live && run.dir.startsWith(data.run))) list.push([run.dir, run.label + "  " + run.result.toLowerCase()]);
+  }
+  if (!live && !list.some(([folder]) => folder === data.folder)) list.unshift([data.folder, data.started]);
+  $("runs").replaceChildren(...list.map(([folder, label]) => {
+    const option = attributes(el("option", "", label), { value: folder });
+    option.selected = folder === (live ? "" : data.folder);
+    return option;
+  }));
+}
+$("runs").onchange = (event) => { if (event.target.value) location.href = logs + event.target.value + "/report.html" + location.hash; };
+const readRuns = () => load(logs + "runs.js" + (live ? "?" + Date.now() : ""), listRuns);
+
+// --- Following a run ---------------------------------------------------------
+// live.js and the parts of the log are scripts that call these two: a page of a
+// file cannot read another one in any other way.
+let parts = [], holds = [], reading = new Set(), polling = false;
+
+function readLog() {
+  if (!live || !data || !$("log").classList.contains("on")) return;
+  (data.log || []).forEach((wanted, number) => {
+    if (holds[number] === wanted || reading.has(number)) return;
+    reading.add(number);
+    load("live-log/" + number + ".js?" + Date.now(), () => reading.delete(number));
+  });
+}
+window.LAB = {
+  state(state) {
+    if (data && data.run !== state.run) { parts = []; holds = []; events = []; text = ""; drawn.key = null; }
+    const first = !data || data.run !== state.run;
+    data = state;
+    if (first) readRuns();
+    render();
+    readLog();
+    drawLog();
+    // The end of the run: nothing more changes.
+    if (data.result !== null) {
+      timers.forEach(clearInterval);
+      timers = [];
+      readRuns();
+    }
+  },
+  part(run, number, content, part) {
+    if (!data || run !== data.run) return;
+    parts[number] = part;
+    holds[number] = content;
+    // The log, up to the first part that is not there, or not up to date.
+    const read = [];
+    for (let index = 0; index < parts.length && parts[index]; index++) {
+      read.push(parts[index]);
+      if (holds[index] !== data.log[index]) break;
+    }
+    // The log only grows: a part read before the others never shortens it.
+    const found = read.flatMap((one) => one.events), said = read.map((one) => one.console).join("");
+    if (found.length > events.length) events = found;
+    if (said.length > text.length) text = said;
+    drawLog();
+  },
+};
+
+const asked = location.hash.slice(1);
+if (!live) { render(); readRuns(); }
+show(["lab", "report", "log"].includes(asked) ? asked : "lab");
+if (live) {
+  const poll = () => {
+    if (polling) return;
+    polling = true;
+    load("live.js?" + Date.now(), () => { polling = false; });
+  };
+  // The times shown go on between two changes.
+  timers = [setInterval(poll, POLL), setInterval(render, 1000)];
+  poll();
+}
 </script>
 </body>
 </html>

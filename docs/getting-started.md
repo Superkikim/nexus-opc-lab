@@ -53,6 +53,8 @@ cd nexus-opc-lab
 
 The first time, `./deploy` downloads its tools into this folder. If others are missing, it offers to install them: answer `y`. `sudo` may ask for your password.
 
+It then opens a page in your browser, which follows the installation to its end: keep it open. It says where the run stands, and when it waits for your answer in the terminal. You can find what it shows in the [“The page that follows the run” section of Workflow](workflow.md#the-page-that-follows-the-run).
+
 The lab host takes the address your DHCP server gives it. `./deploy` shows this address when it ends: reserve it on your DHCP server, so that it does not change. To choose a fixed address instead, run `./deploy --ip <free address>`.
 
 ## 2. Make the USB key
@@ -83,7 +85,7 @@ The lab host shows `APPROVED`. Leave the key plugged in until Debian is installe
 
 Back on your computer:
 
-1. Read the lab host report. It should say **Good to go**. Otherwise, it says what to fix: press Ctrl-C to stop, fix it, then run `./deploy` again.
+1. Read the lab host report, in the terminal or on the page. It should say **Good to go**. Otherwise, it says what to fix: press Ctrl-C to stop, fix it, then run `./deploy` again.
 
    ![The lab host report: what was found against what is needed, ending with Good to go](images/lab-host-report.svg)
 
@@ -99,7 +101,7 @@ Nothing else is asked. While it runs, you can find what is being installed on th
 
 ## 5. Sign in
 
-The run ends with `nexus-opc-lab: SUCCESS`, and a page opens in your browser. It shows where your passwords are, and leads to every web page of the lab.
+The run ends with `nexus-opc-lab: SUCCESS`, and the page in your browser says **The lab is installed**. It shows where your passwords are, and leads to every web page of the lab. Each web page is ready before the end: you can sign in and look around as soon as its card opens. Change no password until the end.
 
 1. Your passwords are in a vault, the file `deploy_data/lab/vault.kdbx`. Open it with [KeePassXC](https://keepassxc.org/download/), or another application for KeePass files. To find its password, open the file `deploy_data/lab/secrets.json`: it is the value after `vault_password`.
 2. Copy the password of the first entry, `labadmin`: this account opens every page.
