@@ -294,13 +294,21 @@ Monitoring cannot know what is not there yet. So each step brings what there is 
 
 **The price:** what concerns monitoring is in several places. You can find how the parts fit together in the [“Each step brings its own monitoring” section of Monitoring](../steps/4-monitoring/README.md#each-step-brings-its-own-monitoring).
 
+### Why does the first page only show the present?
+
+You open it to know how the lab is doing now. A period to choose would raise a doubt: is this disk full, or was it an hour ago? So it has none. The past is in the other dashboards, one click away, where curves show it better.
+
 ### Why two ways to send the metrics?
 
 Prometheus reads each metric every 15 seconds, and the page asks for it after that. This is right for a state, a problem or a curve. It is too slow to watch a thread at 100 %, or a memory that does not empty: you act, and want to see the effect at once.
 
 Reading everything every second would make Prometheus store 15 times more, to show one moment. So the few values that change fast go straight to the browser, through Grafana Live, and nothing stores them. Prometheus keeps the rest, and stays the only one that says what is up or down.
 
-**The price:** each server runs a second agent, Telegraf, as Alloy cannot send to Grafana Live. It takes about 40 MB of memory of its own, 130 MB more for its program, which the system can take back, and 330 MB of disk.
+**The price:** each server runs a second agent, Telegraf, as Alloy cannot write the format that Grafana Live reads. It takes about 40 MB of memory of its own, 130 MB more for its program, which the system can take back, and 330 MB of disk.
+
+### Why is a silent server red after 45 seconds?
+
+When a server stops sending, Prometheus goes on giving its last value for 5 minutes, and the server would stay green all that time. The plan waits for 45 seconds instead: three readings missed in a row. One late reading is not a failure, and turns nothing red.
 
 ### Why draw the lab with a plugin?
 
