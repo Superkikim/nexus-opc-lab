@@ -310,7 +310,7 @@ function partUsed(disk, part) {
   // Volumes given to virtual machines: Ceph's journals take all of theirs, and
   // its SSD disks what Ceph has written.
   return lab('vm_disk_bytes', { group: part.l.group }).reduce(
-    (total, v) => total + (v.l.exported_role === 'journal' ? v.v : osds(v.l.vm, disk.kind)?.used || 0), 0);
+    (total, v) => total + (v.l.role === 'journal' ? v.v : osds(v.l.vm, disk.kind)?.used || 0), 0);
 }
 
 // A disk's state: down when a Ceph daemon on it is, a problem when its mirror
@@ -319,7 +319,7 @@ function diskState(disk) {
   if (disk.vm) return osdState(disk.vm, disk.kind);
   if (!disk.parts.length) return UNUSED;
   const states = disk.parts.filter((p) => p.l.use === 'group').flatMap((part) => lab('vm_disk_bytes', { group: part.l.group })
-    .filter((v) => v.l.exported_role !== 'journal').map((v) => osdState(v.l.vm, disk.kind)));
+    .filter((v) => v.l.role !== 'journal').map((v) => osdState(v.l.vm, disk.kind)));
   if (states.includes(DOWN)) return DOWN;
   const degraded = disk.parts.some((p) => p.l.use === 'mirror') && mirrorsMissing > 0;
   return degraded || states.includes(WARNING) ? WARNING : OK;
@@ -337,7 +337,7 @@ function fullIn(disk) {
   }));
   const held = disk.vm ? osdsOf(disk.vm) : disk.parts.flatMap(({ l: { use, group } }) => {
     if (use === 'mirror') return volumesOf(lab('mirror_bytes', { mirror: group })[0]?.l.group);
-    return lab('vm_disk_bytes', { group, exported_role: disk.kind }).flatMap((v) => osdsOf(v.l.vm));
+    return lab('vm_disk_bytes', { group, role: disk.kind }).flatMap((v) => osdsOf(v.l.vm));
   });
   const seconds = Math.min(...held.filter((h) => h.growth > 0 && h.free >= 0).map((h) => h.free / h.growth));
   if (!(seconds < CONFIG.full_soon)) return '';
@@ -469,7 +469,7 @@ function journalUsed(vm) {
 // is filled by what was written on it, a disk of Ceph by what its daemon holds,
 // a journal by the databases on it.
 function vmDisk(disk) {
-  const role = disk.exported_role;
+  const role = disk.role;
   const journal = role === 'journal';
   const thin = disk.volume && lab('vm_disk_used_bytes', { group: disk.group, volume: disk.volume })[0]?.v;
   const ceph = osds(disk.vm, role);
