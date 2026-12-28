@@ -9,36 +9,14 @@
 #                 beside the agent's own configuration, and stays there when this
 #                 runs again without it
 
-- name: Look for the agent
-  ansible.builtin.command:
-    argv: [dpkg-query, -W, -f, "${Version}", alloy]
-  register: agent
-  changed_when: false
-  failed_when: false
-
 - name: Install the agent's package
-  when: agent.stdout != agent_package
-  block:
-    - name: Download the agent
-      ansible.builtin.get_url:
-        url: https://github.com/grafana/alloy/releases/download/v{{ alloy_version }}/alloy-{{ agent_package }}.amd64.deb
-        checksum: sha256:{{ alloy_sha256 }}
-        dest: "{{ agent_file }}"
-        mode: "0644"
-      register: download
-      until: download is succeeded
-      retries: "{{ download_retries }}"
-      delay: "{{ download_pause }}"
-
-    - name: Install the package
-      ansible.builtin.apt:
-        deb: "{{ agent_file }}"
-        lock_timeout: "{{ apt_lock_timeout }}"
-
-    - name: Remove the download
-      ansible.builtin.file:
-        path: "{{ agent_file }}"
-        state: absent
+  ansible.builtin.include_tasks: package.yml
+  vars:
+    package_name: alloy
+    package_version: "{{ agent_package }}"
+    package_url: https://github.com/grafana/alloy/releases/download/v{{ alloy_version }}/alloy-{{ agent_package }}.amd64.deb
+    package_sha256: "{{ alloy_sha256 }}"
+    package_file: "{{ agent_file }}"
 
 - name: Give the agent what it needs to send with a password
   when: agent_pushes | default(false)

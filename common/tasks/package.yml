@@ -1,0 +1,40 @@
+# Install a Debian package that no repository of the server has, from its address.
+# Nothing is downloaded if this version is there.
+#
+# Variables:
+#   package_name     its name, as dpkg shows it
+#   package_version  its version, as dpkg shows it
+#   package_url      where it is
+#   package_sha256   its checksum
+#   package_file     where to download it, until it is installed
+
+- name: Look for {{ package_name }}
+  ansible.builtin.command:
+    argv: [dpkg-query, -W, -f, "${Version}", "{{ package_name }}"]
+  register: package_there
+  changed_when: false
+  failed_when: false
+
+- name: Install the package of {{ package_name }}
+  when: package_there.stdout != package_version
+  block:
+    - name: Download {{ package_name }}
+      ansible.builtin.get_url:
+        url: "{{ package_url }}"
+        checksum: sha256:{{ package_sha256 }}
+        dest: "{{ package_file }}"
+        mode: "0644"
+      register: download
+      until: download is succeeded
+      retries: "{{ download_retries }}"
+      delay: "{{ download_pause }}"
+
+    - name: Install {{ package_name }}
+      ansible.builtin.apt:
+        deb: "{{ package_file }}"
+        lock_timeout: "{{ apt_lock_timeout }}"
+
+    - name: Remove the download
+      ansible.builtin.file:
+        path: "{{ package_file }}"
+        state: absent
