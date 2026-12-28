@@ -43,7 +43,11 @@ kubernetes_quota: { instances: 20, cores: 40, ram: 61440, volumes: 50, gigabytes
 kubernetes_version: 1.36.8
 kubernetes_minor: "{{ kubernetes_version.rsplit('.', 1)[0] }}"
 kubernetes_package: "{{ kubernetes_version }}-1.1"
-kubernetes_key_sha256: 7627818cf7bae52f9008c93e8b1f961f53dea11d40891778de216fb1b43be54d
+# The key that signs its packages. The file changes when its validity is extended: it
+# now ends on 2029-02-22. Before you change the checksum, check that the key is still
+# the same: "gpg --show-keys" on the file must give this fingerprint, and no other key.
+# DE15 B144 86CD 377B 9E87 6E1A 2346 54DA 9A29 6436
+kubernetes_key_sha256: 63eefeef53f8cdf335fea58407ddfc47b2405eefb470f22ea157f7f1c0822f53
 
 # containerd comes from Docker's repository: Debian's is too old for this Kubernetes.
 containerd_package: 2.4.3-1~debian.13~trixie
