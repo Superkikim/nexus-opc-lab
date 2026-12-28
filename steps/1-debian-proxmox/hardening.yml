@@ -32,7 +32,7 @@
           AllowAgentForwarding no
         mode: "0644"
 
-    - name: Check and reload the SSH configuration
+    - name: Reload the SSH configuration, once checked
       ansible.builtin.shell: sshd -t && systemctl reload ssh
       changed_when: false
 

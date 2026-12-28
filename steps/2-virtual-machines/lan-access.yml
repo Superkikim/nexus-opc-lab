@@ -37,7 +37,7 @@
 
     # Proxmox VE's firewall does not filter what the lab host routes. This table
     # is apart from its rules, and from the NAT of the internal network.
-    - name: Pass the web pages to the local network, and let it reach OpenStack, its instances, Grafana and Ceph's web interface
+    - name: Let the local network reach the web pages, OpenStack and its instances
       ansible.builtin.include_tasks: "{{ common }}/tasks/firewall.yml"
       vars:
         firewall_rules: |

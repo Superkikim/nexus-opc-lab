@@ -54,7 +54,7 @@
   tasks:
     # --- The live system and its disks ---------------------------------------
 
-    - name: Check the live system, and select the disks
+    - name: Select the disks, once the live system is checked
       ansible.builtin.include_tasks: "{{ common }}/tasks/live-system.yml"
 
     - name: Read your answer about the additional SSDs

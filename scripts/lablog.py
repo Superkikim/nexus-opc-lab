@@ -33,6 +33,7 @@ Python 3 standard library only.
 
 import json
 import os
+import re
 import sys
 import time
 
@@ -126,6 +127,18 @@ def outage_lines(services):
     return ["%s, on the Internet, did not answer as it should: %s." % item for item in services.items()] + [
         "Before you run ./deploy again, check on the Internet that %s available. If %s, check your Internet connection."
         % (("this service is", "it is") if one else ("these services are", "they are"))]
+
+
+def ongoing(name):
+    """The name of a task, as what goes on by itself: "Give each disk its place"
+    becomes "Giving each disk its place". As it is, it reads as an order to you.
+    Only the first word changes: a name has one verb, see tests/run."""
+    verb, space, rest = name.partition(" ")
+    if re.fullmatch(r"[^aeiou]*[aeiou][^aeiouwxy]|format", verb.lower()):    # Set, Stop
+        verb += verb[-1]
+    elif verb.endswith("e") and not verb.endswith("ee"):
+        verb = verb[:-1]
+    return verb + "ing" + space + rest
 
 
 def first_line(message):

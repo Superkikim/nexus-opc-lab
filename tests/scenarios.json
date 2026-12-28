@@ -40,7 +40,7 @@
     {"name": "a lab installed from nothing, then continued",
      "runs": [
        {"answers": ["install", "erase"], "status": 0, "result": "SUCCESS", "playbooks": "install", "lab_report": true,
-        "peek": "ceph.yml", "peek_shows": {"running": [5], "waiting": false, "task": "Simulated ceph.yml"}},
+        "peek": "ceph.yml", "peek_shows": {"running": [5], "waiting": false, "task": "Simulating ceph.yml"}},
        {"answers": ["continue"], "status": 0, "result": "SUCCESS", "playbooks": "continue"}]},
     {"name": "a failure in Ceph, then continued",
      "runs": [

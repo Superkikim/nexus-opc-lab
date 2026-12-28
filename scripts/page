@@ -38,7 +38,7 @@ import sys
 import time
 import webbrowser
 
-from lablog import annotated, by_tool, date, duration, events, outage_lines, steps
+from lablog import annotated, by_tool, date, duration, events, ongoing, outage_lines, steps
 
 RESULTS = ("SUCCESS", "FAILED", "INTERRUPTED")
 TEMPLATE = pathlib.Path(__file__).with_name("page.html")
@@ -200,7 +200,7 @@ def data_of(run, result):
         if kind in ("step", "done", "ask", "answer"):
             task = None
         if kind == "task":
-            task = PLAIN.get(event["name"], event["name"])
+            task = ongoing(PLAIN.get(event["name"], event["name"]))
         elif kind == "ask":
             waiting, follows = event["message"], None
         elif kind == "wait" and waiting:

@@ -354,6 +354,7 @@ This part is for people who change the lab. A step that fails must say where and
 - **A virtual machine that starts is watched from the lab host.** Before its SSH server answers, only the lab host sees it: its state, what it sends, its address, its port.
 - **The waits of Ansible share one mechanism,** [`common/templates/watch.sh.j2`](../common/templates/watch.sh.j2). A task only lists its stages.
 - **A download that fails names the service.** [`scripts/outage.py`](../scripts/outage.py) reads what the tool said, and finds the service of the Internet that did not answer. A task that downloads has nothing to add. For a new tool, add one of its messages to [`tests/outages.json`](../tests/outages.json).
+- **The name of a task starts with its only verb,** as in “Give each disk its place”. The page that follows the run shows it as what goes on, “Giving each disk its place”: otherwise, it would read as an order to the person who installs. The log keeps the name as it is.
 - **Some waits only have the limit of their tool.** Kolla-Ansible is followed by what it changes, because each of its steps is one long command. OpenTofu, the image upload, the downloads and the stop of the instances cannot be split into stages.
 
 ---

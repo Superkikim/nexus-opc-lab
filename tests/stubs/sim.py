@@ -143,7 +143,7 @@ def ansible_playbook(arguments):
 
     print("\nANSIBLE PLAY [%s]" % name, flush=True)
     event("play", name=name)
-    event("task", name="Simulated " + name)
+    event("task", name="Simulate " + name)
     # What the live page holds while this playbook runs.
     if plan.get("peek") == name:
         time.sleep(2.5)
@@ -157,12 +157,12 @@ def ansible_playbook(arguments):
         time.sleep(60)
         sys.exit("ERROR: the interruption did not come")
     if plan.get("fail") == name:
-        event("result", status="failed", host=hosts[0], task="Simulated " + name, message="simulated failure")
+        event("result", status="failed", host=hosts[0], task="Simulate " + name, message="simulated failure")
         print("fatal: [%s]: FAILED! => simulated failure" % hosts[0])
         sys.exit(2)
     if name in EFFECTS:
         EFFECTS[name](given)
-    event("result", status="changed", host=hosts[0], task="Simulated " + name, message="")
+    event("result", status="changed", host=hosts[0], task="Simulate " + name, message="")
 
 
 def tofu(arguments):

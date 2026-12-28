@@ -13,7 +13,7 @@
   vars_files: [../../common/vars.yml]
 
   tasks:
-    - name: Check the live system, and select the disks
+    - name: Select the disks, once the live system is checked
       ansible.builtin.include_tasks: "{{ common }}/tasks/live-system.yml"
 
     - name: Look for data on the disks
