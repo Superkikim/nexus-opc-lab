@@ -112,6 +112,12 @@ Kolla-Ansible's own Prometheus server is not installed: the lab has one.
 
 The logs of OpenStack's services are sent from the start of this step. If it fails, they are in Grafana, in *Drilldown > Logs*.
 
+### The collections have two sources
+
+Kolla-Ansible needs *collections*, sets of modules for Ansible. They come from [Ansible Galaxy](https://galaxy.ansible.com), where Ansible's community publishes them. If Galaxy does not answer, the step takes them from the `ansible` package of PyPI, the public index of Python packages, and continues.
+
+Both give the same versions, listed in [`vars.yml`](vars.yml). To change them, choose a version of the `ansible` package whose collections are within the limits of Kolla-Ansible, then copy its versions: the comment there says where to find both.
+
 ### The images are downloaded once
 
 `./deploy` downloads OpenStack's images at the first installation only: later runs restart the services with the images already there. Kolla rebuilds them under the same tag (`2026.1-rocky-10`), so a new `compute` can get newer ones than `controller`. The download is recorded in `/etc/kolla/nexus-opc-lab-images` on `controller`.

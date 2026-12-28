@@ -139,8 +139,8 @@ A wait shows the stage it is at, such as `Keycloak 2/4`. If it fails, the messag
 If a service of the Internet still does not answer, the report and the page name it, with what it said:
 
 ```
-  galaxy.ansible.com, on the Internet, did not answer as it should: HTTP 503,
-  Service Unavailable.
+  quay.io, on the Internet, did not answer as it should: HTTP 503, Service
+  Unavailable.
   Before you run ./deploy again, check on the Internet that this service is
   available. If it is, check your Internet connection.
 ```

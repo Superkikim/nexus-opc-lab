@@ -7,6 +7,24 @@ openstack_release: "2026.1"
 # Where Kolla-Ansible and the openstack command are, on the controller.
 kolla_dir: /opt/kolla
 kolla_version: 22.2.0
+
+# The Ansible collections it needs, from Ansible Galaxy. If Galaxy fails, they come
+# from the package "ansible" of PyPI, which holds them all. The versions are those
+# of this package, so that both give the same: they are in its list,
+# https://github.com/ansible-community/ansible-build-data/blob/main/12/ansible-12.3.0.deps
+# and within the limits of requirements-core.yml, of Kolla-Ansible.
+ansible_version: 12.3.0
+kolla_collections:
+  ansible.netcommon: 8.2.0
+  ansible.posix: 2.1.0
+  ansible.utils: 6.0.0
+  community.crypto: 3.0.5
+  community.docker: 4.8.5
+  community.general: 11.4.2
+  # community.docker needs it.
+  community.library_inventory_filtering_v1: 1.1.5
+  containers.podman: 1.18.0
+
 ceph_openstack_user: openstack
 
 # How to reach OpenStack from this computer, in the folder deploy gives.

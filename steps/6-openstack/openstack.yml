@@ -220,13 +220,20 @@
     - name: Install Kolla-Ansible (a few minutes)
       ansible.builtin.shell: |
         {{ log_task }}
-        cd {{ kolla_dir }} 2>/dev/null && [ "$(cat version)" = {{ kolla_version }} ] && exit 0
+        cd {{ kolla_dir }} 2>/dev/null && [ "$(cat version)" = "{{ kolla_version }} {{ ansible_version }}" ] && exit 0
         python3 -m venv {{ kolla_dir }}
         export PATH={{ kolla_dir }}/bin:$PATH HOME=/root
         retry pip install kolla-ansible=={{ kolla_version }}
         retry pip install python-openstackclient -c https://releases.openstack.org/constraints/upper/{{ openstack_release }}
-        retry kolla-ansible install-deps
-        echo {{ kolla_version }} >{{ kolla_dir }}/version
+        # What "kolla-ansible install-deps" does, with versions that do not move:
+        # Kolla's own collection, from OpenStack's Git, then the others.
+        retry ansible-galaxy collection install --force -r {{ kolla_dir }}/share/kolla-ansible/requirements.yml
+        ansible-galaxy collection install --force {{ kolla_collections.items() | map('join', ':') | join(' ') }} || {
+            echo "Ansible Galaxy failed: the same versions come from PyPI instead."
+            # Only for its collections: Kolla-Ansible chose its own ansible-core.
+            retry pip install --no-deps ansible=={{ ansible_version }}
+        }
+        echo "{{ kolla_version }} {{ ansible_version }}" >{{ kolla_dir }}/version
       changed_when: false
 
     - name: Create the configuration folders
