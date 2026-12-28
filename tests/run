@@ -51,6 +51,9 @@ SECRETS = {
     "an e-mail address": r"(?<![\w{}])[A-Za-z0-9._%+-]+@(?!lab\.internal\b)[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}\b",
     "a home path": r"/(Users|home)/[A-Za-z][\w.-]*",
 }
+# Names of variables whose value Ansible replaces with its own, like most of those
+# in "ansible_".
+RESERVED = {"environment", "groups", "hostvars", "play_hosts", "playbook_dir", "role_names"}
 # How the page shows the name of a task.
 ONGOING = {"Give it a name": "Giving it a name", "Set it": "Setting it", "Read it": "Reading it",
            "Show it": "Showing it", "Format it": "Formatting it", "Remember it": "Remembering it"}
@@ -119,7 +122,8 @@ def syntax(tree):
 @check
 def ansible(tree):
     """Each playbook passes --syntax-check, each include and template it names is
-    there, and each play loads the variables it uses. The page can show the name of
+    there, and each play loads the variables it uses. No variable has a name whose
+    value Ansible replaces. The page can show the name of
     each task as what goes on."""
     with temporary() as folder:
         work = Path(folder).resolve()
@@ -152,6 +156,12 @@ def ansible(tree):
     for name, shown in ONGOING.items():
         if lablog.ongoing(name) != shown:
             yield '"%s" is shown as "%s", not "%s"' % (name, lablog.ongoing(name), shown)
+    defined = [(path, tree.parsed[path]) for path in tree.vars_files]
+    defined += [(path, play.get("vars") or {}) for path in tree.playbooks for play in tree.parsed[path]]
+    for path, variables in defined:
+        for name in variables:
+            if name.startswith("ansible_") or name in RESERVED:
+                yield "%s: Ansible replaces the value of %s with its own, choose another name" % (tree.relative(path), name)
     for playbook, index, name in lib.missing_variables(tree):
         yield "%s, play %d: uses %s without loading its vars file" % (tree.relative(playbook), index, name)
 

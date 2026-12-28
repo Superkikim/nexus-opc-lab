@@ -13,7 +13,7 @@ kolla_version: 22.2.0
 # of this package, so that both give the same: they are in its list,
 # https://github.com/ansible-community/ansible-build-data/blob/main/12/ansible-12.3.0.deps
 # and within the limits of requirements-core.yml, of Kolla-Ansible.
-ansible_version: 12.3.0
+collections_version: 12.3.0
 kolla_collections:
   ansible.netcommon: 8.2.0
   ansible.posix: 2.1.0
