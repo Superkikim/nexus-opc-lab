@@ -5,6 +5,7 @@
 # Variables:
 #   ssd_gb, min_ssd_gb   see debian.yml
 #   survey_file          local file where what was found is saved
+#   health_file, min_hdds  see common's tasks/live-system.yml
 
 - name: Look at the disks
   hosts: all
@@ -31,8 +32,10 @@
         mode: "0600"
       vars:
         content:
-          # The disks the lab uses in any case: all the HDDs, and the two system SSDs.
-          required: "{{ (disks | selectattr('rota') | map(attribute='name') | list) + ssds }}"
+          # The disks the lab uses in any case: the HDDs it can take, and the two
+          # system SSDs.
+          required: "{{ kept_hdds + ssds }}"
+          left_hdds: "{{ left_hdds }}"
           offered: "{{ offered_ssds | map(attribute='name') | list }}"
           disks: >-
             {%- set found = [] -%}

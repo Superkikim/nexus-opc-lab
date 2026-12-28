@@ -15,6 +15,8 @@ openstack_dir: "@DATA@/openstack"
 services_file: "@DATA@/services.json"
 vault_file: "@DATA@/vault.kdbx"
 confirmed_file: "@DATA@/confirmed.json"
+health_file: "@DATA@/disk-health.json"
+min_hdds: "3"
 survey_file: "@DATA@/survey.json"
 ssd_gb: "500"
 min_ssd_gb: "450"
@@ -93,6 +95,7 @@ net: { interface: nic0, gateway: 192.0.2.1, address: 192.0.2.10/24, mac: "02:00:
 unused_disks: [{ name: sdz, serial: FIXTURE-SERIAL }]
 disks: [{ name: sdy, serial: FIXTURE-SSD }]
 extra_ssds: [sdy]
+kept_hdds: [sdx]
 ignored: { stdout_lines: [FIXTURE-SERIAL] }
 images: { stdout: fixture }
 compute_node: { rc: 0 }

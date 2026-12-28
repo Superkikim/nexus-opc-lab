@@ -63,6 +63,7 @@ make_work_dir() {
     applied="$work_dir/apply"                   # what OpenTofu did
     survey_file="$work_dir/survey.json"         # the disks, before the installation
     confirmed_file="$work_dir/confirmed.json"   # what you confirmed, before the installation
+    health_file="$work_dir/disk-health.json"    # the wear of the disks, from the report
     lab_secrets="$work_dir/secrets.json"        # the passwords, for Ansible
     vault_password="$work_dir/vault-password"   # the one of the vault, once it is open
 }

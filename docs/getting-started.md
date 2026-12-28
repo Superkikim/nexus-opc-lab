@@ -16,7 +16,7 @@ This is the computer that becomes the lab.
 | Processor | 8 cores, of level x86-64-v3 (a set of instructions, in most processors since 2015), with virtualization | 16 cores |
 | Memory | 96 GB | 128 GB |
 | SSDs | Two, of 500 GB or more | Larger ones, or additional ones: more fast storage |
-| Hard disks (HDDs) | Three. All are used, and each one above three needs about 4 GB more memory | |
+| Hard disks (HDDs) | Three. Each one above three needs about 4 GB more memory. Two system SSDs of 500 GB take six at most | |
 | Network | A cable to a local network with DHCP and Internet access | |
 | Firmware (BIOS/UEFI): the settings you open with a key when the computer starts, often F2 or Del | UEFI boot on, Secure Boot off, virtualization on | |
 | For the installation | A screen and a keyboard | |

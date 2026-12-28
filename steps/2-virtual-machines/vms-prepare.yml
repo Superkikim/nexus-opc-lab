@@ -126,7 +126,7 @@
 
     # Once: the virtual machines must not change if a disk fails later.
     - name: Read the lab host's hardware
-      ansible.builtin.script: files/describe-lab-host {{ system_group }}/{{ vms_storage }} {{ extra_ssds_file }} {{ ssd_storages | join(' ') }}
+      ansible.builtin.script: files/describe-lab-host {{ system_group }}/{{ vms_storage }} {{ ignored_disks_file }} {{ extra_ssds_file }} {{ ssd_storages | join(' ') }}
       register: hardware
       changed_when: false
       when: not description.stat.exists

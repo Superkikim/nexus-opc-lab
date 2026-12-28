@@ -110,6 +110,10 @@ The system takes two SSDs. Any other SSD of 500 GB or more is an *additional* on
 
 A third SSD for `fast` lets Ceph repair that storage by itself. You can find why in the [“When does Ceph repair itself?” section of Decisions](../../docs/decisions.md#when-does-ceph-repair-itself).
 
+### More hard disks than the lab can take
+
+The system SSDs limit the number of HDDs: you can find why in the [“How many HDDs” section of Architecture](../../docs/architecture.md#how-many-hdds). With more, the lab host report shows how many are used, and `./deploy` names the others before it erases anything. They are not erased.
+
 ### Disks that hold data
 
 The last question, here for an example machine:

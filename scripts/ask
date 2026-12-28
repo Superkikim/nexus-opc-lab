@@ -124,6 +124,11 @@ def about_disks(survey, previous_lab):
         record("answer", message="The additional SSDs %s are %s." % (", ".join(offered), "added" if extra else "left untouched"))
     used = [disk for disk in survey["disks"] if disk["name"] in survey["required"] + extra]
     untouched = [disk["name"] for disk in survey["disks"] if disk not in used]
+    left = survey.get("left_hdds") or []
+    if left:
+        message = "The system SSDs cannot take all the HDDs: %s not used, and not erased." % ", ".join(left)
+        print("\n%s\n" % style(message, BOLD))
+        record("answer", message=message)
 
     names = ", ".join(disk["name"] for disk in used)
     if any(disk["data"] for disk in used):

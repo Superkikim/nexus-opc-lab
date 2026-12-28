@@ -141,7 +141,7 @@ address="$(approved_address)"
 wait_for_lab_host "$seed_ssh" "$SEED_USER" "$SSH_TIMEOUT" sudo -n true
 
 printf 'Checking the lab host...\n'
-"$step_folder/files/lab-host-report" "$approved_file" "$seed_ssh" "$DATA_DIR/lab-host-report.md" "$SSD_GB" "$MIN_SSD_GB" "$MIN_HDDS"
+"$step_folder/files/lab-host-report" "$approved_file" "$seed_ssh" "$DATA_DIR/lab-host-report.md" "$SSD_GB" "$MIN_SSD_GB" "$MIN_HDDS" "$health_file"
 
 # The last chance to read the report: installing Debian erases the disks.
 ask "not confirmed." install

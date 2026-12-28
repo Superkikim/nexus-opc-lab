@@ -30,6 +30,7 @@ playbook_as() {
         ssh_public_key_file "$ssh_key.pub" known_hosts_file "$known_hosts" host_key_alias "$host_key_alias" \
         description_file "$description" token_file "$token_file" vms_file "$vms_file" \
         openstack_dir "$openstack_dir" services_file "$services_file" vault_file "$vault_file" confirmed_file "$confirmed_file" survey_file "$survey_file" \
+        health_file "$health_file" min_hdds "$MIN_HDDS" \
         ssd_gb "$SSD_GB" min_ssd_gb "$MIN_SSD_GB" restart_mark "$RESTART_MARK" \
         admin_user "$ADMIN_USER" proxmox_port "$PROXMOX_PORT" ceph_port "$CEPH_PORT" \
         controller_vm "$CONTROLLER_VM" compute_vm "$COMPUTE_VM" monitoring_vm "$MONITORING_VM" \

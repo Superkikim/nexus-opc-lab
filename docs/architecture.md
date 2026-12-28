@@ -59,7 +59,7 @@ The lab host is dedicated to the lab. You can find its requirements in the [“T
 | Processor | The virtual machines share its cores |
 | Memory | Each virtual machine has its own part. `compute`, which runs the instances, takes what is left |
 | SSDs | Two of them hold the system and the fast parts of the storage. Ceph can use additional ones: `./deploy` asks you |
-| Hard disks (HDDs) | All of them hold the data of Ceph. Each one makes a Ceph node, with 4 GB of memory, or 6 if it also has an SSD disk |
+| Hard disks (HDDs) | They hold the data of Ceph. Each one makes a Ceph node, with 4 GB of memory, or 6 if it also has an SSD disk. You can find how many are used in the [“How many HDDs” section](#how-many-hdds) |
 | Network card | One is used |
 
 The virtual machines are sized for a lab with a few accounts, from what they use at rest. You can find the sizes in [`common/sizing.json`](../common/sizing.json). The minimum requirements have not been tested on a real lab host yet.
@@ -92,6 +92,12 @@ The two system SSDs are divided the same way:
 Each HDD is given whole to its own virtual machine, a Ceph node. Its *journal*, on the mirrored SSDs, holds the index of its data and its latest writes, and makes it faster. In Ceph's documentation, these are the DB and the WAL of BlueStore.
 
 The size of partition 2 follows the number of HDDs: each one adds its node's system disk and its journal. The sizes are in [`common/sizing.json`](../common/sizing.json).
+
+### How many HDDs
+
+Each HDD needs room on the mirrored SSDs, for the system disk of its Ceph node and for its journal. So the size of the system SSDs limits the number of HDDs: six with SSDs of 500 GB, more with larger ones.
+
+With more HDDs than that, `./deploy` uses the biggest, then the least worn, and says which ones it leaves. It does not erase them, and the lab ignores them.
 
 ### Which SSDs
 

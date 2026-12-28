@@ -25,6 +25,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts"))
 from lablog import record  # noqa: E402
+sys.path.insert(0, str(ROOT / "common" / "files"))
+from disk_room import choose  # noqa: E402
 
 # What the lab needs, besides the disks: see docs/getting-started.md. OpenTofu
 # gives the virtual machines their memory from the same file.
@@ -175,7 +177,14 @@ def build(lab_host, facts, ssd_gb, min_ssd_gb, min_hdds):
     memory = int(lab_host["memory_bytes"] / 1024 ** 3)
     sizing = json.loads(SIZING.read_text())
     cpu, gib = sizing["cores"], sizing["memory_gib"]
-    services = lab_memory(gib, len(ssds), max(len(hdds), min_hdds))
+    # The HDDs the system SSDs can take, as the installation will choose them.
+    used = len(hdds)
+    levels = {d["serial"].strip(): d["level"] for d in disks if d["serial"]}
+    if len(system) == SSDS:
+        used = len(choose(sizing["disk_gib"], min(d["size_bytes"] for d in system),
+                          [{"name": d["name"], "size": d["size_bytes"], "serial": d["serial"]} for d in hdds],
+                          levels)["hdds"])
+    services = lab_memory(gib, len(ssds), max(used, min_hdds))
     needed = services + gib["compute_minimum"]
 
     checks = [  # name, found, minimum, recommended, met
@@ -186,7 +195,8 @@ def build(lab_host, facts, ssd_gb, min_ssd_gb, min_hdds):
         ("Memory", "%d GiB" % memory, "%d GiB" % needed, "%d GiB" % (needed + gib["recommended_margin"]),
          memory >= needed),
         ("System SSDs", system_found, "%d × %d GB" % (SSDS, ssd_gb), "", len(system) == SSDS),
-        ("HDDs", "%d" % len(hdds), "%d or more" % min_hdds, "", len(hdds) >= min_hdds),
+        ("HDDs", "%d" % len(hdds) if used == len(hdds) else "%d, %d used" % (len(hdds), used),
+         "%d or more" % min_hdds, "", used >= min_hdds),
         ("Virtualization", facts["virtualization"], "yes", "", facts["virtualization"] == "yes"),
         ("Firmware", facts["firmware"], "UEFI", "", facts["firmware"] == "UEFI"),
         ("Internet", facts["internet"], "yes", "", facts["internet"] == "yes"),
@@ -213,6 +223,7 @@ def build(lab_host, facts, ssd_gb, min_ssd_gb, min_hdds):
               WEAK: "It may fail one day. Fine for a lab: just be ready to replace it.",
               FAILING: "REPLACE IT: it can fail at any time, and lose what it holds."}
     return {
+        "levels": levels,
         "date": datetime.now().strftime("%Y-%m-%d %H:%M"),
         "verdict": verdict,
         "requirements": [["", "Minimum", "Recommended", "Found", "OK"]] +
@@ -309,10 +320,10 @@ def record_report(report):
 
 
 def main():
-    if len(sys.argv) != 7:
+    if len(sys.argv) != 8:
         sys.exit(__doc__)
     approved_file, ssh_config, path = sys.argv[1:4]
-    ssd_gb, min_ssd_gb, min_hdds = (int(value) for value in sys.argv[4:])
+    ssd_gb, min_ssd_gb, min_hdds = (int(value) for value in sys.argv[4:7])
     approved = json.loads(Path(approved_file).read_text())
     lab_host = approved["machine"]
     names = [disk["name"] for disk in lab_host["disks"] if not disk["usb"]]
@@ -321,6 +332,8 @@ def main():
     report = build(lab_host, facts, ssd_gb, min_ssd_gb, min_hdds)
     Path(path).write_text(markdown(report), encoding="utf-8")
     record_report(report)
+    # The installation chooses between HDDs of the same size by their wear.
+    Path(sys.argv[7]).write_text(json.dumps(report["levels"]))
     colors = sys.stdout.isatty() and not os.environ.get("NO_COLOR")
     print("\n%s\n\nReport saved in %s" % (terminal(report, colors), path))
 
