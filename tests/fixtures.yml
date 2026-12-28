@@ -80,17 +80,19 @@ files:
       k8s-worker2: { role: worker, address: 10.77.0.152, internal: 10.78.0.22 }
       k8s-worker3: { role: worker, address: 10.77.0.153, internal: 10.78.0.23 }
   vms.json:
-    controller: { id: 101, address: 10.77.0.11, hdd: null, disks: { ssd: 1 } }
-    compute: { id: 102, address: 10.77.0.12, hdd: null, disks: {} }
-    monitoring: { id: 103, address: 10.77.0.13, hdd: null, disks: {} }
-    identity: { id: 104, address: 10.77.0.14, hdd: null, disks: {} }
-    ceph1: { id: 111, address: 10.77.0.21, hdd: disk-a, disks: { ssd: 1, hdd: 2, journal: 3 } }
-    ceph2: { id: 112, address: 10.77.0.22, hdd: disk-b, disks: { ssd: 1, hdd: 2, journal: 3 } }
-    ceph3: { id: 113, address: 10.77.0.23, hdd: disk-c, disks: { ssd: 1, hdd: 2, journal: 3 } }
+    controller: { id: 101, address: 10.77.0.11, hdd: null, ssd: null, disks: { ssd: 1 } }
+    compute: { id: 102, address: 10.77.0.12, hdd: null, ssd: null, disks: {} }
+    monitoring: { id: 103, address: 10.77.0.13, hdd: null, ssd: null, disks: {} }
+    identity: { id: 104, address: 10.77.0.14, hdd: null, ssd: null, disks: {} }
+    ceph1: { id: 111, address: 10.77.0.21, hdd: disk-a, ssd: null, disks: { ssd: 1, hdd: 2, journal: 3 } }
+    ceph2: { id: 112, address: 10.77.0.22, hdd: disk-b, ssd: null, disks: { ssd: 1, hdd: 2, journal: 3 } }
+    ceph3: { id: 113, address: 10.77.0.23, hdd: disk-c, ssd: null, disks: { ssd: 1, hdd: 2, journal: 3 } }
 
 # What the playbooks register.
 net: { interface: nic0, gateway: 192.0.2.1, address: 192.0.2.10/24, mac: "02:00:00:00:00:01", dns: "192.0.2.1 ", domain: lan, conflict: "False" }
 unused_disks: [{ name: sdz, serial: FIXTURE-SERIAL }]
+disks: [{ name: sdy, serial: FIXTURE-SSD }]
+extra_ssds: [sdy]
 ignored: { stdout_lines: [FIXTURE-SERIAL] }
 images: { stdout: fixture }
 compute_node: { rc: 0 }

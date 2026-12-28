@@ -20,7 +20,7 @@ This step runs automatically, after step 0 succeeds. The system goes on two SSDs
 
 | Your answer | In this step |
 |---|---|
-| `y` | They are erased, and prepared for Ceph |
+| `y` | They are erased. [Step 2](../2-virtual-machines/README.md) gives each one whole to Ceph |
 | Enter | They are not touched |
 
 ## Check

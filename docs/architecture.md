@@ -97,7 +97,7 @@ Only SSDs of 500 GB or more count. The lab takes two of them as system SSDs: NVM
 
 The others are additional SSDs. `./deploy` offers them for the `fast` class: one per Ceph node that has no SSD disk yet, so at most the number of HDDs minus two. Each one needs about 2 GB more memory.
 
-- **Accepted,** an SSD is erased, and given whole to Ceph.
+- **Accepted,** an SSD is erased, and given whole to a Ceph node, as an HDD is: it is not partitioned.
 - **Declined,** it is not touched, and the lab ignores it.
 
 ## Network

@@ -55,4 +55,5 @@
       {{ (disks | rejectattr('rota')
           | selectattr('size', '>=', min_ssd_gb | int * 1000000000)
           | rejectattr('name', 'in', ssds)
+          | selectattr('serial')
           | sort(attribute='size,name'))[:[(disks | selectattr('rota') | list | length) - 2, 0] | max] }}

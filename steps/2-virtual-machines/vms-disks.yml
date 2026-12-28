@@ -1,10 +1,10 @@
-# Give the HDDs to the virtual machines, as OpenTofu planned it. Proxmox VE
-# reserves this to root: OpenTofu cannot do it. See README.md, beside this file.
+# Give the whole disks to the virtual machines, the HDDs and the additional SSDs,
+# as OpenTofu planned it. Proxmox VE reserves this to root: OpenTofu cannot do it. See README.md, beside this file.
 #
 # Variables:
 #   vms_file  the virtual machines, as OpenTofu created them
 
-- name: Give the HDDs to the virtual machines
+- name: Give the whole disks to the virtual machines
   hosts: all
   gather_facts: false
   become: true
@@ -12,6 +12,7 @@
 
   vars:
     vms_with_hdd: "{{ vms | dict2items | selectattr('value.hdd') }}"
+    vms_with_ssd: "{{ vms | dict2items | selectattr('value.ssd') }}"
 
   tasks:
     # The content of these disks belongs to the virtual machines.
@@ -21,14 +22,14 @@
       changed_when: false
       failed_when: false
 
-    - name: Make the lab host itself ignore the HDDs
+    - name: Make the lab host itself ignore these disks
       ansible.builtin.template:
         src: "{{ common }}/templates/lvmlocal.conf.j2"
         dest: /etc/lvm/lvmlocal.conf
         mode: "0644"
       vars:
         ignored_serials: "{{ ignored.stdout_lines }}"
-        hdd_paths: "{{ vms_with_hdd | map(attribute='value.hdd') | list }}"
+        given_paths: "{{ (vms_with_hdd | map(attribute='value.hdd') | list) + (vms_with_ssd | map(attribute='value.ssd') | list) }}"
 
     - name: Check this configuration
       ansible.builtin.command: vgs {{ ssd_storages | join(' ') }}
@@ -39,6 +40,17 @@
         qm config {{ item.value.id }} | grep -q '^{{ item.value.disks.hdd }}:' && exit 0
         qm set {{ item.value.id }} --{{ item.value.disks.hdd }} {{ item.value.hdd }},serial=hdd,iothread=1,backup=0 && echo changed
       loop: "{{ vms_with_hdd }}"
+      loop_control:
+        label: "{{ item.key }}"
+      register: given
+      changed_when: "'changed' in given.stdout_lines"
+
+    # Debian must know that the disk is an SSD: Ceph sets itself up for it.
+    - name: Give each additional SSD to its virtual machine
+      ansible.builtin.shell: |
+        qm config {{ item.value.id }} | grep -q '^{{ item.value.disks.ssd }}:' && exit 0
+        qm set {{ item.value.id }} --{{ item.value.disks.ssd }} {{ item.value.ssd }},serial=ssd,ssd=1,aio=native,iothread=1,backup=0 && echo changed
+      loop: "{{ vms_with_ssd }}"
       loop_control:
         label: "{{ item.key }}"
       register: given

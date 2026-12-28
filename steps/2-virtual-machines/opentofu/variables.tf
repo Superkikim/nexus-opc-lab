@@ -25,9 +25,9 @@ variable "ssd_gib" {
   type        = number
 }
 
-variable "extra_ssd_gib" {
-  description = "Space for Ceph on each additional SSD"
-  type        = list(number)
+variable "extra_ssds" {
+  description = "The additional SSDs, each given whole to Ceph"
+  type        = list(string)
   default     = []
 }
 

@@ -46,7 +46,7 @@ Two tools share the work. OpenTofu creates what is described in its files, and r
 1. Ansible prepares Proxmox VE: the space for Ceph on the SSDs, and a limited account for OpenTofu.
 2. OpenTofu creates the virtual machines from a Debian image. They start with their address and the lab's SSH key.
 3. Ansible sets what the local network reaches on the internal network: only what is meant for people. You can find the list in the [“Access” section of Security](../../docs/security.md#access).
-4. Ansible gives each HDD to its Ceph virtual machine.
+4. Ansible gives each HDD, and each additional SSD, whole to its Ceph virtual machine.
 5. Ansible tells Proxmox VE in which order to start and stop them. You can find this order in the [“The order” section of Power off and on](../../docs/power.md#the-order).
 6. Ansible waits until each virtual machine is ready, with its updates installed, and checks its disks.
 

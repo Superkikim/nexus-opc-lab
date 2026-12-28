@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Describe the lab host in JSON, for OpenTofu: see variables.tf of the step's opentofu folder.
 
-Usage: describe-lab-host VMS_VOLUME SSD_GROUP...
+Usage: describe-lab-host VMS_VOLUME EXTRA_SSDS_FILE SSD_GROUP...
 
-Arguments: the LVM volume of the virtual machines' system disks, and the LVM
-groups of Ceph's space: on the two system SSDs, then on the additional ones.
+Arguments: the LVM volume of the virtual machines' system disks, the file of the
+serial numbers of the additional SSDs, and the LVM groups of Ceph's space on the
+system SSDs.
 Run on the lab host, as root. Nothing is changed.
 """
 
@@ -33,14 +34,17 @@ def lasting_name(disk):
     return os.path.join(BY_ID, names[0])
 
 
-SYSTEM_SSDS = 2  # the mirror: see debian.yml of Proxmox VE
+vms_volume, extra_ssds_file, *ssd_groups = sys.argv[1:]
 
-vms_volume, *ssd_groups = sys.argv[1:]
-
-disks = json.loads(run("lsblk", "--json", "--bytes", "--nodeps", "-o", "NAME,TYPE,ROTA,RM,TRAN,SIZE"))
+disks = json.loads(run("lsblk", "--json", "--bytes", "--nodeps", "-o", "NAME,TYPE,ROTA,RM,TRAN,SIZE,SERIAL"))
 hdds = [lasting_name(disk["name"]) for disk in disks["blockdevices"]
         if disk["type"] == "disk" and disk["rota"] and not disk["rm"]
         and disk["tran"] != "usb" and disk["size"]]
+
+with open(extra_ssds_file) as file:
+    serials = file.read().split()
+by_serial = {(disk["serial"] or "").strip(): disk["name"] for disk in disks["blockdevices"]}
+extra_ssds = [lasting_name(by_serial[serial]) for serial in serials]
 
 cores = {line for line in run("lscpu", "-p=CORE,SOCKET").splitlines() if not line.startswith("#")}
 
@@ -52,7 +56,7 @@ print(json.dumps({
     "cores": len(cores),
     "memory_gib": memory_kib // 1024 ** 2,
     "vms_gib": lvm_gib("lvs", "lv_size", vms_volume),
-    "ssd_gib": min(lvm_gib("vgs", "vg_size", name) for name in ssd_groups[:SYSTEM_SSDS]),
-    "extra_ssd_gib": [lvm_gib("vgs", "vg_size", name) for name in ssd_groups[SYSTEM_SSDS:]],
+    "ssd_gib": min(lvm_gib("vgs", "vg_size", name) for name in ssd_groups),
+    "extra_ssds": sorted(extra_ssds),
     "hdds": sorted(hdds),
 }))

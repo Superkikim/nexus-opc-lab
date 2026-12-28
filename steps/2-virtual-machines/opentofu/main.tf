@@ -16,10 +16,10 @@ locals {
   # Ceph: one virtual machine per HDD. The first ones also have an SSD disk each.
   # Journals go to one system SSD, then to the other. The SSD disks there have the
   # same size: what the journals leave. An additional SSD is one more SSD disk,
-  # whole, for the next virtual machine.
-  ssds      = length(var.ssd_storages) - length(var.extra_ssd_gib)
+  # the whole disk, for the next virtual machine.
+  ssds      = length(var.ssd_storages)
   ssd_disk  = var.ssd_gib - local.journal * ceil(length(var.hdds) / local.ssds)
-  ssd_disks = concat([for i in range(local.ssds) : local.ssd_disk], var.extra_ssd_gib)
+  ssd_count = local.ssds + length(var.extra_ssds)
 
   ceph = {
     for i, hdd in var.hdds : "ceph${i + 1}" => {
@@ -27,12 +27,13 @@ locals {
       number = 41 + i
       cards  = 1
       cores  = 2
-      memory = local.memory.ceph + (i < length(local.ssd_disks) ? local.memory.ceph_ssd_disk : 0)
+      memory = local.memory.ceph + (i < local.ssd_count ? local.memory.ceph_ssd_disk : 0)
       disk   = 20
       hdd    = hdd
+      ssd    = i >= local.ssds && i < local.ssd_count ? var.extra_ssds[i - local.ssds] : null
       ssd_disks = concat(
         [{ name = "journal", storage = var.ssd_storages[i % local.ssds], size = local.journal }],
-        i < length(local.ssd_disks) ? [{ name = "ssd", storage = var.ssd_storages[i], size = local.ssd_disks[i] }] : [],
+        i < local.ssds ? [{ name = "ssd", storage = var.ssd_storages[i], size = local.ssd_disk }] : [],
       )
     }
   }
@@ -40,10 +41,10 @@ locals {
   # OpenStack, monitoring and single sign-on, with the names deploy gives. null: what the others
   # leave. The controller has a second network card, for OpenStack's instances.
   others = {
-    (var.controller_vm) = { group = "openstack", number = 11, cards = 2, cores = 4, memory = local.memory.controller, disk = null, hdd = null, ssd_disks = [] }
-    (var.compute_vm)    = { group = "openstack", number = 21, cards = 1, cores = floor(var.cores * 3 / 4), memory = null, disk = 40, hdd = null, ssd_disks = [] }
-    (var.monitoring_vm) = { group = "monitoring", number = 31, cards = 1, cores = 2, memory = local.memory.monitoring, disk = 40, hdd = null, ssd_disks = [] }
-    (var.identity_vm)   = { group = "identity", number = 32, cards = 1, cores = 2, memory = local.memory.identity, disk = 20, hdd = null, ssd_disks = [] }
+    (var.controller_vm) = { group = "openstack", number = 11, cards = 2, cores = 4, memory = local.memory.controller, disk = null, hdd = null, ssd = null, ssd_disks = [] }
+    (var.compute_vm)    = { group = "openstack", number = 21, cards = 1, cores = floor(var.cores * 3 / 4), memory = null, disk = 40, hdd = null, ssd = null, ssd_disks = [] }
+    (var.monitoring_vm) = { group = "monitoring", number = 31, cards = 1, cores = 2, memory = local.memory.monitoring, disk = 40, hdd = null, ssd = null, ssd_disks = [] }
+    (var.identity_vm)   = { group = "identity", number = 32, cards = 1, cores = 2, memory = local.memory.identity, disk = 20, hdd = null, ssd = null, ssd_disks = [] }
   }
 
   planned     = merge(local.ceph, local.others)
@@ -127,7 +128,7 @@ resource "proxmox_virtual_environment_vm" "vm" {
     ssd          = true
   }
 
-  # Ceph's SSD disks. Their HDD is added by vms-disks.yml.
+  # Ceph's SSD disks on the system SSDs. Whole disks are added by vms-disks.yml.
   dynamic "disk" {
     for_each = each.value.ssd_disks
     content {
@@ -173,7 +174,7 @@ resource "proxmox_virtual_environment_vm" "vm" {
     # remove it in Proxmox VE, then run deploy.
     prevent_destroy = true
 
-    # Disks are only created: their HDD, added later, must stay. So must the
+    # Disks are only created: the whole disks, added later, must stay. So must the
     # power order, set by vms-power.yml.
     ignore_changes = [disk, startup]
 

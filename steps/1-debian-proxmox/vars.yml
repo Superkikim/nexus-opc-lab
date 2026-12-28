@@ -15,6 +15,8 @@ ceph_partition: ceph
 
 # On the lab host: the serial numbers of the disks the lab leaves untouched.
 ignored_disks_file: /etc/lab-ignored-disks
+# The serial numbers of the additional SSDs, each given whole to Ceph.
+extra_ssds_file: /etc/lab-extra-ssds
 
 # On the SSDs' mirror: the storage of the system disks of the virtual machines, in
 # Proxmox VE.
