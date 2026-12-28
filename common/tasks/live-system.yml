@@ -1,6 +1,7 @@
 # The live system, and the disks of the lab host it runs on.
-# Sets: disks (all of them), ssds (the two for the system), offered_ssds (the
-# others that Ceph could use, if you accept).
+# Sets: disks (all of them), ssds (the two for the system), system_gib (the size
+# of their mirrored partition), offered_ssds (the others that Ceph could use, if
+# you accept).
 
 - name: Check that the lab host runs the nexus-seed live system, in UEFI mode
   ansible.builtin.raw: test -d /etc/nexus-seed && test -d /sys/firmware/efi
@@ -46,6 +47,27 @@
   ansible.builtin.assert:
     that: ssds | length == 2
     fail_msg: "The lab needs two SSDs of {{ ssd_gb }} GB or more for the system. Found: {{ ssds | join(', ') or 'none' }}."
+    quiet: true
+
+# The mirror holds Debian, then the virtual machines' system disks and the
+# journals of the HDDs. Proxmox VE gives them 95 % of what Debian leaves. The GiB
+# added is for what the mirror and its volumes keep for themselves.
+- name: Size the mirrored partition for the HDDs
+  ansible.builtin.set_fact:
+    system_gib: >-
+      {{ gib.root + 1 + (((gib.identity + gib.compute + gib.controller + gib.monitoring
+          + (gib.ceph + gib.journal) * (disks | selectattr('rota') | list | length)) / 0.95) | round(0, 'ceil') | int) }}
+  vars:
+    gib: "{{ (lookup('file', common ~ '/sizing.json') | from_json).disk_gib }}"
+
+- name: Check that the system SSDs can hold it, and leave room for fast storage
+  ansible.builtin.assert:
+    that: >-
+      (disks | selectattr('name', 'in', ssds) | map(attribute='size') | min) / 1024 ** 3
+      >= 1 + system_gib | int + (lookup('file', common ~ '/sizing.json') | from_json).disk_gib.ssd_minimum
+    fail_msg: >-
+      The system SSDs are too small for this number of HDDs: the mirrored system
+      needs {{ system_gib }} GiB on each.
     quiet: true
 
 # One Ceph virtual machine per HDD: those without an SSD disk can take one.

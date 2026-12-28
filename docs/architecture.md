@@ -84,12 +84,14 @@ The two system SSDs are divided the same way:
 | Partition | Size | Mirrored | Content |
 |---|---|---|---|
 | 1 | 1 GiB | No, one copy on each SSD | What the lab host needs to start (UEFI boot) |
-| 2 | 300 GiB | Yes | Debian, Proxmox VE and the virtual machines' system disks |
-| 3 | The rest | No, Ceph keeps its own copies | Ceph: the journals of the HDDs (see below), and the `fast` class |
+| 2 | 351 GiB with five HDDs | Yes | Debian, Proxmox VE, the virtual machines' system disks, and the journals of the HDDs (see below) |
+| 3 | The rest | No, Ceph keeps its own copies | Ceph: the `fast` class |
 
 *Mirrored* means that both SSDs hold the same data, so that one can fail.
 
-Each HDD is given whole to its own virtual machine, a Ceph node. Its *journal*, on an SSD, holds the index of its data and its latest writes, and makes it faster. In Ceph's documentation, these are the DB and the WAL of BlueStore.
+Each HDD is given whole to its own virtual machine, a Ceph node. Its *journal*, on the mirrored SSDs, holds the index of its data and its latest writes, and makes it faster. In Ceph's documentation, these are the DB and the WAL of BlueStore.
+
+The size of partition 2 follows the number of HDDs: each one adds its node's system disk and its journal. The sizes are in [`common/sizing.json`](../common/sizing.json).
 
 ### Which SSDs
 

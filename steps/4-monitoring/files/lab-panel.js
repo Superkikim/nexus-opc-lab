@@ -474,8 +474,8 @@ function vmDisk(disk) {
   const thin = disk.volume && lab('vm_disk_used_bytes', { group: disk.group, volume: disk.volume })[0]?.v;
   const ceph = osds(disk.vm, role);
   const written = journal ? journalUsed(disk.vm) : undefined;
-  const fill = thin !== undefined ? percent(thin, disk.bytes)
-    : journal ? percent(written, disk.bytes) : percent(ceph?.used, ceph?.total);
+  const fill = journal ? percent(written, disk.bytes)
+    : thin !== undefined ? percent(thin, disk.bytes) : percent(ceph?.used, ceph?.total);
   // A kind of disk is written as a name: SSD, HDD.
   const name = lab('disk_bytes', { kind: role }).length ? role.toUpperCase() : role;
   const links = [

@@ -1,5 +1,15 @@
 {
   "cores": { "minimum": 8, "recommended": 16 },
+  "disk_gib": {
+    "root": 30,
+    "ceph": 16,
+    "journal": 20,
+    "identity": 12,
+    "compute": 32,
+    "controller": 40,
+    "monitoring": 40,
+    "ssd_minimum": 50
+  },
   "memory_gib": {
     "host": 4,
     "ceph": 4,

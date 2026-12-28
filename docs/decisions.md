@@ -67,9 +67,8 @@ Two, because the system of the lab is *mirrored*: it is written on both SSDs, an
 
 | Part | Size |
 |---|---|
-| The mirrored system, with the virtual machines' own systems | 300 GiB |
-| The *journals*, a small fast area that each hard disk needs. You can find why in the [“Why put the journals on the SSDs?” section](#why-put-the-journals-on-the-ssds) | 20 GiB per hard disk, spread over the two SSDs |
-| Fast storage | The rest: about 120 GiB with three or four hard disks |
+| The mirrored system, with the virtual machines' own systems and the *journals*, a small fast area that each hard disk needs. You can find why in the [“Why put the journals on the SSDs?” section](#why-put-the-journals-on-the-ssds) | 351 GiB with five hard disks, about 38 GiB less for each disk fewer |
+| Fast storage | The rest: about 110 GiB with five hard disks |
 
 Larger SSDs give more fast storage.
 
@@ -99,7 +98,9 @@ Proxmox VE has its own installer, which includes Debian. Installing Debian first
 
 The storage layer, Ceph, already keeps its own copies. On a mirror, it would write everything twice, and waste space.
 
-**The price:** an SSD that fails takes with it the hard disks whose journals it holds. With three hard disks, that can be two of the three copies: the storage stops, and Ceph may have to be rebuilt.
+The journals of the hard disks are the exception: they are mirrored. On a real cluster, each server has its own SSD, and Ceph never puts two copies on one server. Here, several Ceph nodes share an SSD, which Ceph does not know: one SSD that fails could take every copy of some data with it.
+
+**The price:** the journals are written twice, and an SSD that fails still takes its fast storage with it.
 
 You can find the partitions in the [“Partitions” section of Architecture](architecture.md#partitions).
 
@@ -176,7 +177,7 @@ Otherwise, the storage works with a copy missing until the node is back. You can
 
 A hard disk is slow at small writes. Its *journal* holds its index and its latest writes. On an SSD, it makes the hard disk faster.
 
-**The price:** the journal is not a spare copy. Without it, the data of the hard disk cannot be read.
+**The price:** the journal is not a spare copy. Without it, the data of the hard disk cannot be read, so it is [mirrored](#why-is-only-the-system-mirrored).
 
 ### Why is Ceph separate from OpenStack?
 

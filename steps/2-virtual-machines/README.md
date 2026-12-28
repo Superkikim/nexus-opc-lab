@@ -30,12 +30,14 @@ They also appear in the Proxmox VE web interface. To group them by role, replace
 
 | Virtual machine | Role | vCPUs | Memory | System disk |
 |---|---|---|---|---|
-| `ceph1`, `ceph2` | Storage: an HDD and an SSD each | 2 | 6 GiB | 20 GiB |
-| `ceph3` and more | Storage: an HDD each | 2 | 4 GiB | 20 GiB |
-| `controller` | OpenStack control | 4 | 16 GiB | The space left |
-| `compute` | OpenStack instances | 3/4 of the cores | The memory left | 40 GiB |
+| `ceph1`, `ceph2` | Storage: an HDD and an SSD each | 2 | 6 GiB | 16 GiB |
+| `ceph3` and more | Storage: an HDD each | 2 | 4 GiB | 16 GiB |
+| `controller` | OpenStack control | 4 | 16 GiB | The space left, 40 GiB or more |
+| `compute` | OpenStack instances | 3/4 of the cores | The memory left | 32 GiB |
 | `monitoring` | Prometheus, Loki and Grafana | 2 | 3 GiB | 40 GiB |
-| `identity` | Keycloak, for single sign-on | 2 | 2 GiB | 20 GiB |
+| `identity` | Keycloak, for single sign-on | 2 | 2 GiB | 12 GiB |
+
+Each Ceph virtual machine also has a journal of 20 GiB for its HDD, on the mirrored SSDs.
 
 There is one Ceph virtual machine per HDD. A *vCPU* is a virtual core: the virtual machines share the real ones, so together they can have more. Memory is not shared.
 

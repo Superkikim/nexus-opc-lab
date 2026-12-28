@@ -3,22 +3,20 @@
 # --- What to create ------------------------------------------------------------
 
 locals {
-  # Memory of the lab host itself and of the virtual machines, in GiB: see
-  # sizing.json, which the lab host report reads too.
-  memory = jsondecode(file("${path.module}/../../../common/sizing.json")).memory_gib
-
-  # Size of an HDD's journal, in GiB.
-  journal = 20
+  # Memory and disks, in GiB: see sizing.json, which the lab host report and the
+  # partitioning read too.
+  sizing = jsondecode(file("${path.module}/../../../common/sizing.json"))
+  memory = local.sizing.memory_gib
+  disks  = local.sizing.disk_gib
 
   # Where Proxmox VE attaches Ceph's disks: scsi0 is the system disk.
   slots = { journal = "scsi1", ssd = "scsi2", hdd = "scsi3" }
 
-  # Ceph: one virtual machine per HDD. The first ones also have an SSD disk each.
-  # Journals go to one system SSD, then to the other. The SSD disks there have the
-  # same size: what the journals leave. An additional SSD is one more SSD disk,
-  # the whole disk, for the next virtual machine.
+  # Ceph: one virtual machine per HDD. The first ones also have an SSD disk each:
+  # one on each system SSD, then one for each additional SSD, the whole disk.
+  # The journals of the HDDs are on the mirror, with the system disks: an SSD that
+  # fails takes no journal with it.
   ssds      = length(var.ssd_storages)
-  ssd_disk  = var.ssd_gib - local.journal * ceil(length(var.hdds) / local.ssds)
   ssd_count = local.ssds + length(var.extra_ssds)
 
   ceph = {
@@ -28,12 +26,12 @@ locals {
       cards  = 1
       cores  = 2
       memory = local.memory.ceph + (i < local.ssd_count ? local.memory.ceph_ssd_disk : 0)
-      disk   = 20
+      disk   = local.disks.ceph
       hdd    = hdd
       ssd    = i >= local.ssds && i < local.ssd_count ? var.extra_ssds[i - local.ssds] : null
       ssd_disks = concat(
-        [{ name = "journal", storage = var.ssd_storages[i % local.ssds], size = local.journal }],
-        i < local.ssds ? [{ name = "ssd", storage = var.ssd_storages[i], size = local.ssd_disk }] : [],
+        [{ name = "journal", storage = var.vms_storage, size = local.disks.journal }],
+        i < local.ssds ? [{ name = "ssd", storage = var.ssd_storages[i], size = var.ssd_gib }] : [],
       )
     }
   }
@@ -42,14 +40,14 @@ locals {
   # leave. The controller has a second network card, for OpenStack's instances.
   others = {
     (var.controller_vm) = { group = "openstack", number = 11, cards = 2, cores = 4, memory = local.memory.controller, disk = null, hdd = null, ssd = null, ssd_disks = [] }
-    (var.compute_vm)    = { group = "openstack", number = 21, cards = 1, cores = floor(var.cores * 3 / 4), memory = null, disk = 40, hdd = null, ssd = null, ssd_disks = [] }
-    (var.monitoring_vm) = { group = "monitoring", number = 31, cards = 1, cores = 2, memory = local.memory.monitoring, disk = 40, hdd = null, ssd = null, ssd_disks = [] }
-    (var.identity_vm)   = { group = "identity", number = 32, cards = 1, cores = 2, memory = local.memory.identity, disk = 20, hdd = null, ssd = null, ssd_disks = [] }
+    (var.compute_vm)    = { group = "openstack", number = 21, cards = 1, cores = floor(var.cores * 3 / 4), memory = null, disk = local.disks.compute, hdd = null, ssd = null, ssd_disks = [] }
+    (var.monitoring_vm) = { group = "monitoring", number = 31, cards = 1, cores = 2, memory = local.memory.monitoring, disk = local.disks.monitoring, hdd = null, ssd = null, ssd_disks = [] }
+    (var.identity_vm)   = { group = "identity", number = 32, cards = 1, cores = 2, memory = local.memory.identity, disk = local.disks.identity, hdd = null, ssd = null, ssd_disks = [] }
   }
 
   planned     = merge(local.ceph, local.others)
   memory_left = var.memory_gib - local.memory.host - sum([for vm in local.planned : vm.memory if vm.memory != null])
-  disk_left   = var.vms_gib - sum([for vm in local.planned : vm.disk if vm.disk != null])
+  disk_left   = var.vms_gib - sum([for vm in local.planned : vm.disk if vm.disk != null]) - local.disks.journal * length(var.hdds)
 
   vms = {
     for name, vm in local.planned : name => merge(vm, {
@@ -128,7 +126,8 @@ resource "proxmox_virtual_environment_vm" "vm" {
     ssd          = true
   }
 
-  # Ceph's SSD disks on the system SSDs. Whole disks are added by vms-disks.yml.
+  # Ceph's journals, and its SSD disks on the system SSDs. Whole disks are added
+  # by vms-disks.yml.
   dynamic "disk" {
     for_each = each.value.ssd_disks
     content {
@@ -179,7 +178,7 @@ resource "proxmox_virtual_environment_vm" "vm" {
     ignore_changes = [disk, startup]
 
     precondition {
-      condition     = each.value.memory >= 2 && each.value.disk >= 20
+      condition     = each.value.memory >= 2 && local.disk_left >= local.disks.controller
       error_message = "The lab host is too small: ${each.value.memory} GiB of memory and ${each.value.disk} GiB of disk left for ${each.key}."
     }
   }
