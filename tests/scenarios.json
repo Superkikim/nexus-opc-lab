@@ -15,7 +15,7 @@
     {"files": ["OpenTofu's access to Proxmox VE"]},
     {"passwords": ["sso_password", "keycloak_password", "keycloak_database_password", "proxmox_client_secret"],
      "pages": ["keycloak"]},
-    {"passwords": ["grafana_password", "grafana_client_secret", "push_password", "grafana_metrics_password"],
+    {"passwords": ["grafana_password", "grafana_client_secret", "push_password", "live_password", "grafana_metrics_password"],
      "pages": ["grafana"]},
     {"passwords": ["ceph_password"], "pages": ["ceph"]},
     {"passwords": ["openstack_password", "keystone_client_secret"], "files": ["OpenStack's command line"],

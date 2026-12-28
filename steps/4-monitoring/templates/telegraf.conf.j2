@@ -1,0 +1,45 @@
+# Written by nexus-opc-lab. Sends what changes fast on this server to Grafana Live,
+# which passes it on to the browsers. Alloy sends all the rest: see config.alloy.
+
+[agent]
+  interval = "{{ live_seconds }}s"
+  flush_interval = "{{ live_seconds }}s"
+  # Only the present matters: what could not be sent is soon dropped.
+  metric_batch_size = 500
+  metric_buffer_limit = 500
+
+# Each processor, and all of them together.
+[[inputs.cpu]]
+  percpu = true
+  totalcpu = true
+  report_active = true
+  fieldinclude = ["usage_active"]
+
+[[inputs.mem]]
+  fieldinclude = ["available", "total"]
+
+{% if inventory_hostname not in vms %}
+# The disks, without their partitions, and the network cards. They are counters: the
+# browser makes rates of them.
+[[inputs.diskio]]
+  fieldinclude = ["read_bytes", "write_bytes"]
+  [inputs.diskio.tagpass]
+    name = ["sd*", "nvme*"]
+  [inputs.diskio.tagdrop]
+    name = ["sd*[0-9]", "nvme*p[0-9]*"]
+
+[[inputs.net]]
+  interfaces = ["nic*", "en*", "eth*", "wl*"]
+  ignore_protocol_stats = true
+  fieldinclude = ["bytes_recv", "bytes_sent"]
+
+{% endif %}
+[[outputs.http]]
+  url = "https://{{ vms[monitoring_vm].address }}:{{ grafana_port }}/api/live/push/{{ live_stream }}"
+  method = "POST"
+  timeout = "5s"
+  data_format = "influx"
+  tls_ca = "{{ telegraf_ca }}"
+  username = "{{ live_user }}"
+  # Its service gives it, from a file that only root reads.
+  password = "${LIVE_PASSWORD}"

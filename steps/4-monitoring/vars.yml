@@ -36,6 +36,11 @@ push_user: kubernetes
 # How often the metrics are read, unless a source needs longer.
 metrics_interval: 15s
 
+# A server that has sent nothing for this long is down: a few intervals, for a
+# late one is not a failure. Without it, Prometheus gives the last value it has
+# for 5 minutes.
+server_silence: 45s
+
 # Ceph's dashboards need the same "cluster" label on Ceph's metrics and the
 # servers'.
 metrics_cluster: lab
@@ -54,6 +59,27 @@ agent_dir: /etc/alloy
 push_ca: "{{ agent_dir }}/push-ca.pem"
 push_password_file: "{{ agent_dir }}/push-password"
 
+# --- What changes fast --------------------------------------------------------
+
+# Telegraf, on each server, sends what changes within seconds straight to the
+# browsers, through Grafana Live: nothing stores it. See README.md.
+telegraf_version: 1.41.0
+telegraf_sha256: 8139f30f9ceb15c13812cb4135da8af7390c7c4d736c678a0516c1a200dbdb2e
+
+# The version of its package, as dpkg shows it.
+telegraf_package: "{{ telegraf_version }}-1"
+telegraf_file: /var/tmp/telegraf.deb
+telegraf_dir: /etc/telegraf
+telegraf_ca: "{{ telegraf_dir }}/grafana.pem"
+
+# How often it reads and sends, in seconds, and the name of its stream in Grafana.
+live_seconds: 1
+live_stream: lab
+
+# Its account in Grafana. Editor is the lowest role that may publish a stream.
+live_user: live
+live_role: Editor
+
 # --- What is watched ----------------------------------------------------------
 
 # The dashboard of the servers, from grafana.com.
@@ -63,9 +89,17 @@ servers_dashboard:
   sha256: e58ddc5dc535d4c901f94da9648bc3e3d5ae7b6f78e98e185bce8b289961cea3
 
 # The description of the lab host's disks, volumes and network cards, for the plan
-# of the lab: where the collector writes it for the agent, and how often.
+# of the lab: where the collector writes it for the agent, and how often. The agent
+# reads it as often: a disk that fills up shows within seconds.
 inventory_dir: /var/lib/lab-inventory
-inventory_seconds: 30
+inventory_seconds: 5
+
+# The plan of the lab says when a disk will be full, at its pace over the first of
+# these times, if it is sooner than full_soon_hours. The second one is shorter: a
+# large file written once is soon forgotten.
+full_window: 10m
+full_recent: 2m
+full_soon_hours: 24
 
 # The errors in the logs, on the plan of the lab: over how long they are counted,
 # and above how many it shows a problem. A restart of services makes hundreds.

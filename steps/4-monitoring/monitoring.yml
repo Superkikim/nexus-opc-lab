@@ -1,5 +1,6 @@
 # Install monitoring: Prometheus (metrics), Loki (logs) and Grafana (to see
-# them), in containers. An agent on every server, Alloy, sends its metrics and logs.
+# them), in containers. On every server, an agent, Alloy, sends its metrics and logs,
+# and Telegraf sends what changes fast to Grafana Live.
 # Then watch what is installed: the servers, Proxmox VE, single sign-on and the
 # monitoring itself. Each later step adds its own layer: see common's
 # tasks/monitor.yml. See README.md, beside this file.
@@ -15,6 +16,7 @@
 #   sso_user          the administrator of single sign-on
 #   grafana_client_secret  what Grafana shows to single sign-on
 #   push_password     password of the entry that only receives
+#   live_password     password of the account that sends the live values
 #   grafana_metrics_password  password of Grafana's metrics
 #   lab_host_address  the lab host's address on the local network
 
@@ -181,7 +183,8 @@
           {{ vms | lab_plan(ceph_vms, controller_vm, compute_vm, monitoring_vm, web_pages, lab_host_address,
           grafana_dashboards | combine({'server': servers_dashboard.uid}), ceph_classes, vms_storage, lan_bridge,
           internal_bridge, internal_network, floating_count | int, log_errors_window, log_errors_warning | int,
-          kubernetes_nodes | list) }}
+          kubernetes_nodes | list, server_silence, live_stream, live_seconds | int, full_window,
+          full_recent, full_soon_hours | int) }}
       ansible.builtin.template:
         src: lab.json
         dest: "{{ dashboards_dir }}/lab.json"
@@ -260,6 +263,15 @@
         watch_stall: 180
         watch_limit: 900
 
+    # Programs use it, so it is not an account of single sign-on.
+    - name: Let the servers send their live values
+      ansible.builtin.include_tasks: tasks/live-account.yml
+
+    - name: Read Grafana's certificate
+      ansible.builtin.slurp:
+        src: "{{ certificate_dir }}/cert.pem"
+      register: grafana_certificate_file
+
 - name: Send the metrics and the logs
   hosts: all
   gather_facts: false
@@ -269,6 +281,11 @@
   tasks:
     - name: Install the agent
       ansible.builtin.include_tasks: "{{ common }}/tasks/agent.yml"
+
+    - name: Send what changes fast
+      ansible.builtin.include_tasks: tasks/telegraf.yml
+      vars:
+        grafana_certificate: "{{ hostvars[monitoring_vm].grafana_certificate_file.content | b64decode }}"
 
     # --- The description of the lab host ------------------------------------
 
@@ -365,7 +382,8 @@
         - { name: proxmox, folder: ../1-debian-proxmox/monitoring, sent: [proxmox_vm_cpus, lab_disk_bytes] }
         - { name: single-sign-on, folder: ../3-single-sign-on/monitoring }
         # The agents: the virtual machines, and the lab host.
-        - { name: monitoring, folder: monitoring, pushed: { server: "{{ groups.all | length }}" } }
+        # Then what they send to Grafana Live.
+        - { name: monitoring, folder: monitoring, pushed: { server: "{{ groups.all | length }}" }, sent: [lab_live_senders] }
       loop_control:
         loop_var: layer
         label: "{{ layer.name }}"

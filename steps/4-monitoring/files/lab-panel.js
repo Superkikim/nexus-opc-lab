@@ -3,7 +3,8 @@
 //
 // lab_plan (filter_plugins/lab_plan.py) puts CONFIG above this script,
 // and gives the queries it reads. The panel runs it each time the data change,
-// with "context".
+// with "context". What changes within seconds comes another way, from Grafana Live:
+// see "What changes fast".
 
 const OK = 0, WARNING = 1, DOWN = 2, UNUSED = 3;
 const root = context.element.querySelector('.lab');
@@ -16,10 +17,12 @@ const HYPERVISOR = 'Proxmox VE';
 const data = {};
 for (const frame of context.panelData.series) {
   const field = frame.fields.find((f) => f.type !== 'time');
-  if (field && field.values.length) {
-    const value = field.values[field.values.length - 1];
-    (data[frame.refId] ||= []).push({ l: field.labels || {}, v: Number(value) });
-  }
+  if (!field || !frame.length) continue;
+  // At each refresh, Grafana first runs this script with the values taken out, then
+  // with the new ones: the plan stays as it is in between.
+  if (!field.values.length) return;
+  const value = field.values[field.values.length - 1];
+  (data[frame.refId] ||= []).push({ l: field.labels || {}, v: Number(value) });
 }
 
 const all = (query, match = {}) =>
@@ -46,6 +49,79 @@ function size(bytes, base = 1024) {
     unit += 1;
   }
   return `${bytes < 10 && unit > 1 ? bytes.toFixed(1) : Math.round(bytes)} ${units[unit]}`;
+}
+
+const perSecond = (bytes) => `${size(bytes, 1000)}/s`;
+
+// --- What changes fast -------------------------------------------------------
+
+// Telegraf, on each server, sends its processors, its memory, and the counters of
+// the lab host's disks and network cards, every second or so. Grafana Live passes
+// them on to this page. They only move what "followed" names: nothing is drawn
+// again. Without them, what Prometheus gives stays.
+
+// Kept from one run of this script to the next.
+const live = (window.labLive ||= { samples: {}, schemas: {}, subscriptions: [] });
+const now = () => Date.now() / 1000;
+
+// Too old, a live value says nothing of the present.
+const fresh = (sample) => (sample && now() - sample.at < 5 * CONFIG.live.seconds ? sample : undefined);
+const sampleOf = (measure, host, part = '') => fresh(live.samples[`${measure} ${host} ${part}`]);
+
+const liveProcessor = (host, cpu = 'cpu-total') => sampleOf('cpu', host, cpu)?.usage_active;
+
+function liveMemory(host) {
+  const sample = sampleOf('mem', host);
+  return sample && { used: sample.total - sample.available, percent: percent(sample.total - sample.available, sample.total) };
+}
+
+// How fast counters of the lab host grow, together, between their last two values.
+function liveRate(measure, part, counters) {
+  const sample = sampleOf(measure, labHost, part);
+  const before = sample?.before;
+  if (!before || sample.time <= before.time) return undefined;
+  // A counter starts again from 0 with the lab host.
+  return Math.max(0, sum(counters.map((c) => ({ v: sample[c] - before[c] }))) / (sample.time - before.time));
+}
+
+// The rows of a message: each has the time, its labels ("cpu=cpu0, host=ceph1") and
+// its values. The names of the columns only come when they change.
+function receive(measure, message) {
+  if (message?.schema) live.schemas[measure] = message.schema.fields.map((f) => f.name);
+  const names = live.schemas[measure];
+  const columns = message?.data?.values;
+  if (!names || !columns?.length) return;
+  for (let row = 0; row < columns[0].length; row += 1) {
+    const sample = { at: now() };
+    names.forEach((name, i) => { sample[name] = columns[i][row]; });
+    const labels = Object.fromEntries(String(sample.labels || '').split(', ').map((l) => l.split('=')));
+    sample.time /= 1000;
+    const key = `${measure} ${labels.host} ${labels.cpu || labels.name || labels.interface || ''}`;
+    const { before, ...last } = live.samples[key] || {};
+    sample.before = last;
+    live.samples[key] = sample;
+  }
+  // Several messages come at once, one for each server.
+  live.due ||= setTimeout(() => {
+    live.due = undefined;
+    live.draw();
+  }, 100);
+}
+
+async function listen() {
+  live.started = true;
+  // Grafana's own library, which the plugin does not pass on.
+  const { getGrafanaLiveSrv } = await window.System.import('@grafana/runtime');
+  for (const path of ['cpu', 'mem', 'diskio', 'net']) {
+    live.subscriptions.push(getGrafanaLiveSrv()
+      .getStream({ scope: 'stream', namespace: CONFIG.live.stream, path })
+      .subscribe((event) => receive(path, event.message)));
+  }
+}
+
+function silence() {
+  live.subscriptions.forEach((subscription) => subscription.unsubscribe());
+  window.labLive = undefined;
 }
 
 // A layer of a later step is not installed yet: it is neither down nor a problem.
@@ -140,6 +216,15 @@ menus.problems = [
 
 const dot = (state) => (state === undefined ? '' : `<i class="dot s${state}"></i>`);
 
+// What follows a live value: "read" gives the value, or nothing if it is not there,
+// and "text" writes it. Without "text", it is the level of a liquid, in percent.
+// "tip" also writes what shows under the pointer.
+const followed = {};
+function follow({ key, read, text, tip }) {
+  followed[key] = { read, text, tip };
+  return ` data-live="${esc(key)}"`;
+}
+
 // The attributes of an element that opens a menu of links when clicked.
 function clickable(key, links) {
   if (!links) return '';
@@ -148,21 +233,27 @@ function clickable(key, links) {
 }
 
 // The liquid in a tank: orange when it is almost full, then red.
-function liquid(value) {
-  if (value === undefined) return '';
-  const level = value >= 90 ? ' full' : value >= 80 ? ' high' : '';
-  return `<span class="liquid${level}" style="height:${Math.min(100, value).toFixed(1)}%"></span>`;
+const levelClass = (value) => `liquid${value >= 90 ? ' full' : value >= 80 ? ' high' : ''}`;
+const levelHeight = (value) => `${Math.min(100, Math.max(0, value)).toFixed(1)}%`;
+
+// With "live", its level then follows a live value: see "What changes fast".
+function liquid(value, live) {
+  if (value === undefined && !live) return '';
+  return `<span class="${levelClass(value)}" style="height:${levelHeight(value ?? 0)}"${live ? follow(live) : ''}></span>`;
 }
+
+// A text that does the same.
+const figure = (text, live) => `<span${follow(live)}>${esc(text)}</span>`;
 
 function chip(title, value, state, key, links) {
   return `<div class="box chip"${clickable(key, links)}><div class="title">${dot(state)}${esc(title)}</div>
     <div class="value">${esc(value)}</div></div>`;
 }
 
-function tank(title, { sub = '', big = '', foot = '', fill, state, key, links, kind = '' }) {
-  return `<div class="box tank ${kind}"${clickable(key, links)}>${liquid(fill)}
+function tank(title, { sub = '', big = '', foot = '', fill, state, key, links, kind = '', live, liveBig }) {
+  return `<div class="box tank ${kind}"${clickable(key, links)}>${liquid(fill, live)}
     <div class="title">${dot(state)}${esc(title)}</div><div class="sub">${esc(sub)}</div>
-    <div class="big">${esc(big)}</div><div class="sub">${esc(foot)}</div></div>`;
+    <div class="big">${liveBig ? figure(big, liveBig) : esc(big)}</div><div class="sub">${esc(foot)}</div></div>`;
 }
 
 // A layer that is not installed yet, with what it will hold.
@@ -184,15 +275,11 @@ const mirrorsMissing = sum(all('mirror_missing'));
 const disks = lab('disk_bytes').map((s) => {
   const given = lab('disk_vm', { disk: s.l.disk })[0]?.l;
   const parts = lab('part_bytes', { disk: s.l.disk }).sort((a, b) => a.l.order - b.l.order);
-  const order = given?.vm || parts.find((p) => p.l.use === 'group')?.l.group || s.l.disk;
-  return { name: s.l.disk, kind: s.l.kind, model: s.l.model, bytes: s.v, vm: given?.vm, parts, order };
-});
-disks.sort((a, b) => b.kind.localeCompare(a.kind) || natural(a.order, b.order) || natural(a.name, b.name));
-const count = {};
-for (const disk of disks) {
-  count[disk.kind] = (count[disk.kind] || 0) + 1;
-  disk.label = `${disk.kind.toUpperCase()} ${count[disk.kind]}`;
-}
+  // What it looks like in the bay: an NVMe SSD is told apart from the others.
+  const look = s.l.disk.startsWith('nvme') ? 'nvme' : s.l.kind;
+  return { name: s.l.disk, kind: s.l.kind, look, model: s.l.model, bytes: s.v, vm: given?.vm, parts };
+}).sort((a, b) => natural(a.name, b.name));
+const LOOKS = { nvme: 'NVMe', ssd: 'SSD', hdd: 'HDD' };
 
 // Ceph's daemons on a virtual machine's disks of one kind: used, total, state.
 function osds(vm, kind) {
@@ -238,6 +325,26 @@ function diskState(disk) {
   return degraded || states.includes(WARNING) ? WARNING : OK;
 }
 
+// When a disk will be full, at its pace of the last minutes, if it is soon: the
+// first of what is on it, a daemon of Ceph or a volume of the lab host.
+function fullIn(disk) {
+  const osdsOf = (vm) => all('osd_meta', { hostname: vm, device_class: disk.kind }).map(({ l: { ceph_daemon } }) => ({
+    free: one('osd_total', { ceph_daemon }) - one('osd_used', { ceph_daemon }), growth: one('osd_growth', { ceph_daemon }),
+  }));
+  const volumesOf = (group) => lab('volume_bytes', { group }).map((v) => ({
+    free: v.v - lab('volume_used_bytes', { group, volume: v.l.volume })[0]?.v,
+    growth: one('volume_growth', { group, volume: v.l.volume }),
+  }));
+  const held = disk.vm ? osdsOf(disk.vm) : disk.parts.flatMap(({ l: { use, group } }) => {
+    if (use === 'mirror') return volumesOf(lab('mirror_bytes', { mirror: group })[0]?.l.group);
+    return lab('vm_disk_bytes', { group, exported_role: disk.kind }).flatMap((v) => osdsOf(v.l.vm));
+  });
+  const seconds = Math.min(...held.filter((h) => h.growth > 0 && h.free >= 0).map((h) => h.free / h.growth));
+  if (!(seconds < CONFIG.full_soon)) return '';
+  const minutes = Math.ceil(seconds / 60);
+  return `full in ${minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`}`;
+}
+
 function diskTile(disk) {
   let fill;
   if (disk.vm) {
@@ -246,19 +353,28 @@ function diskTile(disk) {
   } else if (disk.parts.length) {
     fill = percent(sum(disk.parts.map((part) => ({ v: partUsed(disk, part) }))), disk.bytes);
   }
-  const state = diskState(disk);
   const empty = !disk.vm ? 'not used' : installed('ceph') ? '?' : 'not used yet';
   // An NVMe drive's sensor has the name of its controller, without the namespace.
   const temperature = all('temperature').find((s) => disk.name.startsWith(`${s.l.chip.replace('nvme_', '')}n`))?.v;
   const rate = one('disk_rate', { device: disk.name });
-  const foot = [temperature && `${Math.round(temperature)} °C`, rate !== undefined && `${size(rate, 1000)}/s`];
+  const full = fullIn(disk);
   const links = disk.vm ? [inProxmox(disk.vm), ...cephDisks(), ...menus.labHost] : menus.labHost;
-  return tank(disk.label, {
-    sub: `${size(disk.bytes, 1000)} · ${disk.name}`,
-    big: fill === undefined ? empty : `${round(fill)} %`,
-    foot: foot.filter(Boolean).join(' · '),
-    fill, state, links, key: disk.label, kind: 'disk',
-  });
+  const tip = temperature ? ` data-tip="${Math.round(temperature)} °C"` : '';
+  return `<div class="slot ${disk.look}"><div class="box drive"${clickable(disk.name, links)}${tip}>${liquid(fill)}
+    <div class="title">${dot(diskState(disk))}${esc(disk.name)}</div>
+    <div class="sub">${esc(size(disk.bytes, 1000))}</div>
+    <div class="big">${esc(fill === undefined ? empty : `${round(fill)} %`)}</div>
+    <div class="sub foot">${full ? `<span class="soon-full">${esc(full)}</span>` : ''}
+      ${figure(rate === undefined ? '' : perSecond(rate), {
+        key: `rate ${disk.name}`, read: () => liveRate('diskio', disk.name, ['read_bytes', 'write_bytes']), text: perSecond,
+      })}</div></div>
+    <span class="look">${LOOKS[disk.look]}</span></div>`;
+}
+
+// Side by side, up to twelve in a row: the fewer they are, the wider.
+const BAY = 12;
+function diskBay() {
+  return `<div class="bay" style="--columns:${Math.min(BAY, disks.length)}">${disks.map(diskTile).join('')}</div>`;
 }
 
 // --- The layers --------------------------------------------------------------
@@ -322,11 +438,10 @@ function diskRow(disk) {
 // The disks that are partitioned, the mirrors made of them, then the disks given
 // whole to a virtual machine.
 function storage() {
-  const byPath = [...disks].sort((a, b) => natural(a.name, b.name));
   return `<div class="storage">${[
-    ...byPath.filter((d) => !d.vm).map(diskRow),
+    ...disks.filter((d) => !d.vm).map(diskRow),
     ...lab('mirror_bytes').map(mirrorRow),
-    ...byPath.filter((d) => d.vm).map(diskRow),
+    ...disks.filter((d) => d.vm).map(diskRow),
   ].join('')}</div>`;
 }
 
@@ -385,11 +500,12 @@ function virtualMachines() {
     if (installed('ceph') && CONFIG.ceph_vms.includes(name)) {
       links.push(dashboard('Seen by Ceph', CONFIG.dashboards.ceph_host, `?var-ceph_hosts=${name}`));
     }
-    const gauge = (label, value) =>
-      `<div class="gauge">${liquid(Number.isFinite(value) ? value : undefined)}<span>${label}<br>
-        ${Number.isFinite(value) ? `${round(value)}%` : '?'}</span></div>`;
+    const gauge = (label, value, read) =>
+      `<div class="gauge">${liquid(Number.isFinite(value) ? value : undefined, { key: `${label} level ${name}`, read })}
+        <span>${label}<br>${figure(Number.isFinite(value) ? `${round(value)}%` : '?',
+          { key: `${label} ${name}`, read, text: (v) => `${round(v)}%` })}</span></div>`;
     return `<div class="box vm"${clickable(name, links)}><div class="title">${dot(serverState(name))}${esc(name)}</div>
-      <div class="gauges">${gauge('CPU', cpu)}${gauge('RAM', memory)}</div>
+      <div class="gauges">${gauge('CPU', cpu, () => liveProcessor(name))}${gauge('RAM', memory, () => liveMemory(name)?.percent)}</div>
       <div class="vm-disks">${vmDisks(name).map(vmDisk).join('')}</div></div>`;
   });
   const running = Object.keys(CONFIG.vms).filter((name) => one('up', { instance: name }) === 1).length;
@@ -522,40 +638,80 @@ function network() {
       state = card.v ? OK : DOWN;
       status = card.v ? `link up${speed ? ` · ${(speed * 8) / 1e9} Gb/s` : ''}` : 'no link: check the cable';
     }
-    const rate = (query) => size(one(query, { device: card.l.nic }) ?? 0, 1000);
+    const rates = (received, sent) => `↓ ${perSecond(received)} ↑ ${perSecond(sent)}`;
+    const read = () => {
+      const received = liveRate('net', card.l.nic, ['bytes_recv']);
+      return received === undefined ? undefined : [received, liveRate('net', card.l.nic, ['bytes_sent'])];
+    };
     return `<div class="card s${state}">${dot(state)}<b>${esc(card.l.nic)}</b>
       <span>${esc(card.l.kind === 'wifi' ? 'Wi-Fi' : card.l.driver)}</span><span>${esc(status)}</span>
-      <span class="rate">${used ? `↓ ${rate('net_in')}/s ↑ ${rate('net_out')}/s` : ''}</span></div>`;
+      <span class="rate">${used ? figure(rates(one('net_in', { device: card.l.nic }) ?? 0, one('net_out', { device: card.l.nic }) ?? 0),
+        { key: `net ${card.l.nic}`, read, text: (v) => rates(...v) }) : ''}</span></div>`;
   });
   return `<div class="box network"${clickable('network', menus.labHost)}><div class="title">Network</div>${rows.join('')}</div>`;
 }
 
+// One gauge for each thread of the processor, in two rows.
+function processor(state, temperature) {
+  const threads = all('threads').sort((a, b) => a.l.cpu - b.l.cpu);
+  const cpu = threads.length ? sum(threads) / threads.length : one('cpu', { instance: labHost });
+  const gauges = threads.map((s) => {
+    const tip = (value) => `Thread ${s.l.cpu} · ${round(value)} %`;
+    return `<div class="thread" data-tip="${esc(tip(s.v))}">${liquid(s.v, {
+      key: `thread ${s.l.cpu}`, read: () => liveProcessor(labHost, `cpu${s.l.cpu}`), tip,
+    })}</div>`;
+  }).join('');
+  return `<div class="box processor"${clickable('processor', menus.labHost)}>
+    <div class="title">${dot(state)}Processor<b class="total">${figure(`${round(cpu)} %`,
+      { key: 'processor', read: () => liveProcessor(labHost), text: (v) => `${round(v)} %` })}</b></div>
+    <div class="threads" style="--columns:${Math.ceil(threads.length / 2)}">${gauges}</div>
+    <div class="sub">${one('cores') ?? '?'} threads${temperature ? ` · ${Math.round(temperature)} °C` : ''}</div></div>`;
+}
+
 function hardware() {
-  const cpu = one('cpu', { instance: labHost });
   const total = one('memory_total', { instance: labHost });
   const used = total - one('memory_free', { instance: labHost });
   const temperature = all('temperature').find((s) => !s.l.chip.startsWith('nvme'))?.v;
   const state = serverState(labHost);
-  // A line for each kind of disk: the SSDs, then the HDDs.
-  const lines = Object.keys(count).map((kind) => `<div class="line">${disks.filter((d) => d.kind === kind).map(diskTile).join('')}</div>`);
-  return `${lines.join('')}<div class="line">
-    ${tank('Processor', {
-      big: `${round(cpu)} %`, fill: cpu, state, key: 'processor', links: menus.labHost, kind: 'wide',
-      foot: `${one('cores') ?? '?'} threads${temperature ? ` · ${Math.round(temperature)} °C` : ''}`,
-    })}
+  return `${diskBay()}<div class="line">
+    ${processor(state, temperature)}
     ${tank('Memory', {
       big: size(used), fill: percent(used, total), state, key: 'memory', links: menus.labHost, kind: 'wide',
       foot: `of ${size(total)}`,
+      live: { key: 'memory level', read: () => liveMemory(labHost)?.percent },
+      liveBig: { key: 'memory', read: () => liveMemory(labHost)?.used, text: (v) => size(v) },
     })}
     ${network()}</div>`;
 }
 
 // --- The page ----------------------------------------------------------------
 
+// Make one element like another, by changing only what differs: the rest keeps its
+// place, its motion, and what the pointer is on.
+function become(there, wanted) {
+  for (const { name } of [...there.attributes]) if (!wanted.hasAttribute(name)) there.removeAttribute(name);
+  for (const { name, value } of wanted.attributes) if (there.getAttribute(name) !== value) there.setAttribute(name, value);
+  const news = [...wanted.childNodes];
+  while (there.childNodes.length > news.length) there.lastChild.remove();
+  news.forEach((child, i) => {
+    const old = there.childNodes[i];
+    if (!old) there.append(child);
+    else if (old.nodeName !== child.nodeName) old.replaceWith(child);
+    else if (child.nodeType === Node.ELEMENT_NODE) become(old, child);
+    else if (old.nodeValue !== child.nodeValue) old.nodeValue = child.nodeValue;
+  });
+}
+
 const vms = virtualMachines();
 root.className = `lab ${context.grafana.theme.isDark ? 'dark' : 'light'}`;
-root.innerHTML = `<style>${CONFIG.styles}</style>
-  <div class="legend"><span>${dot(OK)}fine</span><span>${dot(WARNING)}a problem</span><span>${dot(DOWN)}down</span>
+if (!root.querySelector('.plan')) {
+  root.innerHTML = `<style></style><div class="plan"></div><nav class="menu" hidden></nav><div class="tip" hidden></div>`;
+}
+const styles = root.querySelector('style');
+if (styles.textContent !== CONFIG.styles) styles.textContent = CONFIG.styles;
+const plan = document.createElement('div');
+plan.className = 'plan';
+plan.innerHTML = `<div class="legend"><span>${dot(OK)}fine</span><span>${dot(WARNING)}a problem</span><span>${dot(DOWN)}down</span>
     <span>${dot(UNUSED)}not used, or not installed yet</span><span>Click anything to manage it or to see more.</span></div>
   <div class="stack"><div class="layers">
     ${layer('Kubernetes', '#326ce5', { links: menus.kubernetes, ...kubernetes() })}
@@ -571,8 +727,28 @@ root.innerHTML = `<style>${CONFIG.styles}</style>
   ${layer('Bare metal', '#9aa0aa', {
     sub: lab('cpu_info')[0]?.l.model?.replace(/ \d+-Core Processor/, '') || '',
     state: serverState(labHost), links: menus.labHost, body: hardware(),
-  })}
-  <nav class="menu" hidden></nav>`;
+  })}`;
+become(root.querySelector('.plan'), plan);
+
+// Move what follows a live value.
+live.draw = () => {
+  if (!root.isConnected) return silence();
+  for (const element of root.querySelectorAll('[data-live]')) {
+    const { read, text, tip } = followed[element.dataset.live] || {};
+    const value = read?.();
+    if (value === undefined) continue;
+    if (text) {
+      element.textContent = text(value);
+    } else {
+      element.className = levelClass(value);
+      element.style.height = levelHeight(value);
+    }
+    if (tip) element.parentElement.dataset.tip = tip(value);
+  }
+  if (root.pointed?.isConnected) hint(root.pointed);
+};
+live.draw();
+if (!live.started) listen();
 
 // --- The height --------------------------------------------------------------
 
@@ -634,6 +810,22 @@ root.onkeydown = (event) => {
   if (event.key === 'Enter' && event.target.dataset.menu) show(event.target.dataset.menu);
 };
 if (root.dataset.open) show(root.dataset.open);
+
+// --- What shows under the pointer ----------------------------------------------
+
+function hint(target) {
+  const tip = root.querySelector('.tip');
+  root.pointed = target;
+  tip.hidden = !target;
+  if (!target) return;
+  tip.textContent = target.dataset.tip;
+  const box = root.getBoundingClientRect();
+  const place = target.getBoundingClientRect();
+  tip.style.left = `${place.left - box.left + (place.width - tip.offsetWidth) / 2}px`;
+  tip.style.top = `${place.top - box.top - tip.offsetHeight - 6}px`;
+}
+root.onmouseover = (event) => hint(event.target.closest('[data-tip]'));
+root.onmouseleave = () => hint();
 
 // Again when the plan changes size, or when Grafana puts its own height back.
 // One watcher for the panel, whatever the number of times this script runs.

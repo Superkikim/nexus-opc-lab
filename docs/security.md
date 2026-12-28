@@ -94,6 +94,7 @@ Its web interface and API are encrypted.
 - **Prometheus and Loki** have no password. They only answer the lab host and the virtual machines, not OpenStack's instances.
 - **Kubernetes' nodes** are instances, so they send their metrics and logs to another port, 9443. It is encrypted, asks for a password of its own, and only receives. A node taken over could add false data, not read the lab's.
 - **The agent on each server** is not root, but can read every file there, without changing any: OpenStack's log files belong to its containers. On each node of Kubernetes, it holds a *token*, a password for programs, whose account may only read metrics. This token does not expire.
+- **The live values** come from another program on each server, Telegraf, which is not root. It has its own account in Grafana, `live`, and checks Grafana's certificate. Only root can read its password there. Grafana lets no role lower than *Editor* send them: who becomes root on one of these servers could also change dashboards, and read the metrics and logs. This account is not in single sign-on, as only programs use it.
 - **The collector on the lab host,** which describes its disks and network cards, runs as root, as listing LVM volumes requires. It only reads, and writes one file.
 - **The `monitoring` virtual machine** holds the password of OpenStack's `admin` once OpenStack is installed: its exporter, which reads the metrics of the cloud, needs an administrator to see all of it. It may also open Proxmox VE's web interface, to check that it answers.
 

@@ -2,12 +2,20 @@
 # the pages of every layer and for the monitoring itself: shown on the "Lab" dashboard.
 
 groups:
+  # What the problems below need. The plan of the lab does not count it as one.
+  - name: recorded
+    rules:
+      # How many servers send their live values, from what Grafana accepts: each
+      # one sends every live_seconds.
+      - record: lab_live_senders
+        expr: round([[ live_seconds ]] * sum(rate(grafana_http_request_duration_seconds_count{handler="/api/live/push/:streamId", status_code="200"}[1m])))
+
   - name: monitoring
     rules:
       # --- The servers ---
 
       - alert: Server down
-        expr: last_over_time(up{job="server"}[1d]) unless up{job="server"}
+        expr: last_over_time(up{job="server"}[1d]) unless last_over_time(up{job="server"}[[ '[' ~ server_silence ~ ']' ]])
         for: 1m
         labels: { where: "{{ $labels.instance }}" }
 
@@ -39,6 +47,11 @@ groups:
         labels: { where: "{{ $labels.service }}", dashboard: "[[ grafana_dashboards.endpoints ]]" }
 
       # --- The monitoring itself ---
+
+      - alert: Live values missing
+        expr: (lab_live_senders or vector(0)) < scalar(count(last_over_time(up{job="server"}[[ '[' ~ server_silence ~ ']' ]])))
+        for: 5m
+        labels: { where: "Grafana Live", dashboard: "[[ grafana_dashboards.monitoring ]]" }
 
       - alert: Rules failing
         expr: increase(prometheus_rule_evaluation_failures_total[5m]) > 0

@@ -8,7 +8,10 @@
     "from": "now-1h",
     "to": "now"
   },
-  "refresh": "30s",
+  "refresh": "5s",
+  "timepicker": {
+    "hidden": true
+  },
   "timezone": "browser",
   "links": [
     {

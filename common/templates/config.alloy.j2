@@ -7,17 +7,7 @@
 
 // --- Metrics ---
 
-{% if server_kind != 'lab_host' %}
 prometheus.exporter.unix "server" { }
-{% else %}
-// The lab host also sends the description of its disks and network cards, which
-// lab-inventory writes.
-prometheus.exporter.unix "server" {
-	textfile {
-		directory = "{{ inventory_dir }}"
-	}
-}
-{% endif %}
 
 // Ceph's dashboards need "cluster".
 discovery.relabel "server" {
@@ -45,6 +35,39 @@ prometheus.scrape "server" {
 	forward_to      = [prometheus.remote_write.monitoring.receiver]
 }
 
+{% if server_kind == 'lab_host' %}
+// The lab host also sends the description of its disks and network cards, as often
+// as lab-inventory writes it.
+prometheus.exporter.unix "inventory" {
+	set_collectors = ["textfile"]
+
+	textfile {
+		directory = "{{ inventory_dir }}"
+	}
+}
+
+discovery.relabel "inventory" {
+	targets = prometheus.exporter.unix.inventory.targets
+
+	rule {
+		target_label = "job"
+		replacement  = "inventory"
+	}
+
+	rule {
+		target_label = "cluster"
+		replacement  = "{{ metrics_cluster }}"
+	}
+}
+
+prometheus.scrape "inventory" {
+	targets         = discovery.relabel.inventory.output
+	scrape_interval = "{{ inventory_seconds }}s"
+	scrape_timeout  = "{{ inventory_seconds }}s"
+	forward_to      = [prometheus.remote_write.monitoring.receiver]
+}
+
+{% endif %}
 {% macro push_access() %}
 
 		basic_auth {

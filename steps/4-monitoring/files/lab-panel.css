@@ -1,6 +1,7 @@
 /* The look of the plan of the lab: see lab-panel.js. Written by nexus-opc-lab. */
 
-.lab { position: relative; display: flex; flex-direction: column; gap: 8px; font-size: 12px; line-height: 1.35; }
+.lab { position: relative; font-size: 12px; line-height: 1.35; }
+.lab .plan { display: flex; flex-direction: column; gap: 8px; }
 .lab.dark { --text: #e6e7ea; --faint: #a9adb6; --box: #1b1d23; --line: #474b55; }
 .lab.light { --text: #1f2126; --faint: #5c616b; --box: #ffffff; --line: #c6c9cf; }
 .lab { color: var(--text); --wave: 3px; }
@@ -39,10 +40,38 @@
 .lab .tank, .lab .network { background: var(--box); }
 .lab .tank > div { position: relative; }
 .lab .tank .big { font-size: 20px; font-weight: 700; text-align: center; padding: 4px 0; }
-.lab .tank.disk { flex: 1 1 130px; max-width: 190px; }
 .lab .tank.pool { flex: 1 1 300px; }
 .lab .tank.wide { flex: 1 1 200px; }
 .lab .tank.wide .big { font-size: 30px; padding: 14px 0; }
+
+/* The disks, side by side: each takes an equal share of the width. */
+.lab .bay { flex: 1 0 100%; display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); gap: 12px 6px; padding-top: 3px; }
+.lab .nvme { --kind: #b07cf7; }
+.lab .ssd { --kind: #22c3dd; }
+.lab .hdd { --kind: #94a3b8; }
+.lab .slot { position: relative; --tile: color-mix(in srgb, var(--kind) 16%, var(--box)); }
+/* Its text follows its width: cqw is a hundredth of it. */
+.lab .drive {
+  container-type: inline-size; height: 100%; padding: 8px 7px 6px; white-space: nowrap;
+  border: 1px solid var(--kind); background: var(--tile);
+}
+.lab .drive > div { position: relative; }
+.lab .drive .title { font-size: clamp(10px, 16cqw, 14px); gap: 5px; }
+.lab .drive .sub { font-size: clamp(9px, 13cqw, 12px); }
+.lab .drive .big { font-size: clamp(12px, 20cqw, 18px); font-weight: 700; text-align: center; padding: 3px 0; }
+/* What kind of disk it is, on the frame, which stops behind the word. */
+.lab .slot .look {
+  position: absolute; top: -6px; left: 50%; transform: translateX(-50%); padding: 0 5px; pointer-events: none;
+  font-size: 10px; line-height: 13px; color: color-mix(in srgb, var(--kind) 60%, var(--text));
+  background: linear-gradient(var(--tile), var(--tile)) center / 100% 3px no-repeat;
+}
+.lab .drive .foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 8px; min-height: 1.35em; color: var(--text); }
+.lab .drive .soon-full { margin-right: auto; padding: 0 5px; border-radius: 3px; font-weight: 700; color: #1b1d23; background: #ff9830; }
+.lab .processor { flex: 1 1 200px; display: flex; flex-direction: column; background: var(--box); }
+.lab .processor .total { margin-left: auto; font-size: 18px; line-height: 1; }
+.lab .threads { flex: 1; display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); grid-auto-rows: minmax(24px, 1fr); gap: 3px; margin: 6px 0 4px; }
+.lab .thread { position: relative; overflow: hidden; border-radius: 2px; background: color-mix(in srgb, var(--line) 55%, transparent); }
+.lab .thread:hover { outline: 1px solid var(--text); }
 
 /* The liquid, with a wave that moves on its surface. */
 .lab .liquid { position: absolute; left: 0; right: 0; bottom: 0; min-height: 2px; background: rgba(61, 132, 214, 0.42); transition: height 1s; }
@@ -61,7 +90,7 @@
 .lab .vm { flex: 1 1 100px; background: color-mix(in srgb, var(--c) 18%, transparent); }
 .lab .gauges { display: flex; gap: 6px; margin-top: 6px; }
 .lab .gauge { flex: 1; position: relative; height: 46px; overflow: hidden; border: 1px solid var(--line); border-radius: 4px; background: var(--box); }
-.lab .gauge span:last-child { position: absolute; left: 0; right: 0; bottom: 2px; text-align: center; font-size: 10px; }
+.lab .gauge > span:last-child { position: absolute; left: 0; right: 0; bottom: 2px; text-align: center; font-size: 10px; }
 .lab .vm-disks { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
 .lab .vm-disk { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 4px; background: var(--box); padding: 2px 4px; text-align: center; }
 .lab .vm-disk span:last-child { position: relative; white-space: nowrap; font-size: 10px; }
@@ -82,8 +111,8 @@
 .lab .network { flex: 3 1 420px; }
 .lab .card { display: flex; align-items: center; gap: 10px; padding: 3px 8px; margin-top: 4px; border: 1px solid var(--line); border-radius: 4px; }
 .lab .card b { min-width: 60px; }
-.lab .card span { color: var(--faint); font-size: 11px; }
-.lab .card span.rate { margin-left: auto; color: var(--text); }
+.lab .card > span { color: var(--faint); font-size: 11px; }
+.lab .card > span.rate { margin-left: auto; color: var(--text); }
 .lab .card.s3 { opacity: 0.55; }
 
 .lab .menu {
@@ -95,6 +124,12 @@
 .lab .menu p { max-width: 300px; margin: 0; padding: 4px 14px; color: var(--faint); }
 .lab .menu a { display: block; padding: 4px 14px; color: #6e9fff; }
 .lab .menu a:hover { background: rgba(110, 159, 255, 0.15); }
+
+.lab .tip {
+  position: absolute; z-index: 11; padding: 4px 10px; border-radius: 5px; pointer-events: none; font-size: 13px; font-weight: 700; white-space: nowrap;
+  color: var(--text); background: var(--box); border: 1px solid var(--faint); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+.lab .tip[hidden] { display: none; }
 
 @media (max-width: 900px) {
   .lab .stack { flex-direction: column; }

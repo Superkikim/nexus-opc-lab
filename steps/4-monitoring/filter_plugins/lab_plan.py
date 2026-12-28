@@ -2,7 +2,8 @@
 
 It is a Business Text panel: this filter gives it the queries it needs, and the
 script that draws the plan from their results (files/lab-panel.js), with its
-style (files/lab-panel.css).
+style (files/lab-panel.css). The script also reads what changes fast from Grafana
+Live, by itself.
 """
 
 import json
@@ -12,6 +13,14 @@ PROMETHEUS = {"type": "prometheus", "uid": "prometheus"}
 LOKI = {"type": "loki", "uid": "loki"}
 
 FILES = Path(__file__).resolve().parent.parent / "files"
+
+
+def growth(metric):
+    """The slower of its paces over a long and a short time: what stopped growing
+    does not count."""
+    long, short = f"deriv({metric}[FULL_WINDOW])", f"deriv({metric}[FULL_RECENT])"
+    return f"{long} < {short} or {short}"
+
 
 OPENSTACK_PROBLEMS = (
     'count({__name__=~"openstack_(nova|neutron|cinder)_agent_state"} == 0'
@@ -23,13 +32,18 @@ OPENSTACK_PROBLEMS = (
 QUERIES = {
     # The layers whose step is done: see common's tasks/monitor.yml.
     "layers": "lab_layer_installed",
-    "up": 'up{job="server"}',
+    # A server that sends nothing any more is down: Prometheus alone would give its
+    # last value for 5 minutes.
+    "up": 'last_over_time(up{job="server"}[SILENCE])',
     "alerts": 'ALERTS{alertstate="firing"}',
-    # How many problems are looked for: all the rules but those of "layers".
-    "watched": 'sum(prometheus_rule_group_rules{rule_group!~".*;installed"})',
+    # How many problems are looked for: all the rules but those of "layers", and
+    # those that only prepare a value.
+    "watched": 'sum(prometheus_rule_group_rules{rule_group!~".*;(installed|recorded)"})',
     # What lab-inventory finds on the lab host.
     "inventory": '{__name__=~"lab_.+"}',
     "cpu": '100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[2m])))',
+    # Each thread of the lab host's processor, until its live values arrive.
+    "threads": '100 * (1 - irate(node_cpu_seconds_total{role="lab_host", mode="idle"}[1m]))',
     "cores": 'count(node_cpu_seconds_total{role="lab_host", mode="idle"})',
     "memory_total": "node_memory_MemTotal_bytes",
     "memory_free": "node_memory_MemAvailable_bytes",
@@ -55,6 +69,9 @@ QUERIES = {
     # A daemon's database, and the room it has on a slower disk besides it.
     "osd_db_used": "ceph_bluefs_db_used_bytes",
     "osd_db_slow": "ceph_bluefs_slow_total_bytes",
+    # How fast what is on the disks grows, in bytes per second.
+    "osd_growth": growth("ceph_osd_stat_bytes_used"),
+    "volume_growth": growth("lab_volume_used_bytes"),
     "pool_stored": "ceph_pool_stored * on (pool_id) group_left (name) ceph_pool_metadata",
     "pool_free": "ceph_pool_max_avail * on (pool_id) group_left (name) ceph_pool_metadata",
     "pve_cpus": "proxmox_vm_cpus",
@@ -68,9 +85,11 @@ QUERIES = {
     "openstack_state": f"2 * ({OPENSTACK_PROBLEMS}) or vector(0)",
     # What Prometheus reads itself, up or not. A server that stops sending is not
     # there: the plan knows how many there are. Kubernetes has its own nodes.
-    "sources_up": 'count(up{cluster!="kubernetes"} == 1)',
+    "sources_up": (
+        'count(up{cluster!="kubernetes", job!="server"} == 1 or last_over_time(up{job="server"}[SILENCE]) == 1)'
+    ),
     "sources_read": 'count(up{cluster!="kubernetes", job!="server"})',
-    "kubernetes": 'up{job="kubernetes"}',
+    "kubernetes": 'last_over_time(up{job="kubernetes"}[SILENCE])',
     "keycloak": 'up{job="keycloak"}',
     "probes": "probe_success",
     "monitoring_state": 'count(up{job!="server"} == 0) > bool 0 or vector(0)',
@@ -78,7 +97,7 @@ QUERIES = {
 
 LOG_QUERIES = {
     "log_hosts": 'count(count by (host) (count_over_time({host=~".+"}[1h])))',
-    "log_errors": 'sum(count_over_time({host=~".+", source!="kubernetes"} | detected_level=~"error|critical|fatal" [WINDOW]))',
+    "log_errors": 'sum(count_over_time({host=~".+", source!="kubernetes"} | detected_level=~"error|critical|fatal" [ERRORS_WINDOW]))',
 }
 
 
@@ -93,7 +112,8 @@ def target(name, expr, datasource):
 
 def lab_plan(vms, ceph_vms, controller_vm, compute_vm, monitoring_vm, web_pages, lab_host_address,
              dashboards, classes, vms_storage, lan_bridge, internal_bridge, internal_network,
-             floating_ips, errors_window, errors_warning, kubernetes_nodes):
+             floating_ips, errors_window, errors_warning, kubernetes_nodes, server_silence, live_stream,
+             live_seconds, full_window, full_recent, full_soon_hours):
     """The panel. vms are the virtual machines as OpenTofu created them."""
     first = [monitoring_vm, *ceph_vms, controller_vm, compute_vm]
     order = first + sorted(set(vms) - set(first))
@@ -110,10 +130,18 @@ def lab_plan(vms, ceph_vms, controller_vm, compute_vm, monitoring_vm, web_pages,
         "floating_ips": floating_ips,
         "kubernetes_nodes": kubernetes_nodes,
         "errors": {"window": errors_window, "warning": errors_warning},
+        "live": {"stream": live_stream, "seconds": live_seconds},
+        "full_soon": full_soon_hours * 3600,
         "styles": (FILES / "lab-panel.css").read_text(),
     }
     script = f"const CONFIG = {json.dumps(config)};\n" + (FILES / "lab-panel.js").read_text()
     empty = '<div class="lab"></div>'
+    windows = {"SILENCE": server_silence, "FULL_WINDOW": full_window, "FULL_RECENT": full_recent, "ERRORS_WINDOW": errors_window}
+
+    def filled(expr):
+        for name, value in windows.items():
+            expr = expr.replace(f"[{name}]", f"[{value}]")
+        return expr
 
     return {
         "id": 100,
@@ -124,8 +152,8 @@ def lab_plan(vms, ceph_vms, controller_vm, compute_vm, monitoring_vm, web_pages,
         "transparent": True,
         "gridPos": {"x": 0, "y": 0, "w": 24, "h": 30},
         "datasource": {"type": "datasource", "uid": "-- Mixed --"},
-        "targets": [target(name, expr, PROMETHEUS) for name, expr in QUERIES.items()]
-        + [target(name, expr.replace("WINDOW", errors_window), LOKI) for name, expr in LOG_QUERIES.items()],
+        "targets": [target(name, filled(expr), PROMETHEUS) for name, expr in QUERIES.items()]
+        + [target(name, filled(expr), LOKI) for name, expr in LOG_QUERIES.items()],
         "fieldConfig": {"defaults": {}, "overrides": []},
         "options": {
             # All the data at once, to one script.

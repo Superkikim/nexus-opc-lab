@@ -40,7 +40,7 @@ The first page is the **Lab** dashboard. If no dot on it is orange or red, every
 | **Monitoring** (folder) | This step | Which pages and APIs answer and when their certificates expire; how Prometheus, Loki and Grafana are doing |
 | *Drilldown > Logs* | This step | The logs of all the servers, in one place |
 
-The **Lab** dashboard is the plan of the lab, and nothing else: its boxes lead to the metrics, the problems and the errors.
+The **Lab** dashboard is the plan of the lab at this moment, and nothing else: it has no period to choose. Its boxes lead to the other dashboards, which show the past, and to the problems and the errors.
 
 ### The plan
 
@@ -50,6 +50,7 @@ The plan draws the lab as the layers of its architecture, from the hardware up t
 |---|---|
 | A dot | The state: green, fine; orange, a problem; red, down; grey, not used, or not installed yet |
 | A tank | How full it is: orange from 80 %, red from 90 % |
+| *full in 3 h* | At the pace of the last minutes, this disk will be full then. It only shows when that is less than a day away |
 | The errors in the logs | Counted over the last 5 minutes: their dot turns orange above 100 |
 
 The plan knows every layer from the start. A layer turns from grey to colour when its step ends. From then on, a layer that stops answering is red, not grey: its step leaves a mark in Prometheus, the metric `lab_layer_installed`.
@@ -62,13 +63,26 @@ The plan knows every layer from the start. A layer turns from grey to colour whe
 | Virtual machines | Each one, with its processor, its memory and one line for each of its disks: how full it is (for a journal, what Ceph has written on it), and its path on a click |
 | Proxmox VE | What is given to the virtual machines, their disks, the bridges |
 | Debian | The storage as Debian holds it, one line for each disk and each mirror, by path: partitions, mirror, filesystems. What Proxmox VE or a virtual machine takes is only named |
-| Bare metal | Every disk (space used, temperature of the NVMe SSDs, activity), the processor, the memory, and every network card |
+| Bare metal | Every disk (its kind, the space used, its activity), the processor with one gauge for each thread, the memory, and every network card |
 
 Click a layer or a box: a menu opens, to manage it in its web interface, or to open its dashboards and logs. On the side, **Keycloak** and **Pages and APIs** say whether single sign-on and the lab's pages answer. The web interfaces open on the lab host's address, and each asks you to sign in. You can find more in the [“Access” section of Security](../../docs/security.md#access).
 
+Point at a disk to see its temperature, when it gives one, and at a gauge of the processor to see which thread it is.
+
 The plan takes the height it needs: only the page scrolls.
 
-Disks and network cards are not written down anywhere: a collector on the lab host, [`lab-inventory`](files/lab-inventory), finds them every 30 seconds. A lab host with 20 disks shows 20 disks.
+Everything on it follows the lab, each thing at its own pace:
+
+| What | How soon it shows |
+|---|---|
+| The processor of each server and each thread of the lab host, the memory, the activity of the lab host's disks and network cards | Every second |
+| How full the lab host's disks are | Every 5 seconds |
+| A server that stops | After 45 seconds |
+| The rest | Within 15 to 30 seconds |
+
+Kubernetes' nodes are among the rest: they are instances, and cannot reach Grafana.
+
+Disks and network cards are not written down anywhere: a collector on the lab host, [`lab-inventory`](files/lab-inventory), finds them. A lab host with 20 disks shows 20 disks, 12 on a line.
 
 The lab uses one network card. Another one shows in grey, as not used. A card becomes used once it is part of a bridge (which connects virtual machines to it) or of a bond (which joins it to another card), or once it has an address. It is then green, or red if its cable is out.
 
@@ -88,11 +102,28 @@ Everything runs in containers, in the `monitoring` virtual machine:
 
 1. Ansible installs them, and creates Grafana's client in Keycloak, for single sign-on.
 2. It installs an *agent*, Alloy, on every server: a small program that sends the server's metrics and logs.
-3. Proxmox VE sends its own metrics. Prometheus collects those of Keycloak and of the monitoring itself.
-4. Another container, the Blackbox exporter, asks every page and API whether it answers.
-5. Ceph, OpenStack and Kubernetes add theirs at the end of their own steps.
+3. It installs a second one, Telegraf, on the same servers. It sends what changes fast: see below.
+4. Proxmox VE sends its own metrics. Prometheus collects those of Keycloak and of the monitoring itself.
+5. Another container, the Blackbox exporter, asks every page and API whether it answers.
+6. Ceph, OpenStack and Kubernetes add theirs at the end of their own steps.
 
 Prometheus and Loki have no password: they accept data only from the lab host and the virtual machines, not from OpenStack's instances.
+
+### What changes fast
+
+A metric in Prometheus is like a photograph, taken every 15 seconds and kept. What changes every second takes another way, closer to a phone call: nothing is kept, and only those who listen hear it.
+
+1. Telegraf reads the processor, the memory, and the activity of the lab host's disks and network cards, every second.
+2. It sends them to Grafana, with an account that serves only for this, `live`.
+3. **Grafana Live**, a part of Grafana, passes them on at once to each browser that shows the plan.
+
+The state of the servers, the problems and the past do not depend on it: they come from Prometheus. If the live values stop, the plan shows those of Prometheus instead, and the problem **Live values missing** appears after 5 minutes.
+
+To see what Telegraf says on a server:
+
+```sh
+ssh -F deploy_data/lab/ssh/config compute sudo journalctl -u telegraf -n 20
+```
 
 ### Each step brings its own monitoring
 

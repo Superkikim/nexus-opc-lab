@@ -1,0 +1,55 @@
+# The account with which the servers send their live values to Grafana. It is
+# Grafana's own, not of single sign-on: programs use it, and it can do little else.
+#
+# Variables:
+#   grafana_password  password of Grafana's administrator
+#   live_password     password of this account
+
+- name: Prepare the account of the live values
+  vars:
+    grafana_api: "https://localhost:{{ grafana_port }}/api"
+  module_defaults:
+    ansible.builtin.uri:
+      # Its certificate is for the lab's address.
+      validate_certs: false
+      url_username: "{{ admin_user }}"
+      url_password: "{{ grafana_password }}"
+      force_basic_auth: true
+      body_format: json
+  block:
+    - name: Look for the account of the live values
+      ansible.builtin.uri:
+        url: "{{ grafana_api }}/users/lookup?loginOrEmail={{ live_user }}"
+        status_code: [200, 404]
+      register: live_account
+      no_log: true
+
+    - name: Create the account of the live values
+      ansible.builtin.uri:
+        url: "{{ grafana_api }}/admin/users"
+        method: POST
+        body: { name: Live values, login: "{{ live_user }}", password: "{{ live_password }}" }
+      when: live_account.status == 404
+      register: live_account_created
+      changed_when: true
+      no_log: true
+
+    - name: Give the account of the live values its password
+      ansible.builtin.uri:
+        url: "{{ grafana_api }}/admin/users/{{ live_account.json.id }}/password"
+        method: PUT
+        body: { password: "{{ live_password }}" }
+      when: live_account.status == 200
+      no_log: true
+
+    - name: Give the account of the live values its role
+      ansible.builtin.uri:
+        url: "{{ grafana_api }}/org/users/{{ live_account.json.id if live_account.status == 200 else live_account_created.json.id }}"
+        method: PATCH
+        body: { role: "{{ live_role }}" }
+      no_log: true
+  # The tasks above hide everything, their error too.
+  rescue:
+    - name: Say why Grafana refused the account of the live values
+      ansible.builtin.fail:
+        msg: "Grafana, \"{{ ansible_failed_task.name }}\": {{ (ansible_failed_result.msg | default('no error given')) | replace(live_password, '***') | replace(grafana_password, '***') }}"

@@ -294,6 +294,14 @@ Monitoring cannot know what is not there yet. So each step brings what there is 
 
 **The price:** what concerns monitoring is in several places. You can find how the parts fit together in the [“Each step brings its own monitoring” section of Monitoring](../steps/4-monitoring/README.md#each-step-brings-its-own-monitoring).
 
+### Why two ways to send the metrics?
+
+Prometheus reads each metric every 15 seconds, and the page asks for it after that. This is right for a state, a problem or a curve. It is too slow to watch a thread at 100 %, or a memory that does not empty: you act, and want to see the effect at once.
+
+Reading everything every second would make Prometheus store 15 times more, to show one moment. So the few values that change fast go straight to the browser, through Grafana Live, and nothing stores them. Prometheus keeps the rest, and stays the only one that says what is up or down.
+
+**The price:** each server runs a second agent, Telegraf, as Alloy cannot send to Grafana Live. It takes about 40 MB of memory of its own, 130 MB more for its program, which the system can take back, and 330 MB of disk.
+
 ### Why draw the lab with a plugin?
 
 The first page of Grafana is a plan of the whole lab, with the state of each part. Every lab host has other disks and other network cards, and Grafana's own drawing tool only places fixed boxes. The plugin draws what the lab host really has.

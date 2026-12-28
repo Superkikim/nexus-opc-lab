@@ -50,6 +50,7 @@ kubernetes_client_secret: fixture-12
 kubernetes_openstack_password: fixture-13
 push_password: fixture-14
 grafana_metrics_password: fixture-15
+live_password: fixture-16
 
 # The step that makes each of the files below that is not there from the start: a
 # template of a step before it is rendered without the file. Likewise for the

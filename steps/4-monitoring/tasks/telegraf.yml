@@ -1,0 +1,72 @@
+# Telegraf, which sends what changes fast on a server to Grafana Live. See
+# templates/telegraf.conf.j2.
+#
+# Variables:
+#   grafana_certificate  Grafana's certificate
+#   live_password        password of the account of the live values
+
+- name: Install Telegraf
+  ansible.builtin.include_tasks: "{{ common }}/tasks/package.yml"
+  vars:
+    package_name: telegraf
+    package_version: "{{ telegraf_package }}"
+    package_url: https://dl.influxdata.com/telegraf/releases/telegraf_{{ telegraf_package }}_amd64.deb
+    package_sha256: "{{ telegraf_sha256 }}"
+    package_file: "{{ telegraf_file }}"
+
+- name: Configure Telegraf
+  ansible.builtin.copy:
+    dest: "{{ item.dest }}"
+    content: "{{ item.content }}"
+    mode: "0644"
+  loop:
+    - { dest: "{{ telegraf_ca }}", content: "{{ grafana_certificate }}" }
+    - { dest: "{{ telegraf_dir }}/telegraf.conf", content: "{{ lookup('template', 'telegraf.conf.j2') }}" }
+  loop_control:
+    label: "{{ item.dest }}"
+  register: telegraf_configuration
+
+- name: Give Telegraf its password
+  ansible.builtin.copy:
+    dest: /etc/default/telegraf
+    content: "LIVE_PASSWORD={{ live_password }}\n"
+    owner: root
+    mode: "0600"
+  register: telegraf_access
+  no_log: true
+
+- name: Start Telegraf
+  ansible.builtin.systemd_service:
+    name: telegraf
+    state: "{{ 'restarted' if telegraf_configuration is changed or telegraf_access is changed else 'started' }}"
+    enabled: true
+    daemon_reload: true
+
+- name: Wait until its live values are accepted
+  ansible.builtin.shell: "{{ watch }}"
+  args:
+    executable: /bin/bash
+  changed_when: false
+  vars:
+    watch_what: "Live values of {{ inventory_hostname }}"
+    telegraf_journal: journalctl -u telegraf --no-pager -o cat
+    watch_stages:
+      - name: Telegraf runs
+        check: |
+          systemctl is-active telegraf
+        diagnose: |
+          systemctl status --no-pager telegraf
+          {{ telegraf_journal }} -n 30
+      # It says each time that Grafana refuses or does not answer.
+      - name: Grafana accepts what it sends
+        check: |
+          since=$(date -d "$(systemctl show -P ActiveEnterTimestamp telegraf)" +%s)
+          [ $(($(date +%s) - since)) -ge {{ 5 * live_seconds }} ] || { echo "just started"; return 1; }
+          error=$({{ telegraf_journal }} --since "-{{ 5 * live_seconds }}s" | grep ' E! ' | tail -n 1)
+          echo "${error:-no error}"
+          [ -z "$error" ]
+        diagnose: |
+          {{ telegraf_journal }} -n 30
+          curl -s --cacert {{ telegraf_ca }} --max-time 10 -o /dev/null -w 'Grafana answers HTTP %{http_code}\n' https://{{ vms[monitoring_vm].address }}:{{ grafana_port }}/api/health
+    watch_stall: 90
+    watch_limit: 300
