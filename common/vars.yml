@@ -35,6 +35,8 @@ ceph_mgrs: "{{ ceph_vms[:2] }}"
 ceph_classes:
   fast: { disks: ssd, copies: 2 }
   standard: { disks: hdd, copies: 3 }
+# The class of what does not choose one, and of what is not a volume.
+default_class: standard
 
 # The lab turns on in this order, and off in the reverse one: each group needs
 # those above it. See docs/power.md.
@@ -214,6 +216,8 @@ kubernetes_nodes:
 # lab and the problems lead to them. Each one comes with the step of its layer.
 # Those of Ceph are its own.
 grafana_dashboards:
+  lab: lab
+  vms: lab-vms
   ceph_cluster: dn13KBeTv
   ceph_host: rtOg0AiWz
   ceph_disks: lo02I1Aiz

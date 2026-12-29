@@ -45,3 +45,7 @@ sso_stages:
       [ "$code" = 200 ]
     diagnose: |
       curl -s --max-time 10 {{ sso_ca }} -i {{ sso_document }} | head -n 30
+
+# Failed logins in 5 minutes, in a realm, from which it is a problem: a password
+# tried again and again, or a service badly set.
+failed_logins_warning: 20

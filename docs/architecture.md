@@ -50,6 +50,20 @@ An example: an application on Kubernetes needs a disk for its data.
 
 The application only knows that it has a disk. If one of these hard disks fails, it does not notice.
 
+## In a real cloud
+
+Here, one computer plays a whole server room: Proxmox VE makes the machines that a real cloud would buy. This is what each part of the lab would be there:
+
+| In the lab | In a real cloud |
+|---|---|
+| `ceph1` to `ceph5` | Physical servers, each with its disks |
+| `compute` | Physical servers, often many |
+| `controller` | Physical servers, usually three, so that one can fail |
+| `monitoring` and `identity` | Often virtual machines, on a small platform of their own |
+| Kubernetes' nodes | Instances of OpenStack, as here. Sometimes physical servers, for speed |
+
+So Proxmox VE is not a layer of the cloud itself: it stands in for the hardware. The Lab dashboard groups the virtual machines that would be physical servers.
+
 ## Hardware
 
 The lab host is dedicated to the lab. You can find its requirements in the [“The lab host” section of Getting started](getting-started.md#the-lab-host). This is what the lab does with it:

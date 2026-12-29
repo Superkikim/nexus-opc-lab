@@ -1,9 +1,10 @@
-"""The plan of the lab: the first panel of the "Lab" dashboard, in Grafana.
+"""The two pages of the lab in Grafana: the plan of the "Lab" dashboard, and the
+virtual machines in detail.
 
-It is a Business Text panel: this filter gives it the queries it needs, and the
-script that draws the plan from their results (files/lab-panel.js), with its
-style (files/lab-panel.css). The script also reads what changes fast from Grafana
-Live, by itself.
+Each is a Business Text panel: these filters give it the queries it needs, and
+the script that draws the page from their results (files/lab-panel.js or
+files/vms-panel.js, after files/panel-common.js), with its style. The plan also
+reads what changes fast from Grafana Live, by itself.
 """
 
 import json
@@ -20,6 +21,14 @@ def growth(metric):
     does not count."""
     long, short = f"deriv({metric}[FULL_WINDOW])", f"deriv({metric}[FULL_RECENT])"
     return f"{long} < {short} or {short}"
+
+
+def logins(error, window):
+    """The logins of a period. increase() misses the value a counter is born with: one
+    that did not exist at the start of the period adds its first."""
+    counter = f'keycloak_user_events_total{{job="keycloak", realm="SSO_REALM", event="login", error{error}}}'
+    return (f"(sum(increase({counter}[{window}])) or vector(0))"
+            f" + (sum(min_over_time({counter}[{window}]) unless {counter} offset {window}) or vector(0))")
 
 
 OPENSTACK_PROBLEMS = (
@@ -91,6 +100,10 @@ QUERIES = {
     "sources_read": 'count(up{cluster!="kubernetes", job!="server"})',
     "kubernetes": 'last_over_time(up{job="kubernetes"}[SILENCE])',
     "keycloak": 'up{job="keycloak"}',
+    # Who signed in to the lab's realm, and who failed to.
+    "logins": logins('=""', "24h"),
+    "login_failures": logins('!=""', "24h"),
+    "login_failures_now": logins('!=""', "5m"),
     "probes": "probe_success",
     "monitoring_state": 'count(up{job!="server"} == 0) > bool 0 or vector(0)',
 }
@@ -101,59 +114,90 @@ LOG_QUERIES = {
 }
 
 
-def target(name, expr, datasource):
+# What only the page of the virtual machines reads: what Proxmox VE sees of any of
+# them, with or without an agent inside.
+VMS_QUERIES = {
+    "pve_cpu": "proxmox_vm_cpu",
+    "pve_mem": "proxmox_vm_mem",
+    "pve_uptime": "proxmox_vm_uptime",
+}
+VMS_PAGE = (
+    "up", "alerts", "inventory", "cpu", "cores", "memory_total", "memory_free", "osd_meta", "osd_used",
+    "osd_total", "osd_db_used", "osd_db_slow", "pve_cpus", "pve_memory", *VMS_QUERIES,
+)
+# Read over the period of the dashboard, for their curves.
+HISTORY = ("cpu", "memory_total", "memory_free", "pve_cpu", "pve_mem")
+
+
+def target(name, expr, datasource, history=False):
     query = {"refId": name, "datasource": datasource, "expr": expr}
     if datasource == LOKI:
         query["queryType"] = "instant"
+    elif history:
+        query.update(instant=False, range=True, interval="15s")
     else:
         query["instant"] = True
     return query
 
 
-def lab_plan(vms, ceph_vms, controller_vm, compute_vm, monitoring_vm, web_pages, lab_host_address,
-             dashboards, classes, vms_storage, lan_bridge, internal_bridge, internal_network,
-             floating_ips, errors_window, errors_warning, kubernetes_nodes, server_silence, live_stream,
-             live_seconds, full_window, full_recent, full_soon_hours):
-    """The panel. vms are the virtual machines as OpenTofu created them."""
-    first = [monitoring_vm, *ceph_vms, controller_vm, compute_vm]
+def config(vms, settings, style):
+    """What a script is given: CONFIG, above it and panel-common.js."""
+    first = [settings["monitoring_vm"], *settings["ceph_vms"], settings["controller_vm"], settings["compute_vm"]]
     order = first + sorted(set(vms) - set(first))
-    config = {
+    nodes = settings["kubernetes_nodes"]
+    return {
         "vms": {name: {"id": vms[name]["id"]} for name in order},
-        "ceph_vms": ceph_vms,
-        "pages": {page["id"]: f"https://{lab_host_address}:{page['lan_port']}{page.get('path', '')}" for page in web_pages},
-        "dashboards": dashboards,
-        "classes": classes,
-        "vms_storage": vms_storage,
-        "lan_bridge": lan_bridge,
-        "internal_bridge": internal_bridge,
-        "internal_network": internal_network,
-        "floating_ips": floating_ips,
-        "kubernetes_nodes": kubernetes_nodes,
-        "errors": {"window": errors_window, "warning": errors_warning},
-        "live": {"stream": live_stream, "seconds": live_seconds},
-        "full_soon": full_soon_hours * 3600,
-        "styles": (FILES / "lab-panel.css").read_text(),
+        "ceph_vms": settings["ceph_vms"],
+        # What each virtual machine that is not one of Ceph's is there for.
+        "roles": {role: settings[f"{role}_vm"] for role in ("monitoring", "identity", "controller", "compute")},
+        "pages": {page["id"]: f"https://{settings['lab_host_address']}:{page['lan_port']}{page.get('path', '')}"
+                  for page in settings["web_pages"]},
+        "dashboards": settings["dashboards"],
+        "classes": settings["classes"],
+        "default_class": settings["default_class"],
+        "vms_storage": settings["vms_storage"],
+        "lan_bridge": settings["lan_bridge"],
+        "internal_bridge": settings["internal_bridge"],
+        "internal_network": settings["internal_network"],
+        "floating_ips": int(settings["floating_ips"]),
+        "kubernetes_nodes": list(nodes),
+        "kubernetes_control": sum(node["role"] == "control" for node in nodes.values()),
+        "errors": {"window": settings["errors_window"], "warning": int(settings["errors_warning"])},
+        "failed_logins_warning": int(settings["failed_logins_warning"]),
+        "live": {"stream": settings["live_stream"], "seconds": int(settings["live_seconds"])},
+        "full_soon": int(settings["full_soon_hours"]) * 3600,
+        "styles": (FILES / style).read_text(),
     }
-    script = f"const CONFIG = {json.dumps(config)};\n" + (FILES / "lab-panel.js").read_text()
-    empty = '<div class="lab"></div>'
-    windows = {"SILENCE": server_silence, "FULL_WINDOW": full_window, "FULL_RECENT": full_recent, "ERRORS_WINDOW": errors_window}
 
-    def filled(expr):
-        for name, value in windows.items():
-            expr = expr.replace(f"[{name}]", f"[{value}]")
-        return expr
 
+def filled(expr, settings):
+    values = {
+        "SILENCE": settings["server_silence"], "FULL_WINDOW": settings["full_window"],
+        "FULL_RECENT": settings["full_recent"], "ERRORS_WINDOW": settings["errors_window"],
+    }
+    for name, value in values.items():
+        expr = expr.replace(f"[{name}]", f"[{value}]")
+    return expr.replace("SSO_REALM", settings["sso_realm"])
+
+
+def panel(vms, settings, page, style, element, targets):
+    """A Business Text panel: its script, after CONFIG and what the pages share."""
+    script = "\n".join([
+        f"const CONFIG = {json.dumps(config(vms, settings, style))};",
+        (FILES / "panel-common.js").read_text(),
+        (FILES / page).read_text(),
+    ])
+    empty = f'<div class="{element}"></div>'
     return {
         "id": 100,
         "type": "marcusolsson-dynamictext-panel",
-        # No frame nor title around the plan. The script gives the panel its
+        # No frame nor title around the page. The script gives the panel its
         # height: h only serves until it has run.
         "title": "",
         "transparent": True,
         "gridPos": {"x": 0, "y": 0, "w": 24, "h": 30},
         "datasource": {"type": "datasource", "uid": "-- Mixed --"},
-        "targets": [target(name, filled(expr), PROMETHEUS) for name, expr in QUERIES.items()]
-        + [target(name, filled(expr), LOKI) for name, expr in LOG_QUERIES.items()],
+        "targets": targets,
         "fieldConfig": {"defaults": {}, "overrides": []},
         "options": {
             # All the data at once, to one script.
@@ -173,6 +217,20 @@ def lab_plan(vms, ceph_vms, controller_vm, compute_vm, monitoring_vm, web_pages,
     }
 
 
+def lab_plan(vms, settings):
+    """The plan of the lab. vms are the virtual machines as OpenTofu created them."""
+    targets = [target(name, filled(expr, settings), PROMETHEUS) for name, expr in QUERIES.items()]
+    targets += [target(name, filled(expr, settings), LOKI) for name, expr in LOG_QUERIES.items()]
+    return panel(vms, settings, "lab-panel.js", "lab-panel.css", "lab", targets)
+
+
+def lab_vms(vms, settings):
+    """The page of the virtual machines, each with its recent history."""
+    targets = [target(name, filled(QUERIES.get(name) or VMS_QUERIES[name], settings), PROMETHEUS,
+                      history=name in HISTORY) for name in VMS_PAGE]
+    return panel(vms, settings, "vms-panel.js", "vms-panel.css", "vms", targets)
+
+
 class FilterModule:
     def filters(self):
-        return {"lab_plan": lab_plan}
+        return {"lab_plan": lab_plan, "lab_vms": lab_vms}

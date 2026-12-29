@@ -177,20 +177,44 @@
 
     # --- The dashboards ----------------------------------------------------
 
-    - name: Install the dashboard of the lab
+    - name: Install the dashboards of the lab
       vars:
-        plan: >-
-          {{ vms | lab_plan(ceph_vms, controller_vm, compute_vm, monitoring_vm, web_pages, lab_host_address,
-          grafana_dashboards | combine({'server': servers_dashboard.uid}), ceph_classes, vms_storage, lan_bridge,
-          internal_bridge, internal_network, floating_count | int, log_errors_window, log_errors_warning | int,
-          kubernetes_nodes | list, server_silence, live_stream, live_seconds | int, full_window,
-          full_recent, full_soon_hours | int) }}
+        settings:
+          monitoring_vm: "{{ monitoring_vm }}"
+          identity_vm: "{{ identity_vm }}"
+          controller_vm: "{{ controller_vm }}"
+          compute_vm: "{{ compute_vm }}"
+          ceph_vms: "{{ ceph_vms }}"
+          web_pages: "{{ web_pages }}"
+          lab_host_address: "{{ lab_host_address }}"
+          dashboards: "{{ grafana_dashboards | combine({'server': servers_dashboard.uid}) }}"
+          classes: "{{ ceph_classes }}"
+          default_class: "{{ default_class }}"
+          vms_storage: "{{ vms_storage }}"
+          lan_bridge: "{{ lan_bridge }}"
+          internal_bridge: "{{ internal_bridge }}"
+          internal_network: "{{ internal_network }}"
+          floating_ips: "{{ floating_count }}"
+          kubernetes_nodes: "{{ kubernetes_nodes }}"
+          errors_window: "{{ log_errors_window }}"
+          errors_warning: "{{ log_errors_warning }}"
+          sso_realm: "{{ sso_realm }}"
+          failed_logins_warning: "{{ failed_logins_warning }}"
+          server_silence: "{{ server_silence }}"
+          live_stream: "{{ live_stream }}"
+          live_seconds: "{{ live_seconds }}"
+          full_window: "{{ full_window }}"
+          full_recent: "{{ full_recent }}"
+          full_soon_hours: "{{ full_soon_hours }}"
+        plan: "{{ vms | lab_plan(settings) }}"
+        machines: "{{ vms | lab_vms(settings) }}"
       ansible.builtin.template:
-        src: lab.json
-        dest: "{{ dashboards_dir }}/lab.json"
+        src: "{{ item }}.json"
+        dest: "{{ dashboards_dir }}/{{ item }}.json"
         variable_start_string: "[["
         variable_end_string: "]]"
         mode: "0644"
+      loop: [lab, lab-vms]
 
     # https://grafana.com/grafana/dashboards/1860
     - name: Install the dashboard of the servers
@@ -289,8 +313,8 @@
 
     # --- The description of the lab host ------------------------------------
 
-    # For the plan of the lab: every disk, volume and network card it finds.
-    - name: Describe the disks and network cards of the lab host
+    # For the plan of the lab: every disk, volume, network card and memory module it finds.
+    - name: Describe the hardware of the lab host
       when: inventory_hostname not in vms
       block:
         - name: Create the folder of the description
@@ -298,6 +322,17 @@
             path: "{{ inventory_dir }}"
             state: directory
             mode: "0755"
+
+        # It reads the firmware's description of the memory modules.
+        - name: Install dmidecode
+          ansible.builtin.apt:
+            name: dmidecode
+            state: present
+            update_cache: true
+          register: dmidecode
+          until: dmidecode is succeeded
+          retries: "{{ download_retries }}"
+          delay: "{{ download_pause }}"
 
         - name: Install the collector
           ansible.builtin.copy:
@@ -312,7 +347,7 @@
             content: |
               # Written by nexus-opc-lab.
               [Unit]
-              Description=Describe the disks and network cards, for the plan of the lab
+              Description=Describe the hardware, for the plan of the lab
               # It reads /etc/pve, which this service provides.
               After=pve-cluster.service
 

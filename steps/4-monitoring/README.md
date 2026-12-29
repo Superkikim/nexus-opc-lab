@@ -32,6 +32,7 @@ The first page is the **Lab** dashboard. If no dot on it is orange or red, every
 | In Grafana | Comes with | What it shows |
 |---|---|---|
 | **Lab** | This step | How the whole lab is doing: see below |
+| **Virtual machines** | This step | Every virtual machine in detail: see below |
 | **Node Exporter Full** | This step | Everything about one server: the community's [Node Exporter Full](https://grafana.com/grafana/dashboards/1860) dashboard |
 | **Ceph** (folder) | [Step 5](../5-ceph/README.md) | Ceph's own dashboards, with one of their bugs corrected: you can find it in the [Red Hat bug report 2380071](https://bugzilla.redhat.com/show_bug.cgi?id=2380071) |
 | **OpenStack** (folder) | [Step 6](../6-openstack/README.md) | Instances, the hypervisor's capacity, volumes, networks, floating IPs, images and agents; then its database (MariaDB) and its queue (RabbitMQ) |
@@ -40,34 +41,42 @@ The first page is the **Lab** dashboard. If no dot on it is orange or red, every
 | **Monitoring** (folder) | This step | Which pages and APIs answer and when their certificates expire; how Prometheus, Loki and Grafana are doing |
 | *Drilldown > Logs* | This step | The logs of all the servers, in one place |
 
-The **Lab** dashboard is the plan of the lab at this moment, and nothing else: it has no period to choose. Its boxes lead to the other dashboards, which show the past, and to the problems and the errors.
+The **Lab** dashboard is the plan of the lab at this moment, and nothing else: it has no period to choose. It shows what `./deploy` creates, and leads to the other dashboards, which show the past, the details and anything else.
 
 ### The plan
 
-The plan draws the lab as the layers of its architecture, from the hardware up to Kubernetes, with monitoring on the side. You can find these layers in the [“Layers” section of Architecture](../../docs/architecture.md#layers). To read the plan:
+The plan draws the lab, with monitoring on the side:
+
+| Row | What it shows |
+|---|---|
+| The services | Ceph: its health, and how full each storage class is. OpenStack: instances, processors and memory given, volumes, floating IPs, images. Kubernetes: how many nodes, each of them under the pointer. Identity: Keycloak, with the logins and the failed ones of the last 24 hours |
+| Virtual machines | One box for each, with a standing level for its processor (**C**), its memory (**R**) and each of its disks. The letter of a disk, and its colour, say what kind of disk of the lab host holds it: **N** for NVMe, **S** for SSD, **H** for hard disk |
+| Proxmox VE | The processors and memory given to the virtual machines, how full their disks' storage is, and the two bridges |
+| Lab host | Every disk (its kind, the space used, its activity), with what is on the disks of the mirror drawn above them; the processor with one gauge for each thread; the memory, with its modules; and every network card |
+
+The virtual machines are in two groups. Those on the left would be physical servers in a real cloud: you can find why in the [“In a real cloud” section of Architecture](../../docs/architecture.md#in-a-real-cloud).
+
+To read it:
 
 | Sign | Meaning |
 |---|---|
 | A dot | The state: green, fine; orange, a problem; red, down; grey, not used, or not installed yet |
-| A tank | How full it is: orange from 80 %, red from 90 % |
+| A tank or a level | How full it is: orange from 80 %, red from 90 % |
 | *full in 3 h* | At the pace of the last minutes, this disk will be full then. It only shows when that is less than a day away |
 | The errors in the logs | Counted over the last 5 minutes: their dot turns orange above 100 |
 
-The plan knows every layer from the start. A layer turns from grey to colour when its step ends. From then on, a layer that stops answering is red, not grey: its step leaves a mark in Prometheus, the metric `lab_layer_installed`.
+The plan knows every part from the start. A service turns from grey to colour when its step ends. From then on, one that stops answering is red, not grey: its step leaves a mark in Prometheus, the metric `lab_layer_installed`.
 
-| Layer | What it shows |
+To use it:
+
+| Gesture | What it does |
 |---|---|
-| Kubernetes | Each node: its state, processor and memory |
-| OpenStack | Instances, processors and memory used, volumes, floating IPs, images |
-| Ceph storage | Its health, its daemons (the programs that run it), and how full each storage class is |
-| Virtual machines | Each one, with its processor, its memory and one line for each of its disks: how full it is (for a journal, what Ceph has written on it), and its path on a click |
-| Proxmox VE | What is given to the virtual machines, their disks, the bridges |
-| Debian | The storage as Debian holds it, one line for each disk and each mirror, by path: partitions, mirror, filesystems. What Proxmox VE or a virtual machine takes is only named |
-| Bare metal | Every disk (its kind, the space used, its activity), the processor with one gauge for each thread, the memory, and every network card |
+| Point at something | Shows its details, and lights what it is linked to: what it rests on, and what runs on it |
+| Click | Keeps that light while the pointer moves elsewhere. A click on anything lit releases it |
+| Right-click | Opens its menu: its web interface, its dashboards, its logs. It closes when the pointer leaves it |
+| The switch, top left | Turns the lighting off or on, for this browser |
 
-Click a layer or a box: a menu opens, to manage it in its web interface, or to open its dashboards and logs. On the side, **Keycloak** and **Pages and APIs** say whether single sign-on and the lab's pages answer. The web interfaces open on the lab host's address, and each asks you to sign in. You can find more in the [“Access” section of Security](../../docs/security.md#access).
-
-Point at a disk to see its temperature, when it gives one, and at a gauge of the processor to see which thread it is.
+The web interfaces open on the lab host's address, and each asks you to sign in. You can find more in the [“Access” section of Security](../../docs/security.md#access).
 
 The plan takes the height it needs: only the page scrolls.
 
@@ -82,11 +91,17 @@ Everything on it follows the lab, each thing at its own pace:
 
 Kubernetes' nodes are among the rest: they are instances, and cannot reach Grafana.
 
-Disks and network cards are not written down anywhere: a collector on the lab host, [`lab-inventory`](files/lab-inventory), finds them. A lab host with 20 disks shows 20 disks, 12 on a line.
+Disks, network cards and memory modules are not written down anywhere: a collector on the lab host, [`lab-inventory`](files/lab-inventory), finds them. A lab host with 20 disks shows 20 disks, 12 on a line.
 
 The lab uses one network card. Another one shows in grey, as not used. A card becomes used once it is part of a bridge (which connects virtual machines to it) or of a bond (which joins it to another card), or once it has an address. It is then green, or red if its cable is out.
 
-The plan is drawn by [`lab-panel.js`](files/lab-panel.js), in Grafana's [Business Text](https://grafana.com/grafana/plugins/marcusolsson-dynamictext-panel/) plugin, which `./deploy` installs. Grafana's own panels cannot draw it.
+### The virtual machines
+
+The **Virtual machines** dashboard shows every virtual machine that Proxmox VE runs, five in a row: those of `./deploy` first, then any other. Each card has the curves of its processor and memory, on a scale from 0 to 100 % so that they compare, over the period chosen at the top right (the last hour, at first). Point at a curve to read a value. Then come its disks, how full they are, and links to Proxmox VE, its metrics and its logs. A virtual machine that `./deploy` did not create has no agent inside: it shows what Proxmox VE sees of it.
+
+The plan leads there from **+N other VMs**, under *Virtual machines*, when there are some, and from that title's menu.
+
+Both pages are drawn by [`lab-panel.js`](files/lab-panel.js) and [`vms-panel.js`](files/vms-panel.js), with what they share in [`panel-common.js`](files/panel-common.js), in Grafana's [Business Text](https://grafana.com/grafana/plugins/marcusolsson-dynamictext-panel/) plugin, which `./deploy` installs. Grafana's own panels cannot draw it.
 
 Metrics are kept for 30 days, up to 10 GB. Logs are kept for two weeks.
 
@@ -149,7 +164,7 @@ ssh -F deploy_data/lab/ssh/config monitoring sudo lab-sources list
 
 ### Problems
 
-Problems are shown, not sent: the lab sends no mail. They cover the servers, Ceph, OpenStack and its database and queue, Kubernetes, single sign-on, the pages and APIs (with their certificates, 14 days before they expire) and the monitoring itself. The problems of a layer come with its step: nothing is reported because a later step is not done. **Problems**, on the Lab dashboard, counts them: click it to see each one, with a link to where to look.
+Problems are shown, not sent: the lab sends no mail. They cover the servers, Ceph, OpenStack and its database and queue, Kubernetes, single sign-on, the pages and APIs (with their certificates, 14 days before they expire) and the monitoring itself. The problems of a layer come with its step: nothing is reported because a later step is not done. **Problems**, on the Lab dashboard, counts them: right-click it to see each one, with a link to where to look.
 
 ---
 

@@ -1,24 +1,33 @@
 /* The look of the plan of the lab: see lab-panel.js. Written by nexus-opc-lab. */
 
-.lab { position: relative; font-size: 12px; line-height: 1.35; }
-.lab .plan { display: flex; flex-direction: column; gap: 8px; }
+.lab { position: relative; font-size: 12px; line-height: 1.35; color: var(--text); --wave: 3px; }
 .lab.dark { --text: #e6e7ea; --faint: #a9adb6; --box: #1b1d23; --line: #474b55; }
 .lab.light { --text: #1f2126; --faint: #5c616b; --box: #ffffff; --line: #c6c9cf; }
-.lab { color: var(--text); --wave: 3px; }
 .lab * { box-sizing: border-box; }
+.lab .plan { display: flex; flex-direction: column; gap: 8px; }
 .lab .title { font-weight: 700; display: flex; align-items: center; gap: 6px; }
 .lab .sub, .lab .value { color: var(--faint); font-size: 11px; }
 .lab [data-menu] { cursor: pointer; }
 .lab [data-menu]:hover { filter: brightness(1.18); }
-
 .lab .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; display: inline-block; }
 .lab .dot.s0 { background: #37c25a; }
 .lab .dot.s1 { background: #ff9830; }
 .lab .dot.s2 { background: #f2495c; }
 .lab .dot.s3 { background: #6b707a; }
-.lab .legend { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 14px; color: var(--faint); font-size: 11px; }
-.lab .legend span { display: flex; align-items: center; gap: 5px; }
 
+/* The top line: the switch and what a click does, then the other gestures. */
+.lab .legend { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 16px; color: var(--faint); font-size: 11px; }
+.lab .legend span { display: flex; align-items: center; gap: 5px; }
+.lab .legend .manage { margin-left: auto; }
+.lab .switch { display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.lab .switch i { position: relative; width: 26px; height: 14px; border-radius: 7px; background: color-mix(in srgb, var(--text) 25%, transparent); }
+.lab .switch i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: #fff; transition: left 0.15s; }
+.lab .switch[aria-checked="true"] i { background: #3d84d6; }
+.lab .switch[aria-checked="true"] i::after { left: 14px; }
+.lab .switch b { margin-left: -2px; font-weight: 800; }
+.lab .switch[aria-checked="false"] + .pin { visibility: hidden; }
+
+/* The layers, and the monitoring beside them. */
 .lab .stack { display: flex; gap: 8px; align-items: stretch; }
 .lab .layers { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 .lab .layer, .lab aside {
@@ -28,50 +37,46 @@
 .lab .layer { display: flex; gap: 8px; }
 .lab .layer > header { width: 140px; flex: none; padding: 2px 4px; }
 .lab .layer > header .title { font-size: 14px; }
-.lab .body { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.lab .layer > header .other { display: inline-block; margin-top: 4px; font-size: 11px; font-weight: 700; color: #6e9fff; }
 .lab .layer.soon { border-style: dashed; opacity: 0.55; }
-.lab aside { width: 170px; flex: none; display: flex; flex-direction: column; gap: 8px; }
+.lab .body { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.lab aside { width: 170px; flex: none; display: flex; flex-direction: column; gap: 4px; }
 .lab aside > .title { font-size: 14px; }
-.lab aside .chip { flex: none; }
 
 .lab .box { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
 .lab .chip { flex: 1 1 150px; background: color-mix(in srgb, var(--c) 22%, transparent); border-color: color-mix(in srgb, var(--c) 80%, transparent); }
 .lab .chip .value { margin-top: 6px; }
+.lab aside .chip { flex: none; padding: 3px 8px; }
+.lab aside .chip .value { margin-top: 0; }
+
+/* The services of the lab, side by side. */
+.lab .services { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+.lab .services > .layer { flex-direction: column; gap: 5px; }
+.lab .services > .ceph, .lab .services > .openstack { flex: 3 1 0; min-width: 250px; }
+.lab .services > .kubernetes { flex: 1.5 1 0; min-width: 160px; }
+.lab .services > .identity { flex: 1.1 1 0; min-width: 130px; }
+.lab .services > .layer > header { width: auto; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; }
+.lab .services .body { align-content: stretch; gap: 5px; }
+.lab .services .chip { flex: 1 1 28%; min-width: 0; padding: 4px 6px; }
+.lab .services .chip .title { white-space: nowrap; font-size: 11px; }
+.lab .services .chip .value { margin-top: 2px; white-space: nowrap; }
+.lab .services .chip .note { font-size: 10px; opacity: 0.7; }
+/* Before its step, the header of a service says it is not installed: once is enough. */
+.lab .services > .soon .chip .value { display: none; }
+.lab .services .openstack .chip { padding-left: 4px; padding-right: 4px; }
+.lab .services .openstack .chip .title { gap: 3px; font-size: 10px; }
+/* One block alone fills its service. */
+.lab .services .kubernetes .chip, .lab .services .identity .chip { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+
+/* Tanks: a pool, the memory. */
 .lab .tank, .lab .network { background: var(--box); }
 .lab .tank > div { position: relative; }
 .lab .tank .big { font-size: 20px; font-weight: 700; text-align: center; padding: 4px 0; }
-.lab .tank.pool { flex: 1 1 300px; }
-.lab .tank.wide { flex: 1 1 200px; }
+.lab .tank.pool { flex: 1 1 0; min-width: 0; padding: 4px 6px; }
+.lab .tank.pool .title { white-space: nowrap; overflow: hidden; font-size: 11px; }
+.lab .tank.pool .big { font-size: 18px; padding: 2px 0; }
+.lab .tank.pool .sub { white-space: nowrap; font-size: 10px; }
 .lab .tank.wide .big { font-size: 30px; padding: 14px 0; }
-
-/* The disks, side by side: each takes an equal share of the width. */
-.lab .bay { flex: 1 0 100%; display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); gap: 12px 6px; padding-top: 3px; }
-.lab .nvme { --kind: #b07cf7; }
-.lab .ssd { --kind: #22c3dd; }
-.lab .hdd { --kind: #94a3b8; }
-.lab .slot { position: relative; --tile: color-mix(in srgb, var(--kind) 16%, var(--box)); }
-/* Its text follows its width: cqw is a hundredth of it. */
-.lab .drive {
-  container-type: inline-size; height: 100%; padding: 8px 7px 6px; white-space: nowrap;
-  border: 1px solid var(--kind); background: var(--tile);
-}
-.lab .drive > div { position: relative; }
-.lab .drive .title { font-size: clamp(10px, 16cqw, 14px); gap: 5px; }
-.lab .drive .sub { font-size: clamp(9px, 13cqw, 12px); }
-.lab .drive .big { font-size: clamp(12px, 20cqw, 18px); font-weight: 700; text-align: center; padding: 3px 0; }
-/* What kind of disk it is, on the frame, which stops behind the word. */
-.lab .slot .look {
-  position: absolute; top: -6px; left: 50%; transform: translateX(-50%); padding: 0 5px; pointer-events: none;
-  font-size: 10px; line-height: 13px; color: color-mix(in srgb, var(--kind) 60%, var(--text));
-  background: linear-gradient(var(--tile), var(--tile)) center / 100% 3px no-repeat;
-}
-.lab .drive .foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 8px; min-height: 1.35em; color: var(--text); }
-.lab .drive .soon-full { margin-right: auto; padding: 0 5px; border-radius: 3px; font-weight: 700; color: #1b1d23; background: #ff9830; }
-.lab .processor { flex: 1 1 200px; display: flex; flex-direction: column; background: var(--box); }
-.lab .processor .total { margin-left: auto; font-size: 18px; line-height: 1; }
-.lab .threads { flex: 1; display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); grid-auto-rows: minmax(24px, 1fr); gap: 3px; margin: 6px 0 4px; }
-.lab .thread { position: relative; overflow: hidden; border-radius: 2px; background: color-mix(in srgb, var(--line) 55%, transparent); }
-.lab .thread:hover { outline: 1px solid var(--text); }
 
 /* The liquid, with a wave that moves on its surface. */
 .lab .liquid { position: absolute; left: 0; right: 0; bottom: 0; min-height: 2px; background: rgba(61, 132, 214, 0.42); transition: height 1s; }
@@ -86,50 +91,133 @@
 .lab .liquid.full::before { filter: hue-rotate(140deg) saturate(1.6); }
 @keyframes lab-wave { to { background-position-x: 40px; } }
 @media (prefers-reduced-motion: reduce) { .lab .liquid::before { animation: none; } }
+/* A processor changes every second, and a level is too narrow for a wave. */
+.lab .thread .liquid::before, .lab .level .liquid::before { display: none; }
+.lab .thread .liquid, .lab .level .liquid { box-shadow: inset 0 2px 0 rgba(61, 132, 214, 0.95); }
+.lab .thread .liquid.high, .lab .level .liquid.high { box-shadow: inset 0 2px 0 rgb(255, 152, 48); }
+.lab .thread .liquid.full, .lab .level .liquid.full { box-shadow: inset 0 2px 0 rgb(242, 73, 92); }
 
-.lab .vm { flex: 1 1 100px; background: color-mix(in srgb, var(--c) 18%, transparent); }
-.lab .gauges { display: flex; gap: 6px; margin-top: 6px; }
-.lab .gauge { flex: 1; position: relative; height: 46px; overflow: hidden; border: 1px solid var(--line); border-radius: 4px; background: var(--box); }
-.lab .gauge > span:last-child { position: absolute; left: 0; right: 0; bottom: 2px; text-align: center; font-size: 10px; }
-.lab .vm-disks { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
-.lab .vm-disk { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 4px; background: var(--box); padding: 2px 4px; text-align: center; }
-.lab .vm-disk span:last-child { position: relative; white-space: nowrap; font-size: 10px; }
+/* The virtual machines, in two groups: those a real cloud would have as machines
+   of their own, and the others. */
+.lab .vm-groups { display: flex; flex: 1 0 100%; flex-wrap: wrap; gap: 4px; }
+.lab .vm-group { display: flex; flex-direction: column; gap: 3px; min-width: max-content; }
+.lab .vm-group > .name { font-size: 10px; white-space: nowrap; }
+.lab .vm-group > .boxes { flex: 1; display: flex; gap: 4px; }
+.lab .vm-group.physical { border-radius: 6px; padding: 3px 2px 4px; background: color-mix(in srgb, var(--text) 9%, transparent); border: 1px solid color-mix(in srgb, var(--text) 30%, transparent); }
+.lab .vm-group.virtual { padding: 4px 0 5px; }
+/* One small box for each, its levels standing side by side, each with one letter. */
+.lab .box.vm { flex: 1 1 0; min-width: max-content; padding: 6px 2px; background: color-mix(in srgb, var(--c) 18%, transparent); }
+.lab .box.vm .title { justify-content: center; white-space: nowrap; font-size: 10px; gap: 3px; }
+.lab .vm .levels { display: flex; gap: 2px; margin-top: 6px; }
+.lab .level { flex: 1 1 0; min-width: 10px; height: 56px; position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 3px; background: var(--box); }
+.lab .level > b { position: absolute; left: 0; right: 0; bottom: 2px; text-align: center; font-size: 10px; font-weight: 700; }
+/* A disk is framed by the kind of disk of the lab host that holds it. */
+.lab .nvme { --kind: #b07cf7; }
+.lab .ssd { --kind: #22c3dd; }
+.lab .hdd { --kind: #94a3b8; }
+.lab .level.vm-disk { border-color: var(--kind, var(--line)); background: color-mix(in srgb, var(--kind, var(--line)) 16%, var(--box)); }
 
-.lab .storage { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
-.lab .disk-row {
-  display: flex; flex-wrap: wrap; gap: 4px; align-items: stretch; border-radius: 6px; padding: 4px;
-  border: 1px solid color-mix(in srgb, var(--c) 80%, transparent);
+/* Proxmox VE: what was given or taken, against what there is. */
+.lab .box.given { flex: 1 1 0; min-width: 0; padding: 4px 8px; background: color-mix(in srgb, var(--c) 22%, transparent); border-color: color-mix(in srgb, var(--c) 80%, transparent); }
+.lab .box.given .title, .lab .box.given .value { white-space: nowrap; font-size: 11px; margin: 0; }
+.lab .box.given .value { color: var(--text); }
+.lab .box.given .bridge { border-radius: 3px; padding: 1px 3px; }
+/* The bar is under its text, on a track that stands out from the box. */
+.lab .box.given .track { display: block; height: 7px; margin-top: 5px; border-radius: 3px; overflow: hidden; background: var(--box); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 35%, transparent); }
+.lab .box.given .track i { display: block; height: 100%; background: #5794f2; }
+.lab .box.given .track i.high { background: #ff9830; }
+.lab .box.given .track i.full { background: #f2495c; }
+
+/* The lab host: its disks side by side, each taking an equal share of the width,
+   and above those of a mirror, what is on them. */
+.lab .bay { flex: 1 0 100%; display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); gap: 10px 6px; padding-top: 3px; }
+.lab .slot { position: relative; --tile: color-mix(in srgb, var(--kind) 16%, var(--box)); }
+/* Its text follows its width: cqw is a hundredth of it. */
+.lab .drive { container-type: inline-size; height: 100%; padding: 8px 7px 6px; white-space: nowrap; border: 1px solid var(--kind); background: var(--tile); }
+.lab .drive > div { position: relative; }
+.lab .drive .title { font-size: clamp(10px, 16cqw, 14px); gap: 5px; }
+.lab .drive .sub { font-size: clamp(9px, 13cqw, 12px); }
+/* What kind of disk it is, on the frame, which stops behind the word. */
+.lab .slot .look {
+  position: absolute; top: -6px; left: 50%; transform: translateX(-50%); padding: 0 5px; pointer-events: none;
+  font-size: 10px; line-height: 13px; color: color-mix(in srgb, var(--kind) 60%, var(--text));
+  background: linear-gradient(var(--tile), var(--tile)) center / 100% 3px no-repeat;
 }
-.lab .disk-row > b { width: 120px; flex: none; display: flex; align-items: center; gap: 6px; font-size: 11px; }
-.lab .segment {
-  position: relative; overflow: hidden; flex-basis: 0; min-width: max-content; height: 28px; padding: 6px 8px;
-  border: 1px solid var(--line); border-radius: 4px; background: var(--box);
-}
-.lab .segment span:last-child { position: relative; white-space: nowrap; font-size: 11px; }
+/* The space used, bottom left, with the activity on the right. */
+.lab .drive .foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 8px; min-height: 1.35em; margin-top: 3px; color: var(--text); }
+.lab .drive .foot .used { font-size: clamp(12px, 16cqw, 16px); font-weight: 700; }
+.lab .drive .foot > [data-live] { margin-left: auto; }
+.lab .drive .soon-full { flex-basis: 100%; margin-right: auto; padding: 0 5px; border-radius: 3px; font-weight: 700; color: #1b1d23; background: #ff9830; }
+/* A disk with nothing drawn above takes the whole height. */
+.lab .tall { display: flex; flex-direction: column; }
+.lab .tall > .slot { flex: 1; }
+.lab .tall .drive { display: flex; flex-direction: column; }
+.lab .tall .drive .foot { margin-top: auto; }
+.lab .drive .given { flex: 1; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: clamp(11px, 15cqw, 15px); }
 
+.lab .parts { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.lab .parts .held { display: flex; gap: 3px; }
+.lab .parts .pair { display: grid; grid-template-columns: repeat(var(--members), minmax(0, 1fr)); gap: 6px; }
+.lab .parts .segment, .lab .raid {
+  container-type: inline-size; position: relative; overflow: hidden; flex: none; min-width: 0; height: 24px; padding: 0 3px; white-space: nowrap;
+  display: flex; align-items: center; justify-content: center; border-radius: 4px;
+  border: 1px solid var(--kind, var(--line)); background: color-mix(in srgb, var(--kind, var(--line)) 14%, var(--box));
+}
+.lab .segment span:last-child { position: relative; white-space: nowrap; }
+.lab .parts .segment span:last-child { font-size: clamp(8px, 9cqw, 11px); }
+.lab .parts > .segment { flex: 1; height: auto; }
+.lab .parts .segment.small { height: 18px; }
+/* The mirror is a box over its two disks: its name and state, then what it holds. */
+.lab .parts .mirrored { --kind: #e0699a; }
+.lab .parts .mirrored .raid { height: auto; flex-direction: column; align-items: stretch; gap: 3px; padding: 3px; border-width: 2px; font-size: 11px; font-weight: 700; container-type: normal; }
+.lab .raid > .name { display: flex; align-items: center; justify-content: center; gap: 6px; height: 18px; }
+.lab .parts .held .segment { flex: 1 1 0; min-width: max-content; container-type: normal; }
+.lab .parts .held .segment span:last-child { font-size: 10px; }
+
+/* Processor, memory and network: a third each. */
 .lab .layer > .body > .line { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 8px; }
-.lab .network { flex: 3 1 420px; }
-.lab .card { display: flex; align-items: center; gap: 10px; padding: 3px 8px; margin-top: 4px; border: 1px solid var(--line); border-radius: 4px; }
+.lab .layer > .body > .line > .box { flex: 1 1 0; min-width: 260px; }
+.lab .processor { display: flex; flex-direction: column; background: var(--box); }
+.lab .processor .total { margin-left: auto; font-size: 18px; line-height: 1; }
+.lab .threads { flex: 1; display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); grid-auto-rows: minmax(24px, 1fr); gap: 3px; margin: 6px 0 4px; }
+.lab .thread { position: relative; overflow: hidden; border-radius: 2px; background: color-mix(in srgb, var(--line) 55%, transparent); }
+.lab .thread:hover { outline: 1px solid var(--text); }
+.lab .thread > b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 8px; font-weight: 400; }
+/* The modules of memory, over the level of the whole memory. */
+.lab .tank > div.modules { position: absolute; left: 8px; right: 8px; top: 27px; bottom: 8px; display: flex; gap: 6px; }
+.lab .module { flex: 1; display: flex; align-items: flex-end; justify-content: center; border: 1px solid color-mix(in srgb, var(--text) 35%, transparent); border-radius: 3px; font-size: 10px; padding-bottom: 2px; }
+.lab .module:hover { border-color: var(--text); background: color-mix(in srgb, var(--text) 12%, transparent); }
+.lab .tank.memory > div:not(.modules) { pointer-events: none; }
+.lab .tank.memory .big { text-shadow: 0 0 4px var(--box), 0 0 4px var(--box); }
+.lab .card { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; padding: 3px 8px; margin-top: 4px; border: 1px solid var(--line); border-radius: 4px; }
 .lab .card b { min-width: 60px; }
 .lab .card > span { color: var(--faint); font-size: 11px; }
 .lab .card > span.rate { margin-left: auto; color: var(--text); }
 .lab .card.s3 { opacity: 0.55; }
 
-.lab .menu {
-  position: absolute; z-index: 10; min-width: 210px; padding: 8px 0; border-radius: 6px;
-  background: var(--box); border: 1px solid var(--line); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
-}
+/* What the object under the pointer is linked to stays, the rest steps back. */
+.lab .box, .lab .slot, .lab .level, .lab .segment, .lab .raid, .lab .bridge,
+.lab .layer > header, .lab aside > .title, .lab .legend, .lab .vm-group > .name { transition: opacity 0.15s; }
+.lab.focused .box:not(.lit), .lab.focused .slot:not(.lit), .lab.focused .box.lit .vm-disk:not(.lit),
+.lab.focused .segment:not(.lit), .lab.focused .raid:not(.lit), .lab.focused .bridge:not(.lit), .lab.focused .box.network .card:not(.lit),
+.lab.focused .layer > header, .lab.focused aside > .title, .lab.focused .legend, .lab.focused .vm-group > .name { opacity: 0.3; }
+.lab.focused .box.lit:not(.drive), .lab.focused .slot.lit .drive, .lab.focused .vm-disk.lit, .lab.focused .segment.lit,
+.lab.focused .raid.lit, .lab.focused .bridge.lit, .lab.focused .box.network .card.lit { box-shadow: 0 0 0 2px var(--text); }
+.lab.focused .box.network.lit:has(.card.lit) { box-shadow: none; }
+
+/* The menu of an object, and what shows under the pointer. */
+.lab .menu { position: absolute; z-index: 10; min-width: 210px; padding: 8px 0; border-radius: 6px; background: var(--box); border: 1px solid var(--line); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45); }
 .lab .menu[hidden] { display: none; }
 .lab .menu .title { padding: 0 14px 4px; }
 .lab .menu p { max-width: 300px; margin: 0; padding: 4px 14px; color: var(--faint); }
 .lab .menu a { display: block; padding: 4px 14px; color: #6e9fff; }
 .lab .menu a:hover { background: rgba(110, 159, 255, 0.15); }
-
-.lab .tip {
-  position: absolute; z-index: 11; padding: 4px 10px; border-radius: 5px; pointer-events: none; font-size: 13px; font-weight: 700; white-space: nowrap;
-  color: var(--text); background: var(--box); border: 1px solid var(--faint); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
-}
+.lab .tip { position: absolute; z-index: 11; padding: 4px 10px; border-radius: 5px; pointer-events: none; font-size: 13px; font-weight: 700; white-space: nowrap; color: var(--text); background: var(--box); border: 1px solid var(--faint); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5); }
 .lab .tip[hidden] { display: none; }
+.lab .tip table { border-collapse: collapse; margin-top: 4px; }
+.lab .tip td { border: 0; padding: 1px 0 1px 10px; white-space: nowrap; text-align: left; }
+.lab .tip td:first-child { padding-left: 0; }
+.lab .tip td:last-child { text-align: right; }
 
 @media (max-width: 900px) {
   .lab .stack { flex-direction: column; }

@@ -1,8 +1,8 @@
 // The plan of the lab, drawn by Grafana's Business Text panel. Written by
 // nexus-opc-lab.
 //
-// lab_plan (filter_plugins/lab_plan.py) puts CONFIG above this script,
-// and gives the queries it reads. The panel runs it each time the data change,
+// lab_plan (filter_plugins/lab_plan.py) puts CONFIG and panel-common.js above
+// this script, and gives the queries it reads. The panel runs it each time the data change,
 // with "context". What changes within seconds comes another way, from Grafana Live:
 // see "What changes fast".
 
@@ -13,8 +13,6 @@ const HYPERVISOR = 'Proxmox VE';
 
 // --- The data ----------------------------------------------------------------
 
-// The result of each query: a list of { l: labels, v: value }.
-const data = {};
 for (const frame of context.panelData.series) {
   const field = frame.fields.find((f) => f.type !== 'time');
   if (!field || !frame.length) continue;
@@ -25,32 +23,7 @@ for (const frame of context.panelData.series) {
   (data[frame.refId] ||= []).push({ l: field.labels || {}, v: Number(value) });
 }
 
-const all = (query, match = {}) =>
-  (data[query] || []).filter((s) => Object.entries(match).every(([key, value]) => s.l[key] === value));
-const one = (query, match) => all(query, match)[0]?.v;
 const sum = (samples) => samples.reduce((total, s) => total + s.v, 0);
-// The metrics of the collector, lab-inventory.
-const lab = (name, match = {}) => all('inventory', { __name__: `lab_${name}`, ...match });
-
-const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true });
-const esc = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const percent = (used, total) => (total > 0 && used !== undefined ? (100 * used) / total : undefined);
-// A share that is not nothing never shows as 0.
-const round = (value) => (value === undefined ? '?' : value > 0 && value < 1 ? '<1' : Math.round(value));
-
-// Sizes as their makers give them for disks (powers of 1000), and as the system
-// shows them for memory and volumes (powers of 1024).
-function size(bytes, base = 1024) {
-  if (!Number.isFinite(bytes)) return '?';
-  const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
-  let unit = 0;
-  while (bytes >= base && unit < units.length - 1) {
-    bytes /= base;
-    unit += 1;
-  }
-  return `${bytes < 10 && unit > 1 ? bytes.toFixed(1) : Math.round(bytes)} ${units[unit]}`;
-}
-
 const perSecond = (bytes) => `${size(bytes, 1000)}/s`;
 
 // --- What changes fast -------------------------------------------------------
@@ -207,6 +180,7 @@ for (const name of ['ceph', 'openstack', 'kubernetes']) {
 }
 
 const active = all('alerts').map((s) => link(`${s.l.alertname} · ${s.l.where}`, problemUrl(s.l)));
+menus.vms = [dashboard('All virtual machines, in detail', CONFIG.dashboards.vms), ...menus.proxmox];
 menus.problems = [
   ...(active.length ? active : [{ title: `Nothing wrong. ${one('watched') ?? 0} rules are watched.` }]),
   link('All the rules', '/alerting/list'),
@@ -233,7 +207,8 @@ function clickable(key, links) {
 }
 
 // The liquid in a tank: orange when it is almost full, then red.
-const levelClass = (value) => `liquid${value >= 90 ? ' full' : value >= 80 ? ' high' : ''}`;
+const severity = (value) => (value >= 90 ? 'full' : value >= 80 ? 'high' : '');
+const levelClass = (value) => `liquid ${severity(value)}`.trim();
 const levelHeight = (value) => `${Math.min(100, Math.max(0, value)).toFixed(1)}%`;
 
 // With "live", its level then follows a live value: see "What changes fast".
@@ -245,13 +220,14 @@ function liquid(value, live) {
 // A text that does the same.
 const figure = (text, live) => `<span${follow(live)}>${esc(text)}</span>`;
 
-function chip(title, value, state, key, links) {
-  return `<div class="box chip"${clickable(key, links)}><div class="title">${dot(state)}${esc(title)}</div>
-    <div class="value">${esc(value)}</div></div>`;
+// "tip" shows under the pointer; "note" is a last line.
+function chip(title, value, state, key, links, { tip = '', note = '' } = {}) {
+  return `<div class="box chip"${clickable(key, links)}${tip ? ` data-tip="${esc(tip)}"` : ''}><div class="title">${dot(state)}${esc(title)}</div>
+    <div class="value">${esc(value)}</div>${note ? `<div class="note">${esc(note)}</div>` : ''}</div>`;
 }
 
-function tank(title, { sub = '', big = '', foot = '', fill, state, key, links, kind = '', live, liveBig }) {
-  return `<div class="box tank ${kind}"${clickable(key, links)}>${liquid(fill, live)}
+function tank(title, { sub = '', big = '', foot = '', fill, state, key, links, kind = '', live, liveBig, extra = '' }) {
+  return `<div class="box tank ${kind}"${clickable(key, links)}>${liquid(fill, live)}${extra}
     <div class="title">${dot(state)}${esc(title)}</div><div class="sub">${esc(sub)}</div>
     <div class="big">${liveBig ? figure(big, liveBig) : esc(big)}</div><div class="sub">${esc(foot)}</div></div>`;
 }
@@ -262,10 +238,17 @@ function soonLayer(key, titles) {
   return { state: UNUSED, sub: NOT_YET, body, kind: 'soon' };
 }
 
-function layer(name, color, { sub = '', state, links, body, kind = '' }) {
-  return `<section class="layer ${kind}" style="--c:${color}">
+// The virtual machines ./deploy did not create are not drawn here: their number, and
+// where to see them.
+function otherVms() {
+  const count = new Set(all('pve_cpus').map((s) => s.l.name).filter((name) => !(name in CONFIG.vms))).size;
+  return count ? `<a class="other" href="/d/${CONFIG.dashboards.vms}">+${count} other VM${count > 1 ? 's' : ''} →</a>` : '';
+}
+
+function layer(name, color, { sub = '', state, links, body, kind = '', service = '', more = '' }) {
+  return `<section class="layer ${kind} ${service}" style="--c:${color}">
     <header${clickable(name, links)}><div class="title">${dot(state)}${esc(name)}</div>
-    <div class="sub">${esc(sub)}</div></header><div class="body">${body}</div></section>`;
+    <div class="sub">${esc(sub)}</div>${more}</header><div class="body">${body}</div></section>`;
 }
 
 // --- The disks ---------------------------------------------------------------
@@ -275,11 +258,10 @@ const mirrorsMissing = sum(all('mirror_missing'));
 const disks = lab('disk_bytes').map((s) => {
   const given = lab('disk_vm', { disk: s.l.disk })[0]?.l;
   const parts = lab('part_bytes', { disk: s.l.disk }).sort((a, b) => a.l.order - b.l.order);
-  // What it looks like in the bay: an NVMe SSD is told apart from the others.
-  const look = s.l.disk.startsWith('nvme') ? 'nvme' : s.l.kind;
+  // What it looks like in the bay.
+  const look = lookOf(s.l.disk);
   return { name: s.l.disk, kind: s.l.kind, look, model: s.l.model, bytes: s.v, vm: given?.vm, parts };
 }).sort((a, b) => natural(a.name, b.name));
-const LOOKS = { nvme: 'NVMe', ssd: 'SSD', hdd: 'HDD' };
 
 // Ceph's daemons on a virtual machine's disks of one kind: used, total, state.
 function osds(vm, kind) {
@@ -345,7 +327,8 @@ function fullIn(disk) {
   return `full in ${minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`}`;
 }
 
-function diskTile(disk) {
+// "alone": nothing is drawn above it, so it says itself who has it.
+function diskTile(disk, alone) {
   let fill;
   if (disk.vm) {
     const ceph = osds(disk.vm, disk.kind);
@@ -359,135 +342,126 @@ function diskTile(disk) {
   const rate = one('disk_rate', { device: disk.name });
   const full = fullIn(disk);
   const links = disk.vm ? [inProxmox(disk.vm), ...cephDisks(), ...menus.labHost] : menus.labHost;
-  const tip = temperature ? ` data-tip="${Math.round(temperature)} °C"` : '';
+  // The virtual machines that have it, whole or through a volume on it.
+  const owners = disk.vm ? [disk.vm] : [...new Set(disk.parts.flatMap((p) => lab('vm_disk_bytes', { group: p.l.group }).map((v) => v.l.vm)))];
+  const how = disk.vm ? `whole disk → ${disk.vm}` : owners.length && alone
+    ? `${disk.parts.map((p) => `${p.l.part} (LVM group ${p.l.group})`).join(', ')} → ${owners.join(', ')}` : '';
+  const tip = ` data-tip="${esc([`/dev/${disk.name}`, how, temperature ? `${Math.round(temperature)} °C` : ''].filter(Boolean).join(' · '))}"`;
   return `<div class="slot ${disk.look}"><div class="box drive"${clickable(disk.name, links)}${tip}>${liquid(fill)}
     <div class="title">${dot(diskState(disk))}${esc(disk.name)}</div>
     <div class="sub">${esc(size(disk.bytes, 1000))}</div>
-    <div class="big">${esc(fill === undefined ? empty : `${round(fill)} %`)}</div>
+    ${alone && owners.length ? `<div class="given">→ ${esc(owners.join(', '))}</div>` : ''}
     <div class="sub foot">${full ? `<span class="soon-full">${esc(full)}</span>` : ''}
+      <span class="used">${esc(fill === undefined ? empty : `${round(fill)} %`)}</span>
       ${figure(rate === undefined ? '' : perSecond(rate), {
         key: `rate ${disk.name}`, read: () => liveRate('diskio', disk.name, ['read_bytes', 'write_bytes']), text: perSecond,
       })}</div></div>
     <span class="look">${LOOKS[disk.look]}</span></div>`;
 }
 
-// Side by side, up to twelve in a row: the fewer they are, the wider.
+// What is on the disks of a mirror, drawn above them. Each block says in plain
+// words what it is for, and under the pointer what Linux calls it.
+function block(label, used, bytes, part, tip, kind = '', grow = 0) {
+  return `<div class="segment ${kind}" data-part="${esc(part)}" data-tip="${esc(tip)}"${grow ? ` style="flex-grow:${grow}"` : ''}>
+    ${liquid(percent(used, bytes))}<span>${esc(label)}</span></div>`;
+}
+
+// The sizes of disks and of what is on them are counted as the disks are sold.
+const disksize = (bytes) => size(bytes, 1000);
+const usedShare = (used, bytes) => (used === undefined ? '' : `, ${round(percent(used, bytes))} % used`);
+
+function partBlock(disk, part) {
+  const { use, mount, fstype, group, part: name } = part.l;
+  const used = use === 'filesystem' ? lab('part_used_bytes', { part: name })[0]?.v
+    : use === 'group' ? partUsed(disk, part) : undefined;
+  const forVms = use === 'group' && lab('vm_disk_bytes', { group }).length;
+  const what = use === 'filesystem' ? 'boot' : forVms ? `Ceph ${disk.kind.toUpperCase()}` : group || fstype || 'empty';
+  const how = use === 'filesystem' ? `${fstype} · ${mount}` : use === 'group' ? `LVM group ${group}` : fstype || 'empty';
+  return block(what, used, part.v, `part ${name}`, `/dev/${name} · ${how} · ${disksize(part.v)}${usedShare(used, part.v)}`,
+    use === 'filesystem' ? 'small' : '');
+}
+
+// The two disks of a mirror: the mirror across both, what it holds, then what
+// each disk has for itself, the first partition the closest to its disk.
+function mirrorColumns(name, members, column) {
+  const mirror = lab('mirror_bytes', { mirror: name })[0];
+  const { group, level } = mirror.l;
+  const held = lab('volume_bytes', { group }).map((v) => {
+    const used = lab('volume_used_bytes', { group, volume: v.l.volume })[0]?.v;
+    const pool = v.l.kind === 'pool';
+    const what = pool ? HYPERVISOR : v.l.mount === '/' ? 'Debian' : v.l.mount || v.l.volume;
+    const how = pool ? 'LVM thin pool' : v.l.mount ? `mounted on ${v.l.mount}` : 'LVM volume';
+    return block(what, used, v.v, `volume ${group}/${v.l.volume}`,
+      `/dev/${group}/${v.l.volume} · ${how} · ${disksize(v.v)}${usedShare(used, v.v)}`,
+      '', Math.max(1, Math.round(Math.sqrt(v.v / 1e9))));
+  });
+  const halves = members.flatMap((disk) => disk.parts.filter((p) => p.l.use === 'mirror' && p.l.group === name).map((p) => p.l.part));
+  const about = `/dev/${name} · ${halves.join(' + ')} · ${disksize(mirror.v)} · ${halves.length - mirrorsMissing}/${halves.length} active`;
+  const own = members.map((disk) => `<div class="parts ${disk.look}">${
+    [...disk.parts].reverse().filter((p) => p.l.use !== 'mirror').map((p) => partBlock(disk, p)).join('')}</div>`);
+  return `<div class="parts" style="grid-column:${column} / span ${members.length};grid-row:1">
+    <div class="parts mirrored"><div class="raid" data-tip="${esc(about)}"${clickable(`layout /dev/${name}`, menus.labHost)}>${
+      ''}<div class="name">${dot(mirrorsMissing > 0 ? WARNING : OK)}${esc(level.toUpperCase())}</div>
+    <div class="held">${held.join('')}</div></div></div>
+    <div class="pair" style="--members:${members.length}">${own.join('')}</div></div>`;
+}
+
+// Side by side, up to twelve in a row: the fewer they are, the wider. The disks
+// of a mirror come first, next to each other. The others take the whole height.
 const BAY = 12;
 function diskBay() {
-  return `<div class="bay" style="--columns:${Math.min(BAY, disks.length)}">${disks.map(diskTile).join('')}</div>`;
+  const mirrorOf = (disk) => disk.parts.find((p) => p.l.use === 'mirror')?.l.group;
+  const ordered = [...disks].sort((a, b) => Number(!mirrorOf(a)) - Number(!mirrorOf(b)) || natural(a.name, b.name));
+  const rows = [];
+  for (let i = 0; i < ordered.length; i += BAY) rows.push(ordered.slice(i, i + BAY));
+  return rows.map((row) => {
+    const mirrors = [...new Set(row.map(mirrorOf).filter(Boolean))];
+    const above = mirrors.map((mirror) => {
+      const members = row.filter((d) => mirrorOf(d) === mirror);
+      return mirrorColumns(mirror, members, row.indexOf(members[0]) + 1);
+    });
+    const tiles = row.map((disk, i) => (mirrorOf(disk)
+      ? `<div style="grid-column:${i + 1};grid-row:2">${diskTile(disk)}</div>`
+      : `<div class="tall" style="grid-column:${i + 1};grid-row:${mirrors.length ? '1 / span 2' : '2'}">${diskTile(disk, true)}</div>`));
+    return `<div class="bay" style="--columns:${Math.min(BAY, disks.length)}">${above.join('')}${tiles.join('')}</div>`;
+  }).join('');
 }
 
 // --- The layers --------------------------------------------------------------
 
-function segment(title, bytes, used) {
-  // Small partitions stay readable: the widths grow with the square root.
-  return `<div class="segment" style="flex-grow:${Math.round(Math.sqrt(bytes / 1e9) * 10) || 1}">
-    ${liquid(percent(used, bytes))}<span>${esc(title)}</span></div>`;
-}
-
-// One framed line for each disk and each mirror: its state, its path, its parts.
-function storageRow(path, state, segments, note = '') {
-  return `<div class="disk-row"${clickable(`layout ${path}`, menus.labHost)}>
-    <b>${dot(state)}${esc(`${path} ${note}`)}</b>${segments.join('')}</div>`;
-}
-
-// The storage as Debian holds it. What a layer above takes is only named: the
-// layer itself shows what it does with it.
-// A partition goes by its name alone: its line gives the path of its disk.
-function partSegment(part) {
-  const path = part.l.part;
-  const bytes = size(part.v);
-  if (part.l.use === 'filesystem') {
-    const used = lab('part_used_bytes', { part: part.l.part })[0]?.v;
-    return segment(`${path} · ${part.l.mount || part.l.fstype} ${bytes}`, part.v, used);
-  }
-  if (part.l.use === 'mirror') return segment(`${path} ${bytes} · member of ${part.l.group}`, part.v);
-  if (part.l.use === 'group' && lab('vm_disk_bytes', { group: part.l.group }).length) {
-    return segment(`${path} ${bytes} → ${HYPERVISOR}`, part.v);
-  }
-  return segment(`${path} ${bytes} · ${part.l.group || part.l.fstype || 'empty'}`, part.v);
-}
-
-function mirrorRow(mirror) {
-  const volumes = lab('volume_bytes', { group: mirror.l.group });
-  const segments = volumes.map((v) => {
-    if (v.l.kind === 'pool') return segment(`→ ${HYPERVISOR} ${size(v.v)}`, v.v);
-    const used = lab('volume_used_bytes', { group: v.l.group, volume: v.l.volume })[0]?.v;
-    const share = used === undefined ? '' : ` · ${round(percent(used, v.v))} %`;
-    const mount = v.l.mount ? ` · ${v.l.mount}` : '';
-    return segment(`/dev/${v.l.group}/${v.l.volume}${mount} ${size(v.v)}${share}`, v.v, used);
-  });
-  const free = mirror.v - sum(volumes);
-  if (free > 0) segments.push(segment(`free ${size(free)}`, free));
-  return storageRow(`/dev/${mirror.l.mirror}`, mirrorsMissing > 0 ? WARNING : OK, segments,
-    mirror.l.level.toUpperCase());
-}
-
-function diskRow(disk) {
-  let segments;
-  if (disk.vm) {
-    segments = [segment(`${size(disk.bytes, 1000)} → ${disk.vm}`, disk.bytes)];
-  } else if (disk.parts.length) {
-    segments = disk.parts.map(partSegment);
-  } else {
-    segments = [segment(`${size(disk.bytes, 1000)} · not partitioned`, disk.bytes)];
-  }
-  return storageRow(`/dev/${disk.name}`, diskState(disk), segments);
-}
-
-// The disks that are partitioned, the mirrors made of them, then the disks given
-// whole to a virtual machine.
-function storage() {
-  return `<div class="storage">${[
-    ...disks.filter((d) => !d.vm).map(diskRow),
-    ...lab('mirror_bytes').map(mirrorRow),
-    ...disks.filter((d) => d.vm).map(diskRow),
-  ].join('')}</div>`;
-}
-
-// The disks of a virtual machine, in the order of its slots: whole disks of the
-// lab host, and volumes.
-function vmDisks(vm) {
-  return [
-    ...lab('disk_vm', { vm }).map((s) => ({
-      ...s.l, path: `/dev/${s.l.disk}`, bytes: lab('disk_bytes', { disk: s.l.disk })[0]?.v, base: 1000,
-    })),
-    ...lab('vm_disk_bytes', { vm }).map((s) => ({ ...s.l, path: `/dev/${s.l.group}/${s.l.volume}`, bytes: s.v, base: 1024 })),
-  ].sort((a, b) => natural(a.slot, b.slot));
-}
-
-// What Ceph has written on a journal: the databases of the daemons that keep
-// their data on a slower disk.
-function journalUsed(vm) {
-  const found = all('osd_meta', { hostname: vm }).map((s) => s.l.ceph_daemon)
-    .filter((daemon) => one('osd_db_slow', { ceph_daemon: daemon }) > 0);
-  if (!found.length) return undefined;
-  return sum(found.map((daemon) => ({ v: one('osd_db_used', { ceph_daemon: daemon }) || 0 })));
-}
-
-// One line for each disk: its use, its size, and how full it is. A thin volume
-// is filled by what was written on it, a disk of Ceph by what its daemon holds,
-// a journal by the databases on it.
+// A disk of a virtual machine: a standing level, with the letter of the kind of
+// disk that holds it. Its use, its size and its figures show under the pointer.
 function vmDisk(disk) {
-  const role = disk.role;
-  const journal = role === 'journal';
-  const thin = disk.volume && lab('vm_disk_used_bytes', { group: disk.group, volume: disk.volume })[0]?.v;
-  const ceph = osds(disk.vm, role);
+  const journal = disk.role === 'journal';
   const written = journal ? journalUsed(disk.vm) : undefined;
-  const fill = journal ? percent(written, disk.bytes)
-    : thin !== undefined ? percent(thin, disk.bytes) : percent(ceph?.used, ceph?.total);
-  // A kind of disk is written as a name: SSD, HDD.
-  const name = lab('disk_bytes', { kind: role }).length ? role.toUpperCase() : role;
+  const fill = diskFill(disk);
   const links = [
     { title: disk.path },
     ...(fill === undefined ? [] : [{
       title: journal ? `${size(written)} of ${size(disk.bytes)} · ${round(fill)} % used` : `${round(fill)} % used`,
     }]),
     inProxmox(disk.vm),
-    ...(ceph || journal ? cephDisks() : []),
+    ...(osds(disk.vm, disk.role) || journal ? cephDisks() : []),
   ];
-  return `<div class="vm-disk"${clickable(`disk ${disk.vm} ${disk.slot}`, links)}>${liquid(fill)}
-    <span>${esc(`${name} ${size(disk.bytes, disk.base)}`)}</span></div>`;
+  const medium = mediumOf(disk);
+  return `<div class="level vm-disk ${medium || ''}"${clickable(`disk ${disk.vm} ${disk.slot}`, links)}>${liquid(fill)}
+    <b>${esc((LOOKS[medium] || disk.role).charAt(0).toUpperCase())}</b></div>`;
+}
+
+// What shows when a virtual machine is pointed at: its figures, and each of its
+// disks with its use, the disk that holds it, how it is given, its size and level.
+function vmCard(vm) {
+  const percentText = (v) => (Number.isFinite(v) ? `${round(v)} %` : '?');
+  const total = one('memory_total', { instance: vm });
+  const used = liveMemory(vm)?.used ?? total - one('memory_free', { instance: vm });
+  const cores = one('pve_cpus', { name: vm });
+  const rows = [
+    ['CPU', cores ? `${cores} vCPU` : '', '', percentText(liveProcessor(vm) ?? one('cpu', { instance: vm }))],
+    ['RAM', `${size(used)} of ${size(total)}`, '', percentText(percent(used, total))],
+    ...vmDisks(vm).map((disk) => [useOf(disk.role),
+      `${LOOKS[mediumOf(disk)] || '?'} · ${disk.volume ? 'vdisk' : 'raw'}`, size(disk.bytes, disk.base), percentText(diskFill(disk))]),
+  ];
+  return `<b>${esc(vm)}</b><table>${rows.map((row) => `<tr>${row.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`;
 }
 
 function virtualMachines() {
@@ -500,16 +474,24 @@ function virtualMachines() {
     if (installed('ceph') && CONFIG.ceph_vms.includes(name)) {
       links.push(dashboard('Seen by Ceph', CONFIG.dashboards.ceph_host, `?var-ceph_hosts=${name}`));
     }
-    const gauge = (label, value, read) =>
-      `<div class="gauge">${liquid(Number.isFinite(value) ? value : undefined, { key: `${label} level ${name}`, read })}
-        <span>${label}<br>${figure(Number.isFinite(value) ? `${round(value)}%` : '?',
-          { key: `${label} ${name}`, read, text: (v) => `${round(v)}%` })}</span></div>`;
-    return `<div class="box vm"${clickable(name, links)}><div class="title">${dot(serverState(name))}${esc(name)}</div>
-      <div class="gauges">${gauge('CPU', cpu, () => liveProcessor(name))}${gauge('RAM', memory, () => liveMemory(name)?.percent)}</div>
-      <div class="vm-disks">${vmDisks(name).map(vmDisk).join('')}</div></div>`;
+    const level = (label, value, read) => `<div class="level">${liquid(
+      Number.isFinite(value) ? value : undefined, { key: `${label} level ${name}`, read })}<b>${label}</b></div>`;
+    return `<div class="box vm" data-pop="${esc(name)}"${clickable(name, links)}><div class="title">${dot(serverState(name))}${esc(name)}</div>
+      <div class="levels">${level('C', cpu, () => liveProcessor(name))}${level('R', memory, () => liveMemory(name)?.percent)}${
+        vmDisks(name).map(vmDisk).join('')}</div></div>`;
   });
   const running = Object.keys(CONFIG.vms).filter((name) => one('up', { instance: name }) === 1).length;
-  return { running, body: tiles.join('') };
+  // In a real cloud, these would be machines of their own: here, Proxmox VE stands
+  // in for the server room.
+  const physical = (name) => [...CONFIG.ceph_vms, CONFIG.roles.compute, CONFIG.roles.controller].includes(name);
+  const group = (kind, title, wanted) => {
+    const held = Object.keys(CONFIG.vms).map((name, i) => [name, tiles[i]]).filter(([name]) => physical(name) === wanted);
+    return held.length ? `<div class="vm-group ${kind}" style="flex:${held.length} 1 0">
+      <div class="name">${title}</div><div class="boxes">${held.map(([, tile]) => tile).join('')}</div></div>` : '';
+  };
+  return { running, body: `<div class="vm-groups">${
+    group('physical', '▤ In a real cloud, these would be physical servers', true)}${
+    group('virtual', '&nbsp;', false)}</div>` };
 }
 
 // The name of a storage class, with what it is made of.
@@ -533,7 +515,7 @@ function ceph() {
     .map((s) => {
       const free = one('pool_free', { name: s.l.name });
       const used = percent(s.v, s.v + free);
-      return tank(className(s.l.name), {
+      return tank(s.l.name, { sub: className(s.l.name).split(' · ').slice(1).join(' · '),
         big: `${round(used)} %`, foot: `${size(s.v)} of ${size(s.v + free)}`,
         fill: used, state: health, key: `pool ${s.l.name}`, links: menus.ceph, kind: 'pool',
       });
@@ -545,6 +527,8 @@ function ceph() {
   };
 }
 
+// What shows when the nodes are pointed at.
+let nodesCard = '';
 function kubernetes() {
   if (!installed('kubernetes')) return soonLayer('kubernetes', CONFIG.kubernetes_nodes);
   const states = CONFIG.kubernetes_nodes.map((name) => {
@@ -557,13 +541,20 @@ function kubernetes() {
     return [name, about ? WARNING : OK, `CPU ${round(cpu)}% · RAM ${round(memory)}%`];
   });
   const up = states.filter(([, state]) => state !== DOWN).length;
+  const state = up === states.length ? (states.some(([, s]) => s === WARNING) ? WARNING : OK) : DOWN;
+  const control = CONFIG.kubernetes_control;
+  const workers = CONFIG.kubernetes_nodes.length - control;
+  const links = [...menus.kubernetes, ...CONFIG.kubernetes_nodes.flatMap((name) => [
+    dashboard(`${name} · metrics`, CONFIG.dashboards.server, `?var-job=kubernetes&var-nodename=${name}&var-node=${name}`),
+    logs(`${name} · logs`, `{host="${name}"}`),
+  ])];
+  const card = `<b>Kubernetes nodes</b><table>${states.map(([name, , value]) =>
+    `<tr><td>${esc(name)}</td><td>${esc(value)}</td></tr>`).join('')}</table>`;
+  nodesCard = card;
   return {
-    state: up === states.length ? (states.some(([, state]) => state === WARNING) ? WARNING : OK) : DOWN,
+    state,
     sub: `${up} of ${states.length} nodes`,
-    body: states.map(([name, state, value]) => chip(name, value, state, `kubernetes ${name}`, [
-      dashboard('Its metrics', CONFIG.dashboards.server, `?var-job=kubernetes&var-nodename=${name}&var-node=${name}`),
-      logs('Its logs', `{host="${name}"}`),
-    ])).join(''),
+    body: `<div class="box chip nodes" data-pop="kubernetes"${clickable('kubernetes nodes', links)}><div class="title">${dot(state)}${workers} workers · ${control} control</div></div>`,
   };
 }
 
@@ -576,35 +567,58 @@ function openstack() {
     return samples.length ? sum(samples) : undefined;
   };
   const state = one('openstack_state') ?? DOWN;
-  const of = (used, total, format = (v) => v) =>
-    used === undefined ? '?' : `${format(used)} of ${format(total)} used`;
   // What Nova counts is reserved for the instances, not consumed by them.
   // Processors are shared, so their number on the compute node is no limit.
   const vcpus = os('nova_vcpus_used');
   const memory = os('nova_memory_used_bytes');
+  // Each with the key its links are known by, and more of it under the pointer.
   const chips = [
-    ['Processors', vcpus === undefined ? '?' : `${vcpus} vCPU given to instances`],
-    ['Memory', memory === undefined ? '?' : `${size(memory)} of ${size(os('nova_memory_available_bytes'))} given to instances`],
-    ['Volumes', `${os('cinder_volumes') ?? '?'}`],
-    ['Floating IPs', of(os('neutron_floating_ips'), CONFIG.floating_ips)],
-    ['Images', `${os('glance_images') ?? '?'}`],
-  ].map(([title, value]) => chip(title, value, state, `openstack ${title}`, menus.openstack));
+    ['Processors', 'vCPUs', vcpus === undefined ? '?' : `${vcpus} vCPU`, 'given to instances'],
+    ['Memory', 'Memory', memory === undefined ? '?' : size(memory), `of ${size(os('nova_memory_available_bytes'))} given to instances`],
+    ['Volumes', 'Volumes', `${os('cinder_volumes') ?? '?'}`],
+    ['Floating IPs', 'Floating IPs', os('neutron_floating_ips') === undefined ? '?' : `${os('neutron_floating_ips')} of ${CONFIG.floating_ips}`, 'used'],
+    ['Images', 'Images', `${os('glance_images') ?? '?'}`],
+  ].map(([key, title, value, more]) => chip(title, value, state, `openstack ${key}`, menus.openstack,
+    { tip: more ? `${value} ${more}` : '' }));
   return { state, sub: `${os('nova_running_vms') ?? '?'} instances`, body: chips.join('') };
 }
 
 function proxmox() {
   const state = serverState(labHost);
   const storageName = CONFIG.vms_storage;
-  const chips = [
-    ['Given to the virtual machines',
-      `${sum(all('pve_cpus'))} vCPU on ${one('cores') ?? '?'} threads · ${size(sum(all('pve_memory')))} of memory`],
-    ['Virtual disks (thin)',
-      `${size(one('storage_used', { storage: storageName }))} of ${size(one('storage_total', { storage: storageName }))}`],
-    [`${CONFIG.lan_bridge} · local network`,
-      `bridge on ${lab('nic_up', { bridge: CONFIG.lan_bridge }).map((s) => s.l.nic).join(', ') || '?'}`],
-    [`${CONFIG.internal_bridge} · internal`, `${CONFIG.internal_network} · ${Object.keys(CONFIG.vms).length} VMs`],
-  ].map(([title, value]) => chip(title, value, state, `proxmox ${title}`, menus.proxmox));
-  return { state, sub: 'the hypervisor', body: chips.join('') };
+  // A bar: neutral for what is given on purpose, a warning for what fills up.
+  const given = (name, value, share, warns) => `<div class="box given"${clickable(`proxmox ${name}`, menus.proxmox)}>
+    <div class="title">${esc(name)}</div><div class="value">${esc(value)}</div>
+    <span class="track"><i class="${warns ? severity(share) : ''}" style="width:${Math.min(100, share || 0)}%"></i></span></div>`;
+  const cpus = sum(all('pve_cpus'));
+  const threads = one('cores');
+  const memory = sum(all('pve_memory'));
+  const total = one('memory_total', { instance: labHost });
+  const taken = one('storage_used', { storage: storageName });
+  const room = one('storage_total', { storage: storageName });
+  const port = lab('nic_up', { bridge: CONFIG.lan_bridge }).map((s) => s.l.nic).join(', ') || '?';
+  const network = `<div class="box given"${clickable('proxmox Network', menus.proxmox)}>
+    <div class="value bridge" data-part="bridge ${esc(CONFIG.lan_bridge)}">${esc(`${CONFIG.lan_bridge} → ${port}`)}</div><div class="value bridge" data-part="bridge ${esc(CONFIG.internal_bridge)}">${esc(`${CONFIG.internal_bridge} · internal ${CONFIG.internal_network}`)}</div></div>`;
+  return { state, sub: 'the hypervisor', body: [
+    given('vCPU given', `${cpus} on ${threads ?? '?'} threads`, percent(cpus, threads)),
+    given('RAM given', `${size(memory)} of ${size(total)}`, percent(memory, total)),
+    given('VM disks', `${size(taken)} of ${size(room)} used`, percent(taken, room), true),
+    network,
+  ].join('') };
+}
+
+// Single sign-on: who may enter the other services.
+function identity() {
+  const up = one('keycloak') === 1;
+  const count = (query) => Math.round(one(query) ?? 0);
+  const failed = count('login_failures');
+  // Many failures at once: a password tried again and again, or a service badly set.
+  const now = count('login_failures_now');
+  const state = !up ? DOWN : now > CONFIG.failed_logins_warning ? WARNING : OK;
+  const why = !up ? 'Keycloak does not answer' : state === WARNING ? `${now} failed logins in 5 minutes` : '';
+  const value = up ? `${count('logins')} login${count('logins') === 1 ? '' : 's'} · ${failed} failed` : 'does not answer';
+  const body = chip('Keycloak', value, state, 'keycloak', menus.keycloak, { tip: why, note: up ? 'last 24 h' : '' });
+  return { state, sub: 'single sign-on', body };
 }
 
 function monitoring() {
@@ -620,7 +634,6 @@ function monitoring() {
     ${chip('Prometheus', `${up} of ${known} sources`, up >= known ? OK : WARNING, 'prometheus', menus.prometheus)}
     ${chip('Loki', hosts === undefined ? 'no logs' : `${hosts} hosts`, hosts === undefined ? DOWN : OK, 'loki', menus.loki)}
     ${chip('Grafana', 'you are here', OK, 'grafana', menus.grafana)}
-    ${chip('Keycloak', one('keycloak') === 1 ? 'single sign-on' : 'does not answer', one('keycloak') === 1 ? OK : DOWN, 'keycloak', menus.keycloak)}
     ${chip('Pages and APIs', `${probes.filter((s) => s.v === 1).length} of ${probes.length} answer`,
       probes.length && probes.every((s) => s.v === 1) ? OK : WARNING, 'endpoints', menus.endpoints)}
     ${chip('Problems', problems || 'none', problems ? DOWN : OK, 'problems', menus.problems)}
@@ -643,7 +656,7 @@ function network() {
       const received = liveRate('net', card.l.nic, ['bytes_recv']);
       return received === undefined ? undefined : [received, liveRate('net', card.l.nic, ['bytes_sent'])];
     };
-    return `<div class="card s${state}">${dot(state)}<b>${esc(card.l.nic)}</b>
+    return `<div class="card s${state}" data-part="nic ${esc(card.l.nic)}">${dot(state)}<b>${esc(card.l.nic)}</b>
       <span>${esc(card.l.kind === 'wifi' ? 'Wi-Fi' : card.l.driver)}</span><span>${esc(status)}</span>
       <span class="rate">${used ? figure(rates(one('net_in', { device: card.l.nic }) ?? 0, one('net_out', { device: card.l.nic }) ?? 0),
         { key: `net ${card.l.nic}`, read, text: (v) => rates(...v) }) : ''}</span></div>`;
@@ -652,32 +665,41 @@ function network() {
 }
 
 // One gauge for each thread of the processor, in two rows.
-function processor(state, temperature) {
+function processor(state) {
   const threads = all('threads').sort((a, b) => a.l.cpu - b.l.cpu);
   const cpu = threads.length ? sum(threads) / threads.length : one('cpu', { instance: labHost });
   const gauges = threads.map((s) => {
     const tip = (value) => `Thread ${s.l.cpu} · ${round(value)} %`;
     return `<div class="thread" data-tip="${esc(tip(s.v))}">${liquid(s.v, {
       key: `thread ${s.l.cpu}`, read: () => liveProcessor(labHost, `cpu${s.l.cpu}`), tip,
-    })}</div>`;
+    })}<b>${esc(s.l.cpu)}</b></div>`;
   }).join('');
   return `<div class="box processor"${clickable('processor', menus.labHost)}>
-    <div class="title">${dot(state)}Processor<b class="total">${figure(`${round(cpu)} %`,
+    <div class="title">${dot(state)}${esc(processorName())}<b class="total">${figure(`${round(cpu)} %`,
       { key: 'processor', read: () => liveProcessor(labHost), text: (v) => `${round(v)} %` })}</b></div>
-    <div class="threads" style="--columns:${Math.ceil(threads.length / 2)}">${gauges}</div>
-    <div class="sub">${one('cores') ?? '?'} threads${temperature ? ` · ${Math.round(temperature)} °C` : ''}</div></div>`;
+    <div class="threads" style="--columns:${Math.ceil(threads.length / 2)}">${gauges}</div></div>`;
 }
+
+// The modules drawn over the memory, each with the name the board gives its slot.
+function modules() {
+  const found = lab('memory_module_bytes').sort((a, b) => natural(a.l.slot, b.l.slot));
+  const short = found.map((m) => m.l.slot.replace(/^(SO)?DIMM[\s_-]*/i, ''));
+  // Some boards name the slots alike on each channel: the whole name then.
+  const distinct = new Set(short).size === short.length && short.every(Boolean);
+  return `<div class="modules">${found.map((m, i) => `<div class="module" data-tip="${esc(
+    [m.l.slot, size(m.v), `${m.l.type} ${m.l.speed}`.trim(), m.l.model].filter(Boolean).join(' · '))}"><span>${esc(distinct ? short[i] : m.l.slot)}</span></div>`).join('')}</div>`;
+}
+
+const processorName = () => lab('cpu_info')[0]?.l.model?.replace(/ \d+-Core Processor/, '') || 'Processor';
 
 function hardware() {
   const total = one('memory_total', { instance: labHost });
   const used = total - one('memory_free', { instance: labHost });
-  const temperature = all('temperature').find((s) => !s.l.chip.startsWith('nvme'))?.v;
   const state = serverState(labHost);
   return `${diskBay()}<div class="line">
-    ${processor(state, temperature)}
-    ${tank('Memory', {
-      big: size(used), fill: percent(used, total), state, key: 'memory', links: menus.labHost, kind: 'wide',
-      foot: `of ${size(total)}`,
+    ${processor(state)}
+    ${tank(`${size(total)} RAM`, {
+      big: size(used), fill: percent(used, total), state, key: 'memory', links: menus.labHost, kind: 'wide memory', extra: modules(),
       live: { key: 'memory level', read: () => liveMemory(labHost)?.percent },
       liveBig: { key: 'memory', read: () => liveMemory(labHost)?.used, text: (v) => size(v) },
     })}
@@ -711,21 +733,23 @@ const styles = root.querySelector('style');
 if (styles.textContent !== CONFIG.styles) styles.textContent = CONFIG.styles;
 const plan = document.createElement('div');
 plan.className = 'plan';
-plan.innerHTML = `<div class="legend"><span>${dot(OK)}fine</span><span>${dot(WARNING)}a problem</span><span>${dot(DOWN)}down</span>
-    <span>${dot(UNUSED)}not used, or not installed yet</span><span>Click anything to manage it or to see more.</span></div>
+plan.innerHTML = `<div class="legend"><button type="button" class="switch" role="switch" data-switch><i></i><span>Highlight dependencies on hover:</span><b></b></button>
+    <span class="pin">Click to pin/unpin the highlight</span>
+    <span class="manage">Hover to see available details, right-click to manage</span></div>
   <div class="stack"><div class="layers">
-    ${layer('Kubernetes', '#326ce5', { links: menus.kubernetes, ...kubernetes() })}
-    ${layer('OpenStack', '#7c3aed', { ...openstack(), links: menus.openstack })}
-    ${layer('Ceph storage', '#d0606a', { ...ceph(), links: menus.ceph })}
+    <div class="services">
+    ${layer('Ceph storage', '#d0606a', { ...ceph(), links: menus.ceph, service: 'ceph' })}
+    ${layer('OpenStack', '#7c3aed', { ...openstack(), links: menus.openstack, service: 'openstack' })}
+    ${layer('Kubernetes', '#326ce5', { links: menus.kubernetes, ...kubernetes(), service: 'kubernetes' })}
+    ${layer('Identity', '#2f9e8f', { links: menus.keycloak, ...identity(), service: 'identity' })}
+    </div>
     ${layer('Virtual machines', '#8593a8', {
-      sub: `${vms.running} of ${Object.keys(CONFIG.vms).length} running`, body: vms.body,
-      state: vms.running === Object.keys(CONFIG.vms).length ? OK : DOWN, links: menus.proxmox,
+      sub: `${vms.running} of ${Object.keys(CONFIG.vms).length} running`, body: vms.body, more: otherVms(),
+      state: vms.running === Object.keys(CONFIG.vms).length ? OK : DOWN, links: menus.vms,
     })}
     ${layer(HYPERVISOR, '#d97706', { ...proxmox(), links: menus.proxmox })}
-    ${layer('Debian', '#c4527a', { sub: 'storage layout', state: serverState(labHost), links: menus.labHost, body: storage() })}
   </div>${monitoring()}</div>
-  ${layer('Bare metal', '#9aa0aa', {
-    sub: lab('cpu_info')[0]?.l.model?.replace(/ \d+-Core Processor/, '') || '',
+  ${layer('Lab host', '#9aa0aa', {
     state: serverState(labHost), links: menus.labHost, body: hardware(),
   })}`;
 become(root.querySelector('.plan'), plan);
@@ -750,35 +774,7 @@ live.draw = () => {
 live.draw();
 if (!live.started) listen();
 
-// --- The height --------------------------------------------------------------
-
-// Grafana gives a panel a fixed height, with a scroll bar of its own when its
-// content is taller. The panel takes the height of the plan instead, so only the
-// page scrolls. Only for a panel alone on its dashboard: nothing below it moves.
-const item = root.closest('.react-grid-item');
-const grid = item?.parentElement;
-
-function fit() {
-  if (!item || !root.isConnected || !root.offsetHeight) return;
-  if (grid.querySelectorAll(':scope > .react-grid-item').length !== 1) return;
-  // What scrolls inside the panel, and the space under the plan in there.
-  let view = root.parentElement, under = 0;
-  while (view !== item && !/auto|scroll/.test(getComputedStyle(view).overflowY)) {
-    const style = getComputedStyle(view);
-    under += parseFloat(style.paddingBottom) + parseFloat(style.marginBottom);
-    view = view.parentElement;
-  }
-  if (view === item) return;
-  under += parseFloat(getComputedStyle(view).paddingBottom);
-  // An open menu may reach below the plan.
-  const menu = root.querySelector('.menu');
-  const bottom = Math.max(root.getBoundingClientRect().bottom, menu.hidden ? 0 : menu.getBoundingClientRect().bottom);
-  const content = bottom - view.getBoundingClientRect().top + view.scrollTop + under;
-  const height = Math.ceil(item.offsetHeight - view.clientHeight + content);
-  if (Math.abs(item.offsetHeight - height) <= 1) return;
-  item.style.height = `${height}px`;
-  grid.style.height = `${height}px`;
-}
+const fit = fitter(root, () => root.querySelector('.menu'));
 
 // --- The menu ----------------------------------------------------------------
 
@@ -795,43 +791,253 @@ function show(key) {
     .join('')}`;
   const box = root.getBoundingClientRect();
   const place = target.getBoundingClientRect();
-  menu.style.left = `${Math.max(0, Math.min(place.left - box.left + 12, box.width - menu.offsetWidth - 4))}px`;
-  menu.style.top = `${place.top - box.top + Math.min(place.height, 44)}px`;
+  // Just under the pointer's corner; from the keyboard, on the object.
+  const at = root.at || { x: place.left - box.left + 16, y: place.top - box.top + Math.min(place.height, 44) + 8 };
+  menu.style.left = `${Math.max(0, Math.min(at.x - 8, box.width - menu.offsetWidth - 4))}px`;
+  menu.style.top = `${at.y - 8}px`;
   fit();
 }
 
+// It closes by itself half a second after the pointer has left it.
+function stay(inside) {
+  if (inside || !root.dataset.open) {
+    clearTimeout(root.closing);
+    root.closing = undefined;
+  } else if (!root.closing) {
+    root.closing = setTimeout(() => { root.closing = undefined; show(''); }, 500);
+  }
+}
+
+// A click keeps the links lit, wherever the pointer goes. Another one, on anything
+// that is lit, releases them. The menu is on the right button.
 root.onclick = (event) => {
   if (event.target.closest('.menu')) return;
-  const key = event.target.closest('[data-menu]')?.dataset.menu;
-  show(key === root.dataset.open ? '' : key);
+  show('');
+  if (event.target.closest('[data-switch]')) {
+    delete root.dataset.pinned;
+    window.localStorage.setItem('lab.links', linksShown() ? 'off' : 'on');
+    spot('');
+    return;
+  }
+  if (!linksShown()) return;
+  const object = event.target.closest(LINKED);
+  const key = object?.dataset.part || object?.dataset.menu;
+  if (!root.dataset.pinned) {
+    if (key) root.dataset.pinned = key;
+  } else if (event.target.closest('.lit')) {
+    delete root.dataset.pinned;
+  }
+  spot(key);
 };
+root.oncontextmenu = (event) => {
+  if (event.target.closest('.menu')) return;
+  const target = event.target.closest('[data-menu]');
+  if (!target) return show('');
+  event.preventDefault();
+  const box = root.getBoundingClientRect();
+  // From the keyboard, there is no pointer.
+  root.at = event.clientX || event.clientY ? { x: event.clientX - box.left, y: event.clientY - box.top } : undefined;
+  stay(true);
+  show(target.dataset.menu);
+  hint(root.pointed);
+};
+root.onmousemove = (event) => stay(!!event.target.closest('.menu'));
 root.onkeydown = (event) => {
-  if (event.key === 'Escape') show('');
-  if (event.key === 'Enter' && event.target.dataset.menu) show(event.target.dataset.menu);
+  if (event.key === 'Enter' && event.target.dataset.menu) {
+    root.at = undefined;
+    show(event.target.dataset.menu);
+  }
 };
+// A click outside of the panel, or Escape, closes it too. One listener each,
+// whatever the number of times this script runs.
+document.removeEventListener('pointerdown', root.outside);
+document.removeEventListener('keydown', root.escape);
+root.outside = (event) => { if (root.isConnected && !root.contains(event.target)) show(''); };
+root.escape = (event) => { if (root.isConnected && event.key === 'Escape') show(''); };
+document.addEventListener('pointerdown', root.outside);
+document.addEventListener('keydown', root.escape);
 if (root.dataset.open) show(root.dataset.open);
+
+// --- What is linked to what --------------------------------------------------
+
+// What can be pointed at to see its links.
+const LINKED = '.vm-disk, .drive, .segment[data-part], .raid[data-menu="layout /dev/md0"], .box.vm, .tank.pool, .chip[data-menu^="kubernetes "], .nodes, .chip[data-menu^="openstack "], .box.given, .chip[data-menu="keycloak"], .bridge[data-part], .card[data-part], aside .chip';
+
+// The disks of the lab host that hold a disk of a virtual machine.
+function holders(disk) {
+  if (!disk.volume) return disks.filter((d) => `/dev/${d.name}` === disk.path);
+  const mirror = lab('mirror_bytes', { group: disk.group })[0]?.l.mirror;
+  return disks.filter((d) => d.parts.some((p) => p.l.group === (mirror || disk.group)));
+}
+
+// The elements linked to one: the keys of their menus, and the parts of the
+// lab host's disks. From a disk of the lab host or a partition, only what is on
+// it lights up, not the other side of its mirror.
+function linked(key) {
+  const vdisks = Object.keys(CONFIG.vms).flatMap((vm) => vmDisks(vm).map((disk) => ({
+    ...disk, vm, key: `disk ${vm} ${disk.slot}`, on: holders(disk).map((d) => d.name),
+    mirror: lab('mirror_bytes', { group: disk.group })[0]?.l.mirror,
+  })));
+  // A journal serves the daemons of the hard disks.
+  const serves = (disk, pool) => CONFIG.ceph_vms.includes(disk.vm)
+    && (disk.role === CONFIG.classes[pool]?.disks || (disk.role === 'journal' && CONFIG.classes[pool]?.disks === 'hdd'));
+  const [kind, name] = key.split(' ');
+  // What is pointed at: a disk of the lab host, a partition, a volume on the
+  // mirror, or the mirror itself.
+  const part = kind === 'part' ? lab('part_bytes', { part: name })[0]?.l : undefined;
+  const [group, volume] = kind === 'volume' ? name.split('/') : [];
+  const pool = volume && lab('volume_bytes', { group, volume })[0]?.l.kind === 'pool';
+  const mirror = key === 'layout /dev/md0' ? 'md0'
+    : part?.use === 'mirror' ? part.group
+      : group ? lab('mirror_bytes', { group })[0]?.l.mirror : undefined;
+  const onDisk = part?.disk || (kind === 'whole' ? name : disks.find((d) => d.name === key)?.name);
+  const { compute, controller, identity: signIn, monitoring: watcher } = CONFIG.roles;
+  const node = kind === 'kubernetes' ? compute : key;
+  // What a part of OpenStack rests on: a virtual machine, or pools of Ceph.
+  // Volumes may be of any class; images are in the default one.
+  const title = kind === 'openstack' ? key.slice('openstack '.length) : undefined;
+  const hypervisor = kind === 'proxmox' ? key.slice('proxmox '.length) : undefined;
+  // Problems: the virtual machines the active alerts are about.
+  const troubled = Object.keys(CONFIG.vms).filter((vm) => all('alerts')
+    .some((s) => s.l.where === vm || (s.l.where || '').startsWith(`${vm},`)));
+  const watching = { prometheus: [watcher], loki: [watcher], grafana: [watcher], endpoints: [watcher],
+    errors: [watcher], keycloak: [signIn], problems: troubled.length ? troubled : [watcher] }[key];
+  const rests = watching || { Processors: [compute], Memory: [compute], 'Floating IPs': [controller] }[title] || [];
+  const stored = title === 'Volumes' ? Object.keys(CONFIG.classes) : title === 'Images' ? [CONFIG.default_class] : [];
+  const mine = vdisks.filter((disk) => disk.key === key || disk.vm === node || (kind === 'pool' && serves(disk, name))
+    || rests.includes(disk.vm) || stored.some((p) => serves(disk, p)) || (hypervisor === 'VM disks' && !!disk.volume)
+    || (part ? part.use !== 'filesystem' && disk.on.includes(part.disk) && (disk.group === part.group || disk.mirror === part.group)
+      : onDisk ? disk.on.includes(onDisk)
+        : (pool && disk.group === group) || key === `layout /dev/${disk.mirror}`));
+
+  const keys = new Set([key]);
+  const parts = new Set(['part', 'volume', 'whole', 'bridge', 'nic'].includes(kind) ? [key] : []);
+  // A bridge and the cards under it; the virtual machines are all on the internal one.
+  const cardsOf = (bridge) => lab('nic_up', { bridge }).map((s) => s.l.nic);
+  if (kind === 'bridge') {
+    keys.add('proxmox Network');
+    // A bridge with no card has nothing on the lab host.
+    if (cardsOf(name).length) keys.add('network');
+    cardsOf(name).forEach((nic) => parts.add(`nic ${nic}`));
+    if (name === CONFIG.internal_bridge) Object.keys(CONFIG.vms).forEach((vm) => keys.add(vm));
+  }
+  if (kind === 'nic') {
+    keys.add('network');
+    const bridge = lab('nic_up', { nic: name })[0]?.l.bridge;
+    if (bridge) {
+      keys.add('proxmox Network');
+      parts.add(`bridge ${bridge}`);
+    }
+  }
+  // A disk, and those of its partitions that pass the test.
+  const light = (diskName, test) => {
+    keys.add(diskName).add(`layout /dev/${diskName}`);
+    const disk = disks.find((d) => d.name === diskName);
+    if (disk.vm) parts.add(`whole ${diskName}`);
+    disk.parts.filter(test).forEach((p) => parts.add(`part ${p.l.part}`));
+  };
+  const volumes = (mirrorName) => {
+    keys.add(`layout /dev/${mirrorName}`);
+    const held = lab('mirror_bytes', { mirror: mirrorName })[0]?.l.group;
+    return lab('volume_bytes', { group: held }).map((v) => ({ ...v.l, id: `volume ${held}/${v.l.volume}` }));
+  };
+
+  if (part) light(part.disk, (p) => p.l.part === part.part);
+  else if (onDisk) light(onDisk, () => true);
+  // What is on the mirror, seen from below.
+  const above = mirror || disks.find((d) => d.name === onDisk)?.parts
+    .find((p) => p.l.use === 'mirror' && (!part || p.l.part === part.part))?.l.group;
+  if (above && kind !== 'volume') volumes(above).forEach((v) => parts.add(v.id));
+  if (above) keys.add(`layout /dev/${above}`);
+  // The mirror and its volumes rest on both of its sides.
+  if (mirror && !onDisk) disks.filter((d) => d.parts.some((p) => p.l.group === mirror))
+    .forEach((d) => light(d.name, (p) => p.l.group === mirror));
+
+  for (const disk of mine) {
+    keys.add(disk.key).add(disk.vm);
+    (onDisk ? [onDisk] : disk.on).forEach((d) => light(d, (p) => p.l.group === (disk.mirror || disk.group)));
+    if (disk.mirror) volumes(disk.mirror).filter((v) => v.kind === 'pool').forEach((v) => parts.add(v.id));
+  }
+  // The pools the data goes to, and what OpenStack keeps in them.
+  const pools = kind === 'openstack' ? stored : kind === 'pool' ? [name] : kind === 'kubernetes' ? []
+    : Object.keys(CONFIG.classes).filter((p) => mine.some((disk) => serves(disk, p)));
+  pools.forEach((p) => keys.add(`pool ${p}`));
+  if (pools.length && kind !== 'openstack') keys.add('openstack Volumes');
+  if (pools.includes(CONFIG.default_class) && kind !== 'openstack') keys.add('openstack Images');
+  rests.forEach((vm) => keys.add(vm));
+  // What is given to the virtual machines, and what of the lab host it comes from.
+  const taken = { 'vCPU given': 'processor', 'RAM given': 'memory', Network: 'network' }[hypervisor];
+  if (hypervisor === 'Network') {
+    [CONFIG.lan_bridge, CONFIG.internal_bridge].forEach((bridge) => {
+      parts.add(`bridge ${bridge}`);
+      cardsOf(bridge).forEach((nic) => parts.add(`nic ${nic}`));
+    });
+  }
+  if (taken) [taken, ...Object.keys(CONFIG.vms)].forEach((k) => keys.add(k));
+  // The instances that take these processors and this memory.
+  if (rests.includes(compute)) keys.add('kubernetes nodes');
+  // What runs in a virtual machine.
+  const openstackChips = ['Processors', 'Memory', 'Volumes', 'Floating IPs', 'Images'].map((t) => `openstack ${t}`);
+  const inside = {
+    [compute]: [...openstackChips, 'kubernetes nodes'], [controller]: openstackChips, [signIn]: ['keycloak'],
+    [watcher]: ['prometheus', 'loki', 'grafana', 'endpoints', 'errors'],
+  };
+  (inside[key] || []).forEach((k) => keys.add(k));
+  return { keys, parts };
+}
+
+// Whether they light up is a choice of this browser.
+const linksShown = () => window.localStorage.getItem('lab.links') !== 'off';
+
+function spot(wanted) {
+  const key = linksShown() ? root.dataset.pinned || wanted : '';
+  const button = root.querySelector('[data-switch]');
+  if (button) {
+    button.setAttribute('aria-checked', String(linksShown()));
+    button.querySelector('b').textContent = linksShown() ? 'enabled' : 'disabled';
+  }
+  root.dataset.focus = key || '';
+  const { keys, parts } = key ? linked(key) : { keys: new Set(), parts: new Set() };
+  root.classList.toggle('focused', !!key);
+  for (const element of root.querySelectorAll('.plan [data-part]')) element.classList.toggle('lit', parts.has(element.dataset.part));
+  for (const element of root.querySelectorAll('.plan [data-menu]')) {
+    const lit = keys.has(element.dataset.menu);
+    element.classList.toggle('lit', lit);
+    if (element.classList.contains('drive')) element.parentElement.classList.toggle('lit', lit);
+  }
+}
 
 // --- What shows under the pointer ----------------------------------------------
 
 function hint(target) {
   const tip = root.querySelector('.tip');
   root.pointed = target;
-  tip.hidden = !target;
-  if (!target) return;
-  tip.textContent = target.dataset.tip;
+  const card = target?.dataset.pop;
+  // The menu of a virtual machine takes the place of its card.
+  tip.hidden = !target || (!!card && root.dataset.open === target.dataset.menu);
+  if (tip.hidden) return;
+  if (card) tip.innerHTML = card === 'kubernetes' ? nodesCard : vmCard(card);
+  else tip.textContent = target.dataset.tip;
   const box = root.getBoundingClientRect();
   const place = target.getBoundingClientRect();
-  tip.style.left = `${place.left - box.left + (place.width - tip.offsetWidth) / 2}px`;
-  tip.style.top = `${place.top - box.top - tip.offsetHeight - 6}px`;
+  const left = place.left - box.left + (place.width - tip.offsetWidth) / 2;
+  tip.style.left = `${Math.max(0, Math.min(left, box.width - tip.offsetWidth - 4))}px`;
+  // A card is large: under its box. A short text: above.
+  tip.style.top = `${card ? place.bottom - box.top + 6 : place.top - box.top - tip.offsetHeight - 6}px`;
 }
-root.onmouseover = (event) => hint(event.target.closest('[data-tip]'));
-root.onmouseleave = () => hint();
+// Not at once when leaving: the pointer crosses the gaps between two objects.
+const point = (key) => {
+  clearTimeout(root.leaving);
+  if (key) spot(key);
+  else root.leaving = setTimeout(() => spot(''), 150);
+};
+root.onmouseover = (event) => {
+  hint(event.target.closest('[data-tip], [data-pop]'));
+  const object = event.target.closest(LINKED);
+  point(object?.dataset.part || object?.dataset.menu);
+};
+root.onmouseleave = () => { hint(); point(); stay(false); };
+// The redraw has just taken the marks away.
+spot(root.dataset.focus);
 
-// Again when the plan changes size, or when Grafana puts its own height back.
-// One watcher for the panel, whatever the number of times this script runs.
-if (item) {
-  item.labWatch?.disconnect();
-  item.labWatch = new ResizeObserver(() => requestAnimationFrame(fit));
-  item.labWatch.observe(root);
-  item.labWatch.observe(item);
-}
+fit.watch();

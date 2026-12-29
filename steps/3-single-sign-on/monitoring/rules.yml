@@ -4,7 +4,7 @@ groups:
   - name: single-sign-on
     rules:
       - alert: Many failed logins
-        expr: sum by (realm) (increase(keycloak_user_events_total{event="login", error!=""}[5m])) > 20
+        expr: sum by (realm) (increase(keycloak_user_events_total{event="login", error!=""}[5m])) > [[ failed_logins_warning ]]
         labels: { where: "Keycloak, realm {{ $labels.realm }}", dashboard: "[[ grafana_dashboards.keycloak ]]" }
 
       - alert: Keycloak errors

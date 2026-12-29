@@ -1,0 +1,35 @@
+/* The look of the page of the virtual machines: see vms-panel.js. Written by
+   nexus-opc-lab. */
+
+.vms { position: relative; --text: #d8d9da; --box: #1f2229; --line: #3a3f4b; color: var(--text); font-size: 12px; }
+.vms.light { --text: #1f2229; --box: #fff; --line: #cfd3da; }
+.vms .nvme { --kind: #b07cf7; } .vms .ssd { --kind: #22c3dd; } .vms .hdd { --kind: #94a3b8; }
+.vms .summary { display: flex; flex-wrap: wrap; gap: 4px 24px; align-items: center; }
+.vms .summary a { font-weight: 700; }
+.vms h3 { margin: 14px 0 6px; padding: 0; font-size: 14px; }
+.vms .grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 1400px) { .vms .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 1100px) { .vms .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.vms .vm { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--box); min-width: 0; }
+.vms .vm.warning { border-color: #ff9830; } .vms .vm.down { border-color: #f2495c; } .vms .vm.off { opacity: 0.6; }
+.vms header { display: flex; align-items: center; gap: 6px; }
+.vms header b { font-size: 14px; } .vms header span { margin-left: auto; font-size: 11px; opacity: 0.7; }
+.vms .dot { width: 8px; height: 8px; border-radius: 50%; background: #73bf69; }
+.vms .warning .dot { background: #ff9830; } .vms .down .dot { background: #f2495c; } .vms .off .dot { background: #8e8e8e; }
+.vms .why { margin: 0; font-weight: 700; color: #ff9830; } .vms .down .why { color: #f2495c; } .vms .off .why { color: inherit; }
+.vms .bar { display: grid; grid-template-columns: auto 1fr auto; gap: 1px 6px; font-size: 11px; }
+.vms .bar .label { font-weight: 700; min-width: 44px; }
+.vms .bar .text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.vms .bar .track { grid-column: 1 / -1; height: 5px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--line) 60%, transparent); }
+.vms .bar i { display: block; height: 100%; min-width: 2px; background: #3d84d6; }
+.vms .bar i.high { background: #ff9830; } .vms .bar i.full { background: #f2495c; }
+.vms .disks { display: flex; flex-direction: column; gap: 5px; padding-top: 6px; border-top: 1px solid var(--line); }
+.vms .disks .bar { border-left: 3px solid var(--kind, var(--line)); padding-left: 5px; }
+.vms footer { display: flex; gap: 12px; margin-top: auto; padding-top: 4px; font-size: 11px; }
+.vms .curve { display: grid; grid-template-columns: auto 1fr auto; gap: 1px 6px; font-size: 11px; }
+.vms .curve .label { font-weight: 700; min-width: 44px; }
+.vms .curve svg { grid-column: 1 / -1; width: 100%; height: 36px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--line) 20%, transparent); --ink: #3d84d6; }
+.vms .curve svg.high { --ink: #ff9830; } .vms .curve svg.full { --ink: #f2495c; }
+.vms .curve .area { fill: var(--ink); fill-opacity: 0.25; stroke: none; }
+.vms .curve .line { fill: none; stroke: var(--ink); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.vms .tip { position: absolute; z-index: 10; pointer-events: none; white-space: nowrap; padding: 3px 7px; border: 1px solid var(--line); border-radius: 4px; background: var(--box); }

@@ -1,0 +1,27 @@
+{
+  "uid": "[[ grafana_dashboards.vms ]]",
+  "title": "Virtual machines",
+  "tags": [],
+  "schemaVersion": 39,
+  "editable": false,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "refresh": "5s",
+  "timepicker": {},
+  "timezone": "browser",
+  "links": [
+    {
+      "type": "dashboards",
+      "title": "Other dashboards",
+      "asDropdown": true,
+      "tags": [],
+      "includeVars": false,
+      "keepTime": true
+    }
+  ],
+  "panels": [
+    [[ machines | to_json ]]
+  ]
+}
