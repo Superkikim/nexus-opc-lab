@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts"))
 from lablog import record  # noqa: E402
 sys.path.insert(0, str(ROOT / "common" / "files"))
+from disk_health import AGING, FAILING, GOOD, WEAK, health, plural, readable  # noqa: E402
 from disk_room import choose  # noqa: E402
 
 # What the lab needs, besides the disks: see docs/getting-started.md. OpenTofu
@@ -35,9 +36,8 @@ SSDS = 2                # the system's mirror, see debian.yml of Debian; more ar
 
 HOURS_PER_YEAR = 8766
 OLD_YEARS = 5           # years powered on
-MANY_REPLACED = 50      # replaced sectors: more, and the disk is wearing out
 
-GOOD, AGING, WEAK, FAILING = range(4)
+# For GOOD, AGING, WEAK and FAILING: see common's files/disk_health.py.
 LABELS = ["🟢 Good", "🟡 Aging", "🟠 Weak", "🔴 Replace"]
 
 # On a terminal: the width of its sentences, and its styles. The colors follow LABELS.
@@ -81,40 +81,12 @@ def probe(ssh_config, address, disks):
     return dict(line.split("\t", 1) for line in result.stdout.splitlines() if "\t" in line)
 
 
-def plural(count, word):
-    return "%d %s%s" % (count, word, "" if count == 1 else "s")
-
-
-def health(smart):
-    """The state of a disk from its SMART data: level, and the reasons for it."""
-    level, reasons = GOOD, []
-
-    def note(new_level, reason):
-        nonlocal level
-        level = max(level, new_level)
-        reasons.append(reason)
-
-    if not smart.get("smart_status"):
-        return AGING, ["its health cannot be read"]
-    if not smart["smart_status"].get("passed", True):
-        note(FAILING, "the disk itself reports that it is failing")
-
-    nvme = smart.get("nvme_smart_health_information_log", {})
-    if nvme.get("media_errors"):
-        note(WEAK, plural(nvme["media_errors"], "data error"))
-    if nvme.get("percentage_used", 0) >= 80:
-        note(AGING, "%d%% of its expected life used" % nvme["percentage_used"])
-
-    raw = {a["id"]: a["raw"]["value"] for a in smart.get("ata_smart_attributes", {}).get("table", [])}
-    unreadable = max(raw.get(197, 0), raw.get(198, 0))
-    if unreadable:
-        note(WEAK, plural(unreadable, "unreadable sector"))
-    if raw.get(5):
-        note(WEAK if raw[5] > MANY_REPLACED else AGING, plural(raw[5], "replaced sector"))
-
+def health_and_age(smart):
+    """The state of a disk: level, and the reasons for it, its age among them."""
+    level, reasons = health(smart)
     years = smart.get("power_on_time", {}).get("hours", 0) / HOURS_PER_YEAR
-    if years >= OLD_YEARS:
-        note(AGING, "%.0f years of use" % years)
+    if readable(smart) and years >= OLD_YEARS:
+        level, reasons = max(level, AGING), reasons + ["%.0f years of use" % years]
     return level, reasons
 
 
@@ -156,7 +128,7 @@ def build(lab_host, facts, ssd_gb, min_ssd_gb, min_hdds):
         if disk["usb"]:
             continue
         smart = json.loads(facts.get("smart " + disk["name"]) or "{}")
-        level, reasons = health(smart)
+        level, reasons = health_and_age(smart)
         hours = smart.get("power_on_time", {}).get("hours")
         disks.append(dict(disk, level=level, reasons=reasons,
                           kind="HDD" if facts["rotational " + disk["name"]] == "1" else "SSD",
