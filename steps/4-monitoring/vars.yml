@@ -94,6 +94,11 @@ servers_dashboard:
 inventory_dir: /var/lib/lab-inventory
 inventory_seconds: 5
 
+# How often the collector reads the health of the disks, in seconds. It changes over
+# days, and a reading makes the disk pause its work for a moment. smartd, the usual
+# program for this, does it as often.
+disk_health_seconds: 1800
+
 # The plan of the lab says when a disk will be full, at its pace over the first of
 # these times, if it is sooner than full_soon_hours. The second one is shorter: a
 # large file written once is soon forgotten.

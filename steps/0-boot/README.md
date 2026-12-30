@@ -40,7 +40,7 @@ The lab host's screen shows `APPROVED`. Your computer then shows the **lab host 
 It says:
 
 - Whether the lab host meets the requirements: CPU cores and level, memory, SSDs, HDDs, virtualization, UEFI and Internet access. You can find them in the [“The lab host” section of Getting started](../../docs/getting-started.md#the-lab-host).
-- The health of its disks, from SMART, what each disk records about its own wear and errors. A disk with many replaced or any unreadable sectors is to be watched. One that reports itself as failing is shown in red: replace it.
+- The health of its disks, from SMART, what each disk records about its own wear and errors. A disk with many replaced or any unreadable sectors is to be watched. One that reports itself as failing is shown in red: replace it. Once the lab is installed, monitoring watches them. You can find how in the [“The health of the disks” section of Monitoring](../4-monitoring/README.md#the-health-of-the-disks).
 
 It is saved as `lab-host-report.md` in the [data directory](../../docs/workflow.md#where-your-data-goes).
 

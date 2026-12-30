@@ -334,11 +334,18 @@
           retries: "{{ download_retries }}"
           delay: "{{ download_pause }}"
 
+        # It reads the health of the disks with smartctl, which Proxmox VE installs,
+        # and judges it as the lab host report does.
         - name: Install the collector
           ansible.builtin.copy:
-            src: files/lab-inventory
-            dest: /usr/local/sbin/lab-inventory
-            mode: "0755"
+            src: "{{ item.src }}"
+            dest: /usr/local/sbin/{{ item.src | basename }}
+            mode: "{{ item.mode }}"
+          loop:
+            - { src: files/lab-inventory, mode: "0755" }
+            - { src: "{{ common }}/files/disk_health.py", mode: "0644" }
+          loop_control:
+            label: "{{ item.src | basename }}"
           register: collector
 
         - name: Write how the collector starts
@@ -352,7 +359,7 @@
               After=pve-cluster.service
 
               [Service]
-              ExecStart=/usr/local/sbin/lab-inventory {{ inventory_dir }}/lab.prom {{ inventory_seconds }}
+              ExecStart=/usr/local/sbin/lab-inventory {{ inventory_dir }}/lab.prom {{ inventory_seconds }} {{ disk_health_seconds }}
               Restart=on-failure
               RestartSec={{ inventory_seconds }}
 

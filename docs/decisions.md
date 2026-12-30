@@ -311,6 +311,14 @@ Reading everything every second would make Prometheus store 15 times more, to sh
 
 When a server stops sending, Prometheus goes on giving its last value for 5 minutes, and the server would stay green all that time. The plan waits for 45 seconds instead: three readings missed in a row. One late reading is not a failure, and turns nothing red.
 
+### Why is an old disk not a problem?
+
+Age does not say that a disk is about to fail: some work for more than ten years. What it records about itself says more. So the plan shows the age of a disk, but only its errors and its wear turn it orange.
+
+A few replaced sectors are common, and a disk can live with them for years. It is orange, so that you know. It becomes a problem when their number grows, as a disk that keeps losing sectors often ends up failing. A problem that is always there would hide the next one.
+
+You can find each case in the [“The health of the disks” section of Monitoring](../steps/4-monitoring/README.md#the-health-of-the-disks).
+
 ### Why draw the lab with a plugin?
 
 The first page of Grafana is a plan of the whole lab, with the state of each part. Every lab host has other disks and other network cards, and Grafana's own drawing tool only places fixed boxes. The plugin draws what the lab host really has.

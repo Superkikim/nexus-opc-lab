@@ -12,3 +12,30 @@ groups:
         expr: max by (instance, device) (node_md_disks_required - ignoring (state) node_md_disks{state="active"}) > 0
         for: 1m
         labels: { where: "{{ $labels.instance }}" }
+
+  # The health of the disks, from what each one records. lab_disk_health is 0 when
+  # all is well, 1 for a few replaced sectors, 2 for a disk that wears out and 3 for
+  # one that reports that it is failing: see common/files/disk_health.py. The age of
+  # a disk is no problem, nor is a disk that the lab does not use.
+  - name: disks
+    # They change over days.
+    interval: 1m
+    rules:
+      - alert: Disk failing
+        expr: lab_disk_health == 3 and on (instance, disk) lab_disk_bytes{used="yes"}
+        labels: &disk { where: "{{ $labels.disk }} ({{ $labels.model }}), {{ $labels.instance }}" }
+
+      - alert: Disk wearing out
+        expr: lab_disk_health == 2 and on (instance, disk) lab_disk_bytes{used="yes"}
+        labels: *disk
+
+      # A few replaced sectors are nothing, as long as their number stays the same. A
+      # tired disk replaces some every few days: a week sees it, and leaves you the
+      # time to see the problem. It is compared with the lowest number of that week,
+      # not with nothing: the first number that arrives is not a growth.
+      - alert: Disk replaces more sectors
+        expr: >-
+          lab_disk_replaced_sectors - min_over_time(lab_disk_replaced_sectors[7d]) > 0
+          and on (instance, disk) lab_disk_health == 1
+          and on (instance, disk) lab_disk_bytes{used="yes"}
+        labels: *disk

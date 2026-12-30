@@ -1,22 +1,37 @@
 #!/usr/bin/env python3
 """Describe the lab host's disks, volumes, network cards and memory as metrics.
+Also the health of its disks, from SMART: what each one records about its own wear
+and errors.
 
 The agent reads them from a file, for the plan of the lab in Grafana: nothing in
 it is written down in advance, so it shows everything the lab host has.
 
-Usage: lab-inventory FILE [SECONDS]    write FILE, again every SECONDS
-       lab-inventory -                 print the metrics once
+Usage: lab-inventory FILE SECONDS HEALTH_SECONDS    write FILE every SECONDS, and
+                                    read the health of the disks every HEALTH_SECONDS
+       lab-inventory -              print the metrics once
 
 Written by nexus-opc-lab.
 """
 
 import glob
 import json
+import math
 import os
 import re
 import subprocess
 import sys
+import threading
 import time
+
+# It writes nothing but FILE, not even what Python keeps of a module.
+sys.dont_write_bytecode = True
+from disk_health import counts, readable, watched_level  # noqa: E402
+
+# How long a disk may take to give its health: one that sleeps first has to start.
+HEALTH_TIMEOUT = 30
+# What smartctl exits with when the disk sleeps, chosen here. Its own statuses add
+# up what it noticed: they never have all the bits at once.
+ASLEEP = 255
 
 
 def run_json(*command):
@@ -78,19 +93,79 @@ def memory_modules():
             yield int(number) * 1024 ** {"MB": 2, "GB": 3, "TB": 4}[unit], fields
 
 
+class Health:
+    """The health of one disk, read seldom, and kept in between. Each reading has
+    its own thread: a disk that hangs only holds its own."""
+
+    def __init__(self, disk):
+        self.disk = disk
+        self.figures = {}       # what the last good reading gave
+        self.read = None        # whether the last reading was good: None before the first
+        self.started = None
+        self.thread = None
+
+    def refresh(self, every):
+        """Start a reading if it is time for one."""
+        now = time.monotonic()
+        if self.thread and self.thread.is_alive():
+            # Even stopped, a program may stay stuck on a disk that hangs.
+            if now - self.started > HEALTH_TIMEOUT:
+                self.read = False
+        elif self.started is None or now - self.started >= every:
+            self.started = now
+            self.thread = threading.Thread(target=self.take, daemon=True)
+            self.thread.start()
+
+    def take(self):
+        # The first time, whatever it takes. Then a disk that sleeps is left asleep.
+        gently = [] if self.read is None else ["-n", f"standby,{ASLEEP}"]
+        try:
+            # It exits with an error as soon as the disk has something to say: only
+            # what it prints tells whether it could read it.
+            done = subprocess.run(["smartctl", "--json=c", "-a", *gently, f"/dev/{self.disk}"],
+                                  stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=HEALTH_TIMEOUT)
+            if gently and done.returncode == ASLEEP:
+                return
+            smart = json.loads(done.stdout or "{}")
+            if not readable(smart):
+                raise ValueError(f"smartctl exits with {done.returncode}")
+            self.figures = {"health": watched_level(smart), **counts(smart)}
+            self.read = True
+        except Exception as error:  # whatever the disk answered, the other metrics go on
+            print(f"{self.disk}: its health cannot be read: {error}", file=sys.stderr, flush=True)
+            self.read = False
+
+    def metrics(self):
+        """What the last good reading gave, even if the disk does not answer any
+        more: a disk that was failing still is."""
+        if self.read is not None:
+            yield "health_read", int(self.read)
+        yield from self.figures.items()
+
+
+def ports():
+    """Where each disk is plugged in. The name of a disk may change when the lab
+    host restarts, its port does not: two disks are not taken for one another."""
+    found = {}
+    for path in sorted(glob.glob("/dev/disk/by-path/*")):
+        found.setdefault(os.path.basename(os.path.realpath(path)), os.path.basename(path))
+    return found
+
+
 def used_bytes(mount):
     stat = os.statvfs(mount)
     return (stat.f_blocks - stat.f_bfree) * stat.f_frsize
 
 
-def inventory():
+def inventory(healths, health_seconds):
+    """The metrics. healths is what is kept of the disks from one time to the next."""
     metrics = []
 
     def metric(name, value, **labels):
         quoted = ",".join(f"{key}={json.dumps(str(label))}" for key, label in labels.items())
         metrics.append(f"lab_{name}{{{quoted}}} {value}")
 
-    columns = "NAME,TYPE,SIZE,ROTA,RM,TRAN,FSTYPE,MOUNTPOINT,MODEL"
+    columns = "NAME,TYPE,SIZE,ROTA,RM,TRAN,FSTYPE,MOUNTPOINT,MODEL,SERIAL"
     tree = run_json("lsblk", "--json", "--bytes", "-o", columns)["blockdevices"]
     lvs = run_json("lvs", "--reportformat", "json", "--units", "b", "--nosuffix",
                    "-o", "vg_name,lv_name,lv_size,data_percent,segtype")["report"][0]["lv"]
@@ -98,7 +173,7 @@ def inventory():
     groups = {os.path.basename(pv["pv_name"]): pv["vg_name"] for pv in pvs}
     whole, volumes = virtual_machines()
 
-    mounts, mirrors = {}, set()
+    mounts, mirrors, plugged, present = {}, set(), ports(), set()
 
     def walk(device):
         if device.get("mountpoint"):
@@ -111,14 +186,24 @@ def inventory():
         # Not the USB key, nor the volumes that look like disks.
         if disk["type"] != "disk" or disk["rm"] or disk["tran"] == "usb" or re.match(r"zd|rbd|nbd", disk["name"]):
             continue
-        name = disk["name"]
-        metric("disk_bytes", disk["size"], disk=name, model=(disk["model"] or "").strip(),
-               kind="hdd" if disk["rota"] else "ssd")
+        name, model = disk["name"], (disk["model"] or "").strip()
+        parts = [(part, next((c for c in part.get("children", []) if c["type"].startswith("raid")), None))
+                 for part in disk.get("children", []) if part["type"] == "part"]
+        # Used: given to a virtual machine, or with a part that the lab host uses.
+        used = name in whole or any(mirror or part["name"] in groups or part.get("mountpoint") for part, mirror in parts)
+        metric("disk_bytes", disk["size"], disk=name, model=model, kind="hdd" if disk["rota"] else "ssd",
+               used="yes" if used else "no")
+        # Another disk under the same name does not take over its health.
+        key = name, disk["serial"]
+        present.add(key)
+        health = healths.setdefault(key, Health(name))
+        health.refresh(health_seconds)
+        for figure, value in health.metrics():
+            metric(f"disk_{figure}", value, disk=name, model=model, port=plugged.get(name, ""))
         if name in whole:
             metric("disk_vm", 1, disk=name, **whole[name])
             continue
-        for order, part in enumerate(c for c in disk.get("children", []) if c["type"] == "part"):
-            mirror = next((c for c in part.get("children", []) if c["type"].startswith("raid")), None)
+        for order, (part, mirror) in enumerate(parts):
             mount = part.get("mountpoint") or ""
             if mirror:
                 use, group = "mirror", mirror["name"]
@@ -135,6 +220,9 @@ def inventory():
                 use, group = "other", ""
             metric("part_bytes", part["size"], disk=name, part=part["name"], order=order, use=use,
                    group=group, mount=mount, fstype=part["fstype"] or "")
+
+    for key in set(healths) - present:
+        del healths[key]
 
     for lv in lvs:
         group, volume, size = lv["vg_name"], lv["lv_name"], int(lv["lv_size"])
@@ -194,18 +282,21 @@ def inventory():
 
 
 def main():
+    healths = {}
     if sys.argv[1] == "-":
-        sys.stdout.write(inventory())
+        # Once to start the readings, and once with what they gave.
+        inventory(healths, math.inf)
+        for health in healths.values():
+            health.thread.join(HEALTH_TIMEOUT)
+        sys.stdout.write(inventory(healths, math.inf))
         return
-    target, every = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 0
+    target, every, health_seconds = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
     while True:
         # Replaced in one step: the agent never reads half a file.
         with open(f"{target}.new", "w") as file:
-            file.write(inventory())
+            file.write(inventory(healths, health_seconds))
         os.chmod(f"{target}.new", 0o644)
         os.replace(f"{target}.new", target)
-        if not every:
-            break
         time.sleep(every)
 
 

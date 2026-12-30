@@ -10,6 +10,10 @@ Needs deploy's tools, in $LAB_TOOLS or deploy_data/tools.
 """
 
 import ast
+import contextlib
+import importlib.machinery
+import importlib.util
+import io
 import ipaddress
 import json
 import os
@@ -18,6 +22,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -433,6 +438,67 @@ def outages(tree):
         lib.ansible(tree, work, ["-i", "localhost,", str(playbook)], stdout="lab", LAB_EVENTS=str(events))
         if recorded(events) != cases[0]["finds"]:
             yield "through Ansible: found %s, not %s" % (recorded(events), cases[0]["finds"])
+
+
+def script(path):
+    """A script without .py, as a module."""
+    loader = importlib.machinery.SourceFileLoader(re.sub(r"\W", "_", path.name), str(path))
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(module)
+    return module
+
+
+@check
+def disks(tree):
+    """The lab host report and the collector of the monitoring judge the health of
+    a disk as disk-health.json says, and the collector keeps what a disk said when
+    it does not answer or sleeps. smartctl is a stand-in."""
+    cases = json.loads((ROOT / "tests" / "disk-health.json").read_text())
+    sys.path.insert(0, str(ROOT / "common" / "files"))      # beside the collector, on the lab host
+    judge = importlib.import_module("disk_health")
+    report = script(ROOT / "steps" / "0-boot" / "files" / "lab-host-report")
+    collector = script(ROOT / "steps" / "4-monitoring" / "files" / "lab-inventory")
+
+    # What the collector says of the disks it cannot read is not a failure here.
+    with temporary() as folder, contextlib.redirect_stderr(io.StringIO()):
+        program, answer = Path(folder) / "smartctl", Path(folder) / "answer"
+        os.environ["PATH"] = folder + os.pathsep + os.environ["PATH"]
+
+        def read(health, smart, exits):
+            """Read the health of a disk now, and return its metrics."""
+            answer.write_text("" if smart is None else json.dumps(smart))
+            program.write_text("#!/bin/sh\ncat '%s'\nexit %d\n" % (answer, exits))
+            program.chmod(0o755)
+            health.refresh(0)
+            health.thread.join()
+            return dict(health.metrics())
+
+        for case in cases:
+            level, reasons = report.health_and_age(case["smart"] or {})
+            if [level, reasons] != [getattr(judge, case["report"][0]), case["report"][1]]:
+                yield "%s: the report says %s %s, not %s" % (case["what"], level, reasons, case["report"])
+            found = read(collector.Health("fixture"), case["smart"], case["exits"])
+            if found != case["monitoring"]:
+                yield "%s: the collector gives %s, not %s" % (case["what"], found, case["monitoring"])
+
+        failing = next(case for case in cases if case["report"][0] == "FAILING")
+        health = collector.Health("fixture")
+        read(health, failing["smart"], failing["exits"])
+        for what, exits, answers in (("sleeps", collector.ASLEEP, 1), ("does not answer", 2, 0)):
+            found = read(health, None, exits)
+            if found != {**failing["monitoring"], "health_read": answers}:
+                yield "a failing disk that %s: the collector gives %s" % (what, found)
+
+        # A disk that hangs: the reading goes on, and the collector does not wait.
+        program.write_text("#!/bin/sh\nexec sleep 60\n")
+        collector.HEALTH_TIMEOUT = 1
+        health, start = collector.Health("fixture"), time.monotonic()
+        health.refresh(0)
+        if time.monotonic() - start > 0.5 or dict(health.metrics()):
+            yield "a disk that hangs: the collector waits for it"
+        health.thread.join(10)
+        if dict(health.metrics()) != {"health_read": 0}:
+            yield "a disk that hangs: the collector gives %s" % dict(health.metrics())
 
 
 @check

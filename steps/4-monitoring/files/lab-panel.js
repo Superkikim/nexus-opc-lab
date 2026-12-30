@@ -260,7 +260,7 @@ const disks = lab('disk_bytes').map((s) => {
   const parts = lab('part_bytes', { disk: s.l.disk }).sort((a, b) => a.l.order - b.l.order);
   // What it looks like in the bay.
   const look = lookOf(s.l.disk);
-  return { name: s.l.disk, kind: s.l.kind, look, model: s.l.model, bytes: s.v, vm: given?.vm, parts };
+  return { name: s.l.disk, kind: s.l.kind, used: s.l.used === 'yes', look, model: s.l.model, bytes: s.v, vm: given?.vm, parts };
 }).sort((a, b) => natural(a.name, b.name));
 
 // Ceph's daemons on a virtual machine's disks of one kind: used, total, state.
@@ -295,11 +295,41 @@ function partUsed(disk, part) {
     (total, v) => total + (v.l.role === 'journal' ? v.v : osds(v.l.vm, disk.kind)?.used || 0), 0);
 }
 
-// A disk's state: down when a Ceph daemon on it is, a problem when its mirror
-// misses a member.
+// The health of a disk, from what it records itself: its state, and what it says in
+// words. The levels are those of common's files/disk_health.py: 0 is good, 3 is
+// failing. A disk that does not say how it is does not look fine.
+function diskHealth({ name }) {
+  const count = (figure) => lab(`disk_${figure}`, { disk: name })[0]?.v;
+  const level = count('health');
+  const silent = count('health_read') === 0;
+  const several = (n, what) => (n ? `${n} ${what}${n === 1 ? '' : 's'}` : '');
+  const life = count('life_used_percent');
+  const hours = count('power_on_hours');
+  return {
+    state: level === 3 ? DOWN : level > 0 || silent ? WARNING : OK,
+    says: [
+      silent ? 'its health cannot be read' : '',
+      level === 3 ? 'it reports that it is failing' : '',
+      several(count('unreadable_sectors'), 'unreadable sector'),
+      several(count('replaced_sectors'), 'replaced sector'),
+      several(count('data_errors'), 'data error'),
+      life === undefined ? '' : `${life} % of its expected life used`,
+      hours === undefined ? '' : `${(hours / 24 / 365.25).toFixed(1)} years of use`,
+    ],
+  };
+}
+
+// A disk's state: the worst of its health and of what is on it.
 function diskState(disk) {
+  if (!disk.used) return UNUSED;
+  const health = diskHealth(disk).state, held = heldState(disk);
+  return health === OK || held === DOWN ? held : health;
+}
+
+// The state of what is on a disk: down when a Ceph daemon on it is, a problem when
+// its mirror misses a member.
+function heldState(disk) {
   if (disk.vm) return osdState(disk.vm, disk.kind);
-  if (!disk.parts.length) return UNUSED;
   const states = disk.parts.filter((p) => p.l.use === 'group').flatMap((part) => lab('vm_disk_bytes', { group: part.l.group })
     .filter((v) => v.l.role !== 'journal').map((v) => osdState(v.l.vm, disk.kind)));
   if (states.includes(DOWN)) return DOWN;
@@ -333,7 +363,7 @@ function diskTile(disk, alone) {
   if (disk.vm) {
     const ceph = osds(disk.vm, disk.kind);
     fill = percent(ceph?.used, ceph?.total);
-  } else if (disk.parts.length) {
+  } else if (disk.used) {
     fill = percent(sum(disk.parts.map((part) => ({ v: partUsed(disk, part) }))), disk.bytes);
   }
   const empty = !disk.vm ? 'not used' : installed('ceph') ? '?' : 'not used yet';
@@ -346,7 +376,7 @@ function diskTile(disk, alone) {
   const owners = disk.vm ? [disk.vm] : [...new Set(disk.parts.flatMap((p) => lab('vm_disk_bytes', { group: p.l.group }).map((v) => v.l.vm)))];
   const how = disk.vm ? `whole disk → ${disk.vm}` : owners.length && alone
     ? `${disk.parts.map((p) => `${p.l.part} (LVM group ${p.l.group})`).join(', ')} → ${owners.join(', ')}` : '';
-  const tip = ` data-tip="${esc([`/dev/${disk.name}`, how, temperature ? `${Math.round(temperature)} °C` : ''].filter(Boolean).join(' · '))}"`;
+  const tip = ` data-tip="${esc([`/dev/${disk.name}`, how, ...diskHealth(disk).says, temperature ? `${Math.round(temperature)} °C` : ''].filter(Boolean).join(' · '))}"`;
   return `<div class="slot ${disk.look}"><div class="box drive"${clickable(disk.name, links)}${tip}>${liquid(fill)}
     <div class="title">${dot(diskState(disk))}${esc(disk.name)}</div>
     <div class="sub">${esc(size(disk.bytes, 1000))}</div>

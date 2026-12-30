@@ -52,7 +52,7 @@ The plan draws the lab, with monitoring on the side:
 | The services | Ceph: its health, and how full each storage class is. OpenStack: instances, processors and memory given, volumes, floating IPs, images. Kubernetes: how many nodes, each of them under the pointer. Identity: Keycloak, with the logins and the failed ones of the last 24 hours |
 | Virtual machines | One box for each, with a standing level for its processor (**C**), its memory (**R**) and each of its disks. The letter of a disk, and its colour, say what kind of disk of the lab host holds it: **N** for NVMe, **S** for SSD, **H** for hard disk |
 | Proxmox VE | The processors and memory given to the virtual machines, how full their disks' storage is, and the two bridges |
-| Lab host | Every disk (its kind, the space used, its activity), with what is on the disks of the mirror drawn above them; the processor with one gauge for each thread; the memory, with its modules; and every network card |
+| Lab host | Every disk (its kind, its health, the space used, its activity), with what is on the disks of the mirror drawn above them; the processor with one gauge for each thread; the memory, with its modules; and every network card |
 
 The virtual machines are in two groups. Those on the left would be physical servers in a real cloud: you can find why in the [“In a real cloud” section of Architecture](../../docs/architecture.md#in-a-real-cloud).
 
@@ -87,13 +87,40 @@ Everything on it follows the lab, each thing at its own pace:
 | The processor of each server and each thread of the lab host, the memory, the activity of the lab host's disks and network cards | Every second |
 | How full the lab host's disks are | Every 5 seconds |
 | A server that stops | After 45 seconds |
+| The health of the lab host's disks | Every 30 minutes: it changes over days |
 | The rest | Within 15 to 30 seconds |
 
 Kubernetes' nodes are among the rest: they are instances, and cannot reach Grafana.
 
-Disks, network cards and memory modules are not written down anywhere: a collector on the lab host, [`lab-inventory`](files/lab-inventory), finds them. A lab host with 20 disks shows 20 disks, 12 on a line.
+Disks, network cards and memory modules are not written down anywhere: a collector on the lab host, [`lab-inventory`](files/lab-inventory), finds them. A lab host with 20 disks shows 20 disks, 12 on a line. A disk that the lab does not use is grey.
 
 The lab uses one network card. Another one shows in grey, as not used. A card becomes used once it is part of a bridge (which connects virtual machines to it) or of a bond (which joins it to another card), or once it has an address. It is then green, or red if its cable is out.
+
+### The health of the disks
+
+A disk records its own wear and its errors: this is called SMART. The collector reads it, and judges it with the same rules as [the lab host report](../0-boot/README.md#check). Point at a disk to see what it says:
+
+| What the disk says | Its dot | Counted as a problem |
+|---|---|---|
+| It has replaced a few *sectors*, up to 50. A sector is a small piece of the disk: it keeps spare ones, for those that go bad | Orange | Only if it replaced more in the last week |
+| It has replaced more than 50 of them | Orange | Yes |
+| It has sectors that it can no longer read | Orange | Yes |
+| For an NVMe drive: it had data errors, or has used 80 % of the life its maker expects | Orange | Yes |
+| It reports that it is failing | Red | Yes: replace it |
+| Nothing: its health cannot be read | Orange | No |
+| Its age, whatever it is | Green | No |
+
+- A disk that stops answering turns orange, and what it said last still counts: one that was failing stays red.
+- The health of a disk that the lab does not use shows under the pointer, but its dot stays grey and it is never a problem.
+- A disk that sleeps is not woken up to be read, except the first time after the lab host starts.
+
+You can find why age does not count in the [“Why is an old disk not a problem?” section of Decisions](../../docs/decisions.md#why-is-an-old-disk-not-a-problem).
+
+To see everything a disk says, with the serial number that is printed on its label, here for `sda`:
+
+```sh
+ssh -F deploy_data/lab/ssh/config <lab host address> sudo smartctl -a /dev/sda
+```
 
 ### The virtual machines
 
@@ -164,7 +191,7 @@ ssh -F deploy_data/lab/ssh/config monitoring sudo lab-sources list
 
 ### Problems
 
-Problems are shown, not sent: the lab sends no mail. They cover the servers, Ceph, OpenStack and its database and queue, Kubernetes, single sign-on, the pages and APIs (with their certificates, 14 days before they expire) and the monitoring itself. The problems of a layer come with its step: nothing is reported because a later step is not done. **Problems**, on the Lab dashboard, counts them: right-click it to see each one, with a link to where to look.
+Problems are shown, not sent: the lab sends no mail. They cover the servers, the disks of the lab host, Ceph, OpenStack and its database and queue, Kubernetes, single sign-on, the pages and APIs (with their certificates, 14 days before they expire) and the monitoring itself. The problems of a layer come with its step: nothing is reported because a later step is not done. **Problems**, on the Lab dashboard, counts them: right-click it to see each one, with a link to where to look.
 
 ---
 
