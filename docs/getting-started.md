@@ -53,8 +53,6 @@ cd nexus-opc-lab
 
 The first time, `./deploy` downloads its tools into this folder. If others are missing, it offers to install them: answer `y`. `sudo` may ask for your password.
 
-It then opens a page in your browser, which follows the installation to its end: keep it open. It says where the run stands, and when it waits for your answer in the terminal. You can find what it shows in the [“The page that follows the run” section of Workflow](workflow.md#the-page-that-follows-the-run).
-
 The lab host takes the address your DHCP server gives it. `./deploy` shows this address when it ends: reserve it on your DHCP server, so that it does not change. To choose a fixed address instead, run `./deploy --ip <free address>`.
 
 ## 2. Make the USB key
@@ -68,6 +66,8 @@ The lab host takes the address your DHCP server gives it. `./deploy` shows this 
 ![Choosing the USB key, then the QR code to scan](images/usb-key.svg)
 
 Leave `./deploy` running: it waits for the lab host.
+
+It now opens a page in your browser, which follows the installation to its end: keep it open. It says where the run stands, and when it waits for your answer in the terminal. You can find what it shows in the [“The page that follows the run” section of Workflow](workflow.md#the-page-that-follows-the-run).
 
 ## 3. Boot the lab host
 

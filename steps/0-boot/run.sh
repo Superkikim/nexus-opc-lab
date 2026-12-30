@@ -83,7 +83,8 @@ follow_boot() {
 print(json.load(open(sys.argv[1]))["seed_id"])' "$booted_file")\"."
 }
 
-# Say on the page what is waited for.
+# Say on the page what is waited for. The terminal has nothing to ask until then: the
+# USB key is made, if it was to make.
 announce_wait() {
     if [ -n "$restarted" ]; then
         boot_stage "" "$waits_for_boot" "It restarts by itself, which takes a few minutes: leave the key in it. If it does not start on the key, $boot_menu."
@@ -92,6 +93,7 @@ announce_wait() {
     else
         boot_stage you "$waits_for_boot" "Start the lab host with the USB key in it. If it does not start on the key, $boot_menu."
     fi
+    show_live_page
 }
 
 # The lab host started again, on its SSDs.
@@ -153,6 +155,8 @@ if [ -f "$address_file" ]; then
 fi
 # shellcheck disable=SC2086 # no argument if it is empty
 ask "not confirmed." disks "$survey_file" "$confirmed_file" $previous_lab
+# If the lab host was on the USB key from the start, nothing showed it before.
+show_live_page
 if [ -n "$previous_lab" ]; then
     forget_lab
 fi

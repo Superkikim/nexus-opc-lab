@@ -26,7 +26,7 @@ The `opentofu` check downloads the providers, so it needs the Internet.
 | `outages` | When a service of the Internet does not answer, what the tool says is enough to name it, and nothing else is blamed on the Internet. The messages are in [`outages.json`](outages.json). |
 | `disks` | The lab host report and the monitoring's collector judge the health of a disk as they should, a disk that sleeps or does not answer keeps what it said last, and one that hangs does not hold the collector. What the disks say, and what is expected, are in [`disk-health.json`](disk-health.json). |
 | `updates` | The list of the updates that wait for a server says which ones, whether they are for security, and since when. What `apt` says, and what is expected, are in [`updates.json`](updates.json). |
-| `simulate` | The real `./deploy` goes from start to end: success, failure then continue, a service of the Internet that does not answer, Ctrl-C, redeployment, a USB key lost at the restart, no terminal, a version that an installed lab must keep. It runs the playbooks in order, gives each step the secrets of the steps so far and no other, fills the vault step by step, keeps what its owner adds during a run, asks for its password if it changed, keeps the logs, the report and the list of the installed steps, records each question with its answer, and leaves no process, temporary folder or password behind. The page that follows the run opens once, shows the run while it goes on and how it ended, even killed; a page that cannot be made does not stop `./deploy`. It does not run the page's JavaScript. |
+| `simulate` | The real `./deploy` goes from start to end: success, failure then continue, a service of the Internet that does not answer, Ctrl-C, redeployment, a USB key lost at the restart, no terminal, a version that an installed lab must keep. It runs the playbooks in order, gives each step the secrets of the steps so far and no other, fills the vault step by step, keeps what its owner adds during a run, asks for its password if it changed, keeps the logs, the report and the list of the installed steps, records each question with its answer, and leaves no process, temporary folder or password behind. The page that follows the run opens once, and only when no question waits in the terminal. It shows the run while it goes on and how it ended, even killed; a page that cannot be made does not stop `./deploy`. It does not run the page's JavaScript. |
 
 In [`simulate`](simulate), Ansible, OpenTofu, `ssh`, nexus-seed and the browser are stubs:
 stand-ins that answer as a lab would. The scenarios, the order of the playbooks
@@ -37,7 +37,8 @@ last step that is installed after it (all of them if it is not given), and a
 the page shows its end. `owner` is what you do in the vault while a playbook
 runs. `key_lost` makes the lab host lose its USB key at the first restart on it,
 and `stages` is what the page then says, in order. `version` gives the code
-other versions for that run, and `says` is what `./deploy` must then say. The made-up values of
+other versions for that run, and `says` is what `./deploy` must then say. `opens` is false when the run stops
+before its page opens in the browser. The made-up values of
 the templates are in [`fixtures.yml`](fixtures.yml): a new variable that deploy
 gives, or that a playbook registers for a template, goes there.
 

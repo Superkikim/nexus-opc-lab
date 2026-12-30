@@ -3,7 +3,8 @@
 
 Usage: page LOGS_DIR [--run NAME] [--open] [--choose]
        page LOGS_DIR --start RUN_DIR VAULT PASSWORD_STORE SERVICES_FILE
-            STEPS_FILE SSO_USER [--open] STEP_FOLDER...
+            STEPS_FILE SSO_USER STEP_FOLDER...
+       page LOGS_DIR --show [--open]
        page LOGS_DIR --live RUN_DIR DEPLOY_PID
        page LOGS_DIR --end RUN_DIR RESULT
 
@@ -20,9 +21,10 @@ report.html, in the folder of a run, is one file with its data inside:
 LOGS_DIR/live.html follows the run that goes on. It loads live.js beside it
 again every few seconds, and the log from live-log/ when it is shown:
 
-  --start      Make the page as the run starts, and with --open show it. It
-               keeps in the folder of the run what the pages need to know of the
-               steps. It needs PyYAML, which the venv of deploy has
+  --start      Make the page as the run starts. It keeps in the folder of the run
+               what the pages need to know of the steps. It needs PyYAML, which the
+               venv of deploy has
+  --show       Say where the page is, and with --open open it in the browser
   --live       Keep live.js up to date, as long as deploy lives
   --end        Write how the run ended. RESULT: SUCCESS, FAILED or INTERRUPTED
 
@@ -42,6 +44,8 @@ from lablog import annotated, by_tool, date, duration, events, ongoing, outage_l
 
 RESULTS = ("SUCCESS", "FAILED", "INTERRUPTED")
 TEMPLATE = pathlib.Path(__file__).with_name("page.html")
+# In the logs: the page that follows a run.
+LIVE = "live.html"
 # In the folder of a run: its steps, and where the lab keeps what the page shows.
 DECLARED = "page.json"
 # Where page.html takes the data of a run, as JSON.
@@ -334,8 +338,7 @@ class Live:
 def start(logs, arguments):
     """The page of a run that starts: live.html, its first data, and what the
     pages need of the steps."""
-    opened = "--open" in arguments
-    run, vault, store, services, installed, sso_user, *folders = [item for item in arguments if item != "--open"]
+    run, vault, store, services, installed, sso_user, *folders = arguments
     logs, run = pathlib.Path(logs), pathlib.Path(run)
     write(run / DECLARED, json.dumps({
         "steps": declare(folders),
@@ -346,11 +349,7 @@ def start(logs, arguments):
         old.unlink()
     write_index(logs, but=run.name)
     Live(logs, run).publish()
-    page = logs / "live.html"
-    write_html(page, "null")     # its data is in live.js
-    print("Follow this run in your browser: %s" % page, flush=True)
-    if opened:
-        open_apart(page)
+    write_html(logs / LIVE, "null")     # its data is in live.js
 
 
 def open_apart(page):
@@ -432,6 +431,12 @@ def main():
             start(logs, options[1:])
         except Exception as error:
             sys.exit("The page of this run could not be made, and deploy goes on without it: %s" % error)
+        return
+    if options[:1] == ["--show"]:
+        page = pathlib.Path(logs) / LIVE
+        print("Follow this run in your browser: %s" % page, flush=True)
+        if "--open" in options:
+            open_apart(page)
         return
     if options[:1] == ["--live"] and len(options) == 3:
         follow(logs, options[1], int(options[2]))

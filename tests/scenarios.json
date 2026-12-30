@@ -82,7 +82,7 @@
     {"name": "another version of Ceph over an installed lab, then the one it has",
      "runs": [
        {"answers": ["install", "erase"], "status": 0, "result": "SUCCESS", "playbooks": "install"},
-       {"answers": ["continue"], "version": {"ceph_version": "99.0.0"}, "status": 1, "result": null, "live": "FAILED",
+       {"answers": ["continue"], "version": {"ceph_version": "99.0.0"}, "status": 1, "result": null, "live": "FAILED", "opens": false,
         "playbooks": "none", "says": "This one has: Ceph (ceph_version) "},
        {"answers": ["continue"], "status": 0, "result": "SUCCESS", "playbooks": "continue"}]},
     {"name": "another version of Ceph, redeployed from scratch",
@@ -121,7 +121,7 @@
     {"name": "a question stopped with Ctrl-C, then continued without a terminal",
      "runs": [
        {"answers": ["install", "erase"], "status": 0, "result": "SUCCESS", "playbooks": "install"},
-       {"answers": ["Ctrl-C"], "status": 130, "result": null, "live": "INTERRUPTED", "playbooks": "none"},
+       {"answers": ["Ctrl-C"], "status": 130, "result": null, "live": "INTERRUPTED", "opens": false, "playbooks": "none"},
        {"answers": [], "terminal": false, "status": 0, "result": "SUCCESS", "playbooks": "continue"}]},
     {"name": "an erasure refused, then no terminal to confirm it",
      "runs": [

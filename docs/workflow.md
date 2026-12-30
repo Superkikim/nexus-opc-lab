@@ -60,7 +60,7 @@ A run shows in two places: a page in your browser, to follow it, and the termina
 
 ### The page that follows the run
 
-As it starts, `./deploy` opens a page in your browser. It updates by itself: keep it open, the same page shows how the run ended. It needs no server and works offline. Its address does not change: `deploy_data/lab/logs/live.html`. Without a terminal, in a scheduled task for example, the page is written but not opened.
+Once `./deploy` has nothing more to ask in the terminal, it opens a page in your browser: right after **Continue**, for example. Before an installation, this is when the USB key is made, or while the lab host starts on it. The page updates by itself: keep it open, the same page shows how the run ended. It needs no server and works offline. Its address does not change: `deploy_data/lab/logs/live.html`. Without a terminal, in a scheduled task for example, the page is written but not opened.
 
 It shows:
 

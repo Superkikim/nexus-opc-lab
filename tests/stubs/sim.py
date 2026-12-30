@@ -249,6 +249,10 @@ def nexus_seed(arguments):
     data = Path(arguments[arguments.index("--data-dir") + 1])
     record("nexus-seed", command=arguments[0])
     booted = data / "receiver" / "booted.json"
+    if arguments[0] == "create":
+        # The key is made: deploy sees its checksum, and nothing more is asked.
+        write(data / "checksums" / "SIMKEY", "simulated\n")
+        until(lambda: "Waiting for the lab host to start" in said())
     if plan().get("key_lost"):
         # You plug the key in again once deploy says that it is lost.
         until(lambda: "It does not see the key" in said())

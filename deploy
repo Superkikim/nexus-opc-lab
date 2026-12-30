@@ -101,6 +101,10 @@ choose_what_to_do
 check_versions
 ip="$(remember ip "$ip")"
 name="$(remember name "$name")"
+# Nothing more is asked. Before an installation, step 0 shows the page.
+if [ "$state" = installed ]; then
+    show_live_page
+fi
 
 for number in "${!step_folders[@]}"; do
     if [ "$number" != "$BOOT_STEP" ] || [ "$state" != installed ]; then
