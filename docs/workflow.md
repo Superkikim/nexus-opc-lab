@@ -9,6 +9,7 @@ How to use `./deploy` once you know the lab: follow a run, find out why it stopp
 | Repair a run that stopped | [If it stops](#if-it-stops) |
 | Continue, apply a change, or start over | [Run it again](#run-it-again) |
 | Get a newer version of the lab | [Update the lab](#update-the-lab) |
+| Install Debian's updates | [Update the servers](#update-the-servers) |
 | Open a page or run a command | [Reach the lab](#reach-the-lab) |
 | Find a password | [Passwords and keys](#passwords-and-keys) |
 | Know what to keep, and where it is | [Where your data goes](#where-your-data-goes) |
@@ -250,6 +251,23 @@ Choose **Continue**, the first choice of the [“Run it again” section](#run-i
 - **Take the new versions:** [redeploy from scratch](#run-it-again).
 
 You can find why in the [“Why does an installed lab keep its versions?” section of Decisions](decisions.md#why-does-an-installed-lab-keep-its-versions).
+
+## Update the servers
+
+`./deploy` updates a server once, when it is new. After that, the **Updates** dashboard of Grafana shows what waits, and you install it when it suits you, for example on `identity`:
+
+```sh
+ssh -F deploy_data/lab/ssh/config identity
+sudo apt update
+sudo apt full-upgrade
+```
+
+If the dashboard then says that the server must restart, run `sudo reboot` there.
+
+> [!IMPORTANT]
+> Do one server at a time, and look at the **Lab** dashboard before the next one: everything must be green again. An update can restart the services of a server, and a restart stops all that runs on it: for `compute`, all the instances. On `controller` and `compute`, an update of Docker (`docker-ce`) restarts all the containers of OpenStack.
+
+The lab host installs Debian's security updates by itself, but not those of Proxmox VE. You can find more in the [“Protection of the lab host” section of Security](security.md#protection-of-the-lab-host).
 
 ## Reach the lab
 

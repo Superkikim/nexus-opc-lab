@@ -7,7 +7,8 @@
 #   in_use          a file that is there once something is installed on the server
 #   server_address  its address, as the lab host reaches it
 
-# An update may restart a service, or a server that others need: see docs/decisions.md.
+# An update may restart a service, or a server that others need: see "Why do the servers
+# not update themselves?" in docs/decisions.md.
 - name: Stop the timers of Debian's automatic updates
   ansible.builtin.systemd_service:
     name: "{{ item }}"

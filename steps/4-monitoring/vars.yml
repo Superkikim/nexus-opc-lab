@@ -99,6 +99,18 @@ inventory_seconds: 5
 # program for this, does it as often.
 disk_health_seconds: 1800
 
+# The updates that wait for each server: where the list is, for the agent; how often it
+# is made again, in seconds; and how old the list of the packages may be before it is
+# downloaded again. See common's files/lab-updates.
+updates_dir: /var/lib/lab-updates
+updates_seconds: 900
+updates_download_seconds: 86400
+
+# After how many days an update that waits shows in orange, and after how many a server
+# whose list of packages does not download any more.
+updates_late_days: 14
+updates_blind_days: 3
+
 # The plan of the lab says when a disk will be full, at its pace over the first of
 # these times, if it is sooner than full_soon_hours. The second one is shorter: a
 # large file written once is soon forgotten.

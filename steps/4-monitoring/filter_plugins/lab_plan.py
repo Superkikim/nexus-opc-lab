@@ -105,6 +105,15 @@ QUERIES = {
     "login_failures": logins('!=""', "24h"),
     "login_failures_now": logins('!=""', "5m"),
     "probes": "probe_success",
+    # The updates that wait: the packages, each counted once whatever the number of
+    # servers; then the servers to restart, the time of the oldest wait, and the servers
+    # that do not download their list any more.
+    "updates": "count(count by (package) (updates_package)) or vector(0)",
+    "updates_security": 'count(count by (package) (updates_package{security="yes"})) or vector(0)',
+    "updates_restart": "count(updates_restart) or vector(0)",
+    "updates_wait": "time() - min(updates_package or updates_restart)",
+    "updates_blind": "count(time() - updates_looked > UPDATES_BLIND * 86400) or vector(0)",
+    "updates_listed": "count(updates_looked)",
     "monitoring_state": 'count(up{job!="server"} == 0) > bool 0 or vector(0)',
 }
 
@@ -166,6 +175,7 @@ def config(vms, settings, style):
         "failed_logins_warning": int(settings["failed_logins_warning"]),
         "live": {"stream": settings["live_stream"], "seconds": int(settings["live_seconds"])},
         "full_soon": int(settings["full_soon_hours"]) * 3600,
+        "updates_late_days": int(settings["updates_late_days"]),
         "styles": (FILES / style).read_text(),
     }
 
@@ -177,7 +187,7 @@ def filled(expr, settings):
     }
     for name, value in values.items():
         expr = expr.replace(f"[{name}]", f"[{value}]")
-    return expr.replace("SSO_REALM", settings["sso_realm"])
+    return expr.replace("SSO_REALM", settings["sso_realm"]).replace("UPDATES_BLIND", str(settings["updates_blind_days"]))
 
 
 def panel(vms, settings, page, style, element, targets):

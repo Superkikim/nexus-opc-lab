@@ -7,7 +7,12 @@
 
 // --- Metrics ---
 
-prometheus.exporter.unix "server" { }
+// With the updates that wait: see tasks/updates.yml.
+prometheus.exporter.unix "server" {
+	textfile {
+		directory = "{{ updates_dir }}"
+	}
+}
 
 // Ceph's dashboards need "cluster".
 discovery.relabel "server" {

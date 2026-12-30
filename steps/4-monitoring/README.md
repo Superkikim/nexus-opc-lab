@@ -33,6 +33,7 @@ The first page is the **Lab** dashboard. If no dot on it is orange or red, every
 |---|---|---|
 | **Lab** | This step | How the whole lab is doing: see below |
 | **Virtual machines** | This step | Every virtual machine in detail: see below |
+| **Updates** | This step | The updates that wait for each server: see below |
 | **Node Exporter Full** | This step | Everything about one server: the community's [Node Exporter Full](https://grafana.com/grafana/dashboards/1860) dashboard |
 | **Ceph** (folder) | [Step 5](../5-ceph/README.md) | Ceph's own dashboards, with one of their bugs corrected: you can find it in the [Red Hat bug report 2380071](https://bugzilla.redhat.com/show_bug.cgi?id=2380071) |
 | **OpenStack** (folder) | [Step 6](../6-openstack/README.md) | Instances, the hypervisor's capacity, volumes, networks, floating IPs, images and agents; then its database (MariaDB) and its queue (RabbitMQ) |
@@ -64,6 +65,7 @@ To read it:
 | A tank or a level | How full it is: orange from 80 %, red from 90 % |
 | *full in 3 h* | At the pace of the last minutes, this disk will be full then. It only shows when that is less than a day away |
 | The errors in the logs | Counted over the last 5 minutes: their dot turns orange above 100 |
+| *Updates* | How many packages wait, without a dot: it is normal that some do. It turns orange when one has waited for 14 days, or when a server cannot look for its updates any more |
 
 The plan knows every part from the start. A service turns from grey to colour when its step ends. From then on, one that stops answering is red, not grey: its step leaves a mark in Prometheus, the metric `lab_layer_installed`.
 
@@ -128,7 +130,22 @@ The **Virtual machines** dashboard shows every virtual machine that Proxmox VE r
 
 The plan leads there from **+N other VMs**, under *Virtual machines*, when there are some, and from that title's menu.
 
-Both pages are drawn by [`lab-panel.js`](files/lab-panel.js) and [`vms-panel.js`](files/vms-panel.js), with what they share in [`panel-common.js`](files/panel-common.js), in Grafana's [Business Text](https://grafana.com/grafana/plugins/marcusolsson-dynamictext-panel/) plugin, which `./deploy` installs. Grafana's own panels cannot draw it.
+The plan and this page are drawn by [`lab-panel.js`](files/lab-panel.js) and [`vms-panel.js`](files/vms-panel.js), with what they share in [`panel-common.js`](files/panel-common.js), in Grafana's [Business Text](https://grafana.com/grafana/plugins/marcusolsson-dynamictext-panel/) plugin, which `./deploy` installs. Grafana's own panels cannot draw it.
+
+### The updates
+
+Debian publishes updates of its packages all the time, some of them to correct security problems. The **Updates** dashboard shows those that wait, on the lab host, the virtual machines and Kubernetes' nodes. Its two tables show:
+
+| Table | What it shows |
+|---|---|
+| **Servers** | For each server: how many packages wait, how many of them for security, for how long, and whether it must restart. A new kernel only runs after a restart. Click a server to see its packages only |
+| **Packages** | For each package: the version installed and the new one, on how many servers, and for how long |
+
+The virtual machines and the nodes install nothing by themselves: you decide when. You can find how in the [“Update the servers” section of Workflow](../../docs/workflow.md#update-the-servers), and why in the [“Why do the servers not update themselves?” section of Decisions](../../docs/decisions.md#why-do-the-servers-not-update-themselves).
+
+Each server downloads the list of the new packages once a day, and compares it with what it has every 15 minutes: an update that you install leaves the table by then. The program that does it, [`lab-updates`](../../common/files/lab-updates), installs nothing. The versions that the lab pins, such as those of Ceph and Kubernetes, are not in the table: they come with [a newer version of the lab](../../docs/workflow.md#update-the-lab).
+
+### How long the data stays
 
 Metrics are kept for 30 days, up to 10 GB. Logs are kept for two weeks.
 

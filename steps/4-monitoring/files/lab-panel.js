@@ -143,6 +143,7 @@ const menus = {
   ],
   labHost: [metrics(labHost, 'The lab host’s metrics'), logs('The lab host’s logs', `{host="${labHost}"}`)],
   logs: [logs('All the logs', '{host=~".+"}')],
+  updates: [dashboard('What waits, and on which server', CONFIG.dashboards.updates)],
   errors: [logs('The errors', '{host=~".+", source!="kubernetes"} | detected_level=~"error|critical|fatal"')],
   kubernetes: [
     link('Manage in Headlamp', CONFIG.pages.kubernetes),
@@ -651,6 +652,26 @@ function identity() {
   return { state, sub: 'single sign-on', body };
 }
 
+// The updates that wait for you. That some do is normal: no dot, until one has waited
+// for too long, or a server cannot tell any more.
+function updates() {
+  const servers = (n) => `${n} server${n === 1 ? '' : 's'}`;
+  const listed = one('updates_listed');
+  const packages = one('updates') ?? 0, security = one('updates_security') ?? 0;
+  const restart = one('updates_restart') ?? 0, blind = one('updates_blind') ?? 0;
+  const days = Math.floor((one('updates_wait') ?? 0) / 86400);
+  const value = !listed ? '?' : packages ? `${packages} to install` : 'none';
+  const late = days >= CONFIG.updates_late_days;
+  return chip('Updates', value, late || blind ? WARNING : undefined, 'updates', menus.updates, {
+    tip: [
+      security ? `${security} for security` : '',
+      days ? `the oldest has waited ${days} day${days === 1 ? '' : 's'}` : '',
+      blind ? `${servers(blind)} cannot look for updates` : '',
+    ].filter(Boolean).join(' · '),
+    note: restart ? `${servers(restart)} to restart` : '',
+  });
+}
+
 function monitoring() {
   // The servers: the virtual machines, and the lab host.
   const known = (one('sources_read') ?? 0) + Object.keys(CONFIG.vms).length + 1;
@@ -666,6 +687,7 @@ function monitoring() {
     ${chip('Grafana', 'you are here', OK, 'grafana', menus.grafana)}
     ${chip('Pages and APIs', `${probes.filter((s) => s.v === 1).length} of ${probes.length} answer`,
       probes.length && probes.every((s) => s.v === 1) ? OK : WARNING, 'endpoints', menus.endpoints)}
+    ${updates()}
     ${chip('Problems', problems || 'none', problems ? DOWN : OK, 'problems', menus.problems)}
     ${chip(`Errors in the logs, ${CONFIG.errors.window}`, errors,
       errors > CONFIG.errors.warning ? WARNING : OK, 'errors', menus.errors)}</aside>`;

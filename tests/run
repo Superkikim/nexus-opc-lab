@@ -505,6 +505,19 @@ def disks(tree):
 
 
 @check
+def updates(tree):
+    """The list of the updates that wait says what apt does, and since when, as
+    updates.json says. apt-get is a stand-in."""
+    collector = script(ROOT / "common" / "files" / "lab-updates")
+    for case in json.loads((ROOT / "tests" / "updates.json").read_text()):
+        said, state = "\n".join(case["apt"]), case["state"]
+        collector.run = lambda *_: subprocess.CompletedProcess([], 0, said, "")
+        found = collector.describe(state, 1000, collector.waiting(), case["running"], case["newest"])
+        if found != case["metrics"] or state != case["kept"]:
+            yield "%s: the metrics are %s, and it keeps %s" % (case["what"], found, state)
+
+
+@check
 def simulate(tree):
     """The real deploy, from start to end, without a lab: see tests/simulate."""
     program = tree.root / "tests" / "simulate"

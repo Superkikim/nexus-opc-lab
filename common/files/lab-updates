@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""List the updates that wait for this server, as metrics, for the "Updates"
+dashboard. It installs nothing.
+
+Usage: lab-updates FOLDER SECONDS
+
+Writes FOLDER/updates.prom, which the agent sends:
+
+  updates_package  an update that waits: its value is the time it was first seen.
+                   installed="new" is a package that comes with another update
+  updates_restart  the server runs an older kernel than the one it has: same value
+  updates_looked   the last time the list of the packages was downloaded, or 0
+
+The list is only downloaded again after SECONDS. In between, it says what is left of
+it: what you install disappears at the next run. What it saw, and when, is in
+FOLDER/state.json. Python 3 standard library only.
+"""
+
+import functools
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+BOOT = Path("/boot")
+# The longest a download of the list may take, in seconds.
+LIMIT = 600
+# How apt announces a package it would install: its name, its version if it is there,
+# the new one, and where it comes from.
+UPDATE = re.compile(r"^Inst (\S+) (?:\[([^\]]*)\] )?\((\S+) ([^\[)]*)")
+
+
+def run(*command):
+    return subprocess.run(command, capture_output=True, text=True, timeout=LIMIT, env={**os.environ, "LC_ALL": "C"})
+
+
+def download():
+    """Download the list of the packages. Says whether all of it came."""
+    try:
+        done = run("apt-get", "-q", "update", "-o", "APT::Update::Error-Mode=any")
+    except subprocess.TimeoutExpired:
+        print("The list of the packages did not come within %d seconds." % LIMIT, file=sys.stderr)
+        return False
+    if done.returncode != 0:
+        print("The list of the packages did not come: %s" % done.stderr.strip(), file=sys.stderr)
+    return done.returncode == 0
+
+
+def waiting():
+    """The updates that wait. A package held at its version is not one of them."""
+    done = run("apt-get", "-s", "-o", "Debug::NoLocking=true", "dist-upgrade")
+    if done.returncode != 0:
+        sys.exit("apt cannot say what waits: %s" % done.stderr.strip())
+    found = []
+    for line in done.stdout.splitlines():
+        match = UPDATE.match(line)
+        if match:
+            name, installed, available, origin = match.groups()
+            found.append({"package": name, "installed": installed or "new", "available": available,
+                          "security": "yes" if "security" in origin.lower() else "no"})
+    return found
+
+
+def newest_kernel():
+    """The kernel the server would start on, or nothing."""
+    def compare(one, other):
+        return 1 if run("dpkg", "--compare-versions", one, "gt", other).returncode == 0 else -1
+
+    found = [path.name.split("-", 1)[1] for path in BOOT.glob("vmlinuz-*")]
+    return max(found, key=functools.cmp_to_key(compare), default="")
+
+
+def metric(name, labels, value):
+    text = ",".join('%s="%s"' % (key, re.sub(r'(["\\])', r"\\\1", label)) for key, label in labels.items())
+    return "%s%s %d" % (name, "{%s}" % text if text else "", value)
+
+
+def describe(state, now, updates, running, newest):
+    """The metrics. state remembers when each update was first seen: a newer version of
+    a package that waits already does not start its time again."""
+    seen = state.get("packages", {})
+    state["packages"] = {update["package"]: seen.get(update["package"], now) for update in updates}
+    lines = [metric("updates_package", update, state["packages"][update["package"]]) for update in updates]
+    if newest and newest != running:
+        state.setdefault("restart", now)
+        lines.append(metric("updates_restart", {"running": running, "installed": newest}, state["restart"]))
+    else:
+        state.pop("restart", None)
+    return lines + [metric("updates_looked", {}, state.get("looked", 0))]
+
+
+def write(path, text):
+    # At once: the agent may read it at any moment.
+    new = path.with_name(path.name + ".new")
+    new.write_text(text)
+    new.chmod(0o644)
+    os.replace(new, path)
+
+
+def main():
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    folder, pause = Path(sys.argv[1]), int(sys.argv[2])
+    kept = folder / "state.json"
+    try:
+        state = json.loads(kept.read_text())
+    except (OSError, ValueError):
+        state = {}
+    now = int(time.time())
+    if now - state.get("looked", 0) >= pause and download():
+        state["looked"] = now
+    lines = describe(state, now, waiting(), os.uname().release, newest_kernel())
+    write(kept, json.dumps(state) + "\n")
+    write(folder / "updates.prom", "\n".join(lines) + "\n")
+
+
+if __name__ == "__main__":
+    main()

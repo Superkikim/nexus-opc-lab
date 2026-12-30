@@ -1,0 +1,67 @@
+# List the updates that wait for this server, for the "Updates" dashboard: see
+# files/lab-updates. Nothing is installed. The agent sends the list: this runs before
+# its configuration, which reads the folder. The play also needs the variables of the
+# monitoring's vars.yml.
+
+- name: Create the folder of the list of updates
+  ansible.builtin.file:
+    path: "{{ updates_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Install what lists the updates
+  ansible.builtin.copy:
+    src: "{{ common }}/files/lab-updates"
+    dest: /usr/local/sbin/lab-updates
+    mode: "0755"
+  register: updates_program
+
+- name: Write when it runs
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/{{ item.name }}
+    content: "{{ item.content }}"
+    mode: "0644"
+  loop:
+    - name: lab-updates.service
+      content: |
+        # Written by nexus-opc-lab.
+        [Unit]
+        Description=List the updates that wait for this server
+        After=network-online.target
+        Wants=network-online.target
+
+        [Service]
+        Type=oneshot
+        Nice=19
+        ExecStart=/usr/local/sbin/lab-updates {{ updates_dir }} {{ updates_download_seconds }}
+    - name: lab-updates.timer
+      content: |
+        # Written by nexus-opc-lab.
+        [Unit]
+        Description=List the updates that wait for this server
+
+        [Timer]
+        OnBootSec=2min
+        OnUnitActiveSec={{ updates_seconds }}
+
+        [Install]
+        WantedBy=timers.target
+  loop_control:
+    label: "{{ item.name }}"
+  register: updates_units
+
+- name: Start its timer
+  ansible.builtin.systemd_service:
+    name: lab-updates.timer
+    state: "{{ 'restarted' if updates_units is changed else 'started' }}"
+    enabled: true
+    daemon_reload: true
+
+# The timer counts from a first run. It waits for nothing: a server that cannot
+# download its list is shown as such on the dashboard.
+- name: List the updates now
+  ansible.builtin.systemd_service:
+    name: lab-updates.service
+    state: started
+    no_block: true
+  when: updates_program is changed or updates_units is changed

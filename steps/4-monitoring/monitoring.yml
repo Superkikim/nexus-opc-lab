@@ -206,6 +206,8 @@
           full_window: "{{ full_window }}"
           full_recent: "{{ full_recent }}"
           full_soon_hours: "{{ full_soon_hours }}"
+          updates_late_days: "{{ updates_late_days }}"
+          updates_blind_days: "{{ updates_blind_days }}"
         plan: "{{ vms | lab_plan(settings) }}"
         machines: "{{ vms | lab_vms(settings) }}"
       ansible.builtin.template:
@@ -214,7 +216,7 @@
         variable_start_string: "[["
         variable_end_string: "]]"
         mode: "0644"
-      loop: [lab, lab-vms]
+      loop: [lab, lab-vms, lab-updates]
 
     # https://grafana.com/grafana/dashboards/1860
     - name: Install the dashboard of the servers
@@ -303,6 +305,9 @@
   vars_files: [../../common/vars.yml, vars.yml]
 
   tasks:
+    - name: List the updates of the servers
+      ansible.builtin.include_tasks: "{{ common }}/tasks/updates.yml"
+
     - name: Install the agent
       ansible.builtin.include_tasks: "{{ common }}/tasks/agent.yml"
 

@@ -66,6 +66,8 @@ The rest is blocked: OpenStack's own services and databases, Prometheus and Loki
 
 Proxmox VE is not updated automatically: choose when, in its web interface or with `sudo apt full-upgrade`.
 
+The virtual machines and Kubernetes' nodes install no update by themselves. The **Updates** dashboard of Grafana shows what waits, security updates apart. You can find how to install them in the [“Update the servers” section of Workflow](workflow.md#update-the-servers).
+
 ## Protection of each service
 
 ### Keycloak
@@ -96,6 +98,7 @@ Its web interface and API are encrypted.
 - **The agent on each server** is not root, but can read every file there, without changing any: OpenStack's log files belong to its containers. On each node of Kubernetes, it holds a *token*, a password for programs, whose account may only read metrics. This token does not expire.
 - **The live values** come from another program on each server, Telegraf, which is not root. It has its own account in Grafana, `live`, and checks Grafana's certificate. Only root can read its password there. Grafana lets no role lower than *Editor* send them: who becomes root on one of these servers could also change dashboards, and read the metrics and logs. This account is not in single sign-on, as only programs use it.
 - **The collector on the lab host,** which describes its disks, their health and its network cards, runs as root, as listing LVM volumes and reading SMART require. It only reads, and writes one file. The serial numbers of the disks are not in it.
+- **The list of the updates,** on each server, is made by a program that runs as root, as downloading the list of the packages requires. It installs nothing. Who can read the metrics sees which updates a server lacks.
 - **The `monitoring` virtual machine** holds the password of OpenStack's `admin` once OpenStack is installed: its exporter, which reads the metrics of the cloud, needs an administrator to see all of it. It may also open Proxmox VE's web interface, to check that it answers.
 
 ### The installation

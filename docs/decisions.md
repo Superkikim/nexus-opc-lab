@@ -319,6 +319,14 @@ A few replaced sectors are common, and a disk can live with them for years. It i
 
 You can find each case in the [“The health of the disks” section of Monitoring](../steps/4-monitoring/README.md#the-health-of-the-disks).
 
+### Why do the servers not update themselves?
+
+An update can restart the service it corrects, and a new kernel needs a restart of the server. Debian installs its updates at an hour of its own, on every server at about the same time: Ceph could lose several servers at once, and the applications with them. In a real cloud, an administrator chooses the moment, and takes one server after the other.
+
+So the virtual machines and Kubernetes' nodes only show what waits, on the **Updates** dashboard. The lab host is different: it is the one that your local network reaches, and it installs Debian's security updates every day.
+
+**The price:** a security problem stays open until you install its update. The plan of the lab turns orange when one has waited for 14 days.
+
 ### Why draw the lab with a plugin?
 
 The first page of Grafana is a plan of the whole lab, with the state of each part. Every lab host has other disks and other network cards, and Grafana's own drawing tool only places fixed boxes. The plugin draws what the lab host really has.

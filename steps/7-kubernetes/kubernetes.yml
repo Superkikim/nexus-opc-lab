@@ -163,6 +163,9 @@
         state: started
       loop: [containerd, kubelet]
 
+    - name: List the updates of the node
+      ansible.builtin.include_tasks: "{{ common }}/tasks/updates.yml"
+
     # The node may not read the lab's metrics and logs: it only sends them.
     - name: Read the certificate of the monitoring
       ansible.builtin.slurp:
