@@ -1,0 +1,90 @@
+# Wait until the instances of Kubernetes are there, once created, and bring the new
+# ones up to date. Run on them, through the lab host. See README.md, beside this file.
+#
+# Variables:
+#   vms_file                the virtual machines, as OpenTofu created them
+#   kubernetes_nodes_file   the nodes, as OpenTofu created them
+#   controller_vm           name of OpenStack's controller
+#   lab_host_address        the lab host's address on the local network
+
+- name: Wait until the nodes are there
+  hosts: all
+  gather_facts: false
+  vars_files: [../../common/vars.yml]
+
+  vars:
+    cluster: "{{ lookup('file', kubernetes_nodes_file) | from_json }}"
+    node: "{{ cluster.nodes[inventory_hostname] }}"
+
+  tasks:
+    # Seen from the lab host, until their SSH server answers.
+    - name: Wait until each node answers on the network
+      block:
+        - name: Wait until its SSH server answers
+          ansible.builtin.shell: "{{ watch }}"
+          args:
+            executable: /bin/bash
+          delegate_to: "{{ lab_host_address }}"
+          become: true
+          changed_when: false
+          vars:
+            watch_what: "Instance {{ inventory_hostname }}"
+            watch_stages:
+              - name: it answers on the network
+                check: |
+                  echo "no ping from {{ node.address }}"
+                  ping -c 1 -W 2 {{ node.address }} >/dev/null
+                diagnose: |
+                  ip route get {{ node.address }}
+                  ip neigh show {{ node.address }}
+              - name: its SSH server answers
+                check: |
+                  echo "no connection to port 22 yet"
+                  timeout 3 bash -c 'exec 3<>/dev/tcp/{{ node.address }}/22' 2>/dev/null
+                diagnose: |
+                  ping -c 3 -W 2 {{ node.address }}
+            watch_stall: 300
+            watch_limit: 900
+      rescue:
+        - name: Read what OpenStack says of the instance
+          ansible.builtin.shell: |
+            openstack server show {{ inventory_hostname }}
+            openstack console log show --lines 40 {{ inventory_hostname }}
+          delegate_to: "{{ controller_vm }}"
+          become: true
+          register: instance
+          changed_when: false
+
+        - name: Stop here
+          ansible.builtin.fail:
+            msg: "{{ inventory_hostname }} does not answer.\n{{ instance.stdout }}"
+
+    - name: Wait until their first configuration is done
+      ansible.builtin.shell: "{{ watch }}"
+      args:
+        executable: /bin/bash
+      become: true
+      changed_when: false
+      vars:
+        watch_what: "First start of {{ inventory_hostname }}"
+        watch_stages:
+          - name: cloud-init is done
+            check: |
+              cloud-init status --long 2>&1 | head -n 4 | tr '\n' ' '
+              cloud-init status 2>/dev/null | grep -qE 'status: (done|degraded)'
+            broken: |
+              cloud-init status 2>/dev/null | grep -q 'status: error' && cloud-init status --long
+            diagnose: |
+              tail -n 40 /var/log/cloud-init-output.log
+        watch_stall: 300
+        watch_limit: 900
+
+    - name: Bring the new ones up to date
+      ansible.builtin.include_tasks:
+        file: "{{ common }}/tasks/first-update.yml"
+        apply:
+          become: true
+      vars:
+        # The packages of Kubernetes make it.
+        in_use: /etc/kubernetes
+        server_address: "{{ node.address }}"

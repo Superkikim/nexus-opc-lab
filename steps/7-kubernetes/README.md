@@ -76,10 +76,11 @@ Their names, sizes and number are `kubernetes_nodes`, in [`common/vars.yml`](../
 
 1. Ansible gives Kubernetes its project in OpenStack, with a credential that only manages that project.
 2. OpenTofu creates the network, the security rules and the instances.
-3. Ansible installs containerd, which runs the containers, and kubeadm, the installer of Kubernetes. It makes the control plane, and joins the workers.
-4. It installs, with [Helm](https://helm.sh), a package manager for Kubernetes, Cilium, the OpenStack controller, Cinder CSI, Headlamp and kube-state-metrics.
-5. It passes the front door to the lab host's port 7145, and saves the administrator's file.
-6. It adds Kubernetes to the [monitoring](../4-monitoring/README.md), and waits until its metrics arrive.
+3. Ansible installs the latest updates on the new instances and restarts them, so that they run the latest kernel.
+4. Ansible installs containerd, which runs the containers, and kubeadm, the installer of Kubernetes. It makes the control plane, and joins the workers.
+5. It installs, with [Helm](https://helm.sh), a package manager for Kubernetes, Cilium, the OpenStack controller, Cinder CSI, Headlamp and kube-state-metrics.
+6. It passes the front door to the lab host's port 7145, and saves the administrator's file.
+7. It adds Kubernetes to the [monitoring](../4-monitoring/README.md), and waits until its metrics arrive.
 
 **Single sign-on:** Headlamp sends your browser to Keycloak, and Kubernetes believes the answer. Your group gives your rights. You can find the groups in the [“Add a person” section of Single sign-on](../3-single-sign-on/README.md#add-a-person). Headlamp itself has no rights of its own.
 

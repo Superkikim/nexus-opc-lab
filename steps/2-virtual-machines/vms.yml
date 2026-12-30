@@ -1,12 +1,19 @@
-# Check the virtual machines, once created. Run on them, through the lab host.
+# Check the virtual machines, once created, and bring the new ones up to date. Run on
+# them, through the lab host.
 #
 # Variables:
-#   vms_file  the virtual machines, as OpenTofu created them
+#   vms_file          the virtual machines, as OpenTofu created them
+#   lab_host_address  the lab host's address on the local network
 
 - name: Check the virtual machines
   hosts: all
   gather_facts: false
+  become: true
   vars_files: [../../common/vars.yml, vars.yml]
+
+  vars:
+    # The first file the lab writes on a virtual machine, once it is up to date.
+    lab_settings: /etc/cloud/cloud.cfg.d/90-lab.cfg
 
   tasks:
     # vms-boot.yml saw them start: this is the last stage, the login.
@@ -21,7 +28,6 @@
       args:
         executable: /bin/bash
       changed_when: false
-      become: true
       vars:
         watch_what: "cloud-init"
         watch_stages:
@@ -65,13 +71,18 @@
         watch_stall: 600
         watch_limit: 1800
 
+    - name: Bring the new ones up to date
+      ansible.builtin.include_tasks: "{{ common }}/tasks/first-update.yml"
+      vars:
+        in_use: "{{ lab_settings }}"
+        server_address: "{{ vms[inventory_hostname].address }}"
+
     # Otherwise, a change of their settings in Proxmox VE would change these keys.
     - name: Make the virtual machines keep their SSH keys
       ansible.builtin.copy:
-        dest: /etc/cloud/cloud.cfg.d/90-lab.cfg
+        dest: "{{ lab_settings }}"
         content: "ssh_deletekeys: false\n"
         mode: "0644"
-      become: true
 
     - name: Check the disks
       ansible.builtin.command: ls {{ disk_path }}{{ item.value }}

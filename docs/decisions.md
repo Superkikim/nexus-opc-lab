@@ -354,6 +354,12 @@ Each copy of the repository manages one lab, on one lab host. There is nothing t
 
 You can break the lab to learn. The code describes all of it, so `./deploy` can erase it and install a new one, with new passwords and keys. You always come back to a state you know. You can find how in the [“Run it again” section of Workflow](workflow.md#run-it-again).
 
+### Why is a new server updated and restarted at once?
+
+The image a server starts from is weeks old. It gets the latest updates before anything runs on it, and restarts, because a new kernel only runs after a restart. At that moment, nobody uses the server.
+
+After that, `./deploy` never updates nor restarts it: running `./deploy` again must not stop a lab that works.
+
 ## Power
 
 ### Why one button for the whole lab?

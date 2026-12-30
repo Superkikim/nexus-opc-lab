@@ -237,6 +237,9 @@ grafana_dashboards:
 apt_lock_timeout: 600
 apt_cache_time: 86400
 
+# The longest a server may take to restart, in seconds.
+restart_limit: 600
+
 # The longest one download may take, in seconds. How often one is tried again:
 # see deploy.
 download_limit: 1800

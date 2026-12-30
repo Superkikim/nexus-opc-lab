@@ -129,4 +129,5 @@ playbook_hosts:
   openstack.yml: [controller, compute, ceph1]
   monitoring.yml: [monitoring, controller, compute, identity, ceph1, ceph2, ceph3, lab]
   kubernetes-project.yml: [controller]
+  nodes.yml: [k8s-control, k8s-worker1, k8s-worker2, k8s-worker3]
   kubernetes.yml: [k8s-control, k8s-worker1, k8s-worker2, k8s-worker3, monitoring]

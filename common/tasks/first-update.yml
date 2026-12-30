@@ -1,0 +1,79 @@
+# Bring a new server up to date, then leave its updates to you. Its image is weeks old:
+# it gets the latest updates and restarts, since a new kernel only runs after a restart.
+# This happens before anything is installed on it: a server in use is never updated nor
+# restarted here.
+#
+# Variables:
+#   in_use          a file that is there once something is installed on the server
+#   server_address  its address, as the lab host reaches it
+
+# An update may restart a service, or a server that others need: see docs/decisions.md.
+- name: Stop the timers of Debian's automatic updates
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: stopped
+    enabled: false
+    masked: true
+  loop: [apt-daily.timer, apt-daily-upgrade.timer]
+
+- name: Remove what installs updates by itself
+  ansible.builtin.apt:
+    name: unattended-upgrades
+    state: absent
+    purge: true
+    lock_timeout: "{{ apt_lock_timeout }}"
+
+- name: Look whether the server is in use
+  ansible.builtin.stat:
+    path: "{{ in_use }}"
+  register: used
+
+- name: Install the latest updates (a few minutes)
+  ansible.builtin.apt:
+    update_cache: true
+    upgrade: dist
+    lock_timeout: "{{ apt_lock_timeout }}"
+  register: download
+  until: download is succeeded
+  retries: "{{ download_retries }}"
+  delay: "{{ download_pause }}"
+  when: not used.stat.exists
+
+- name: Start the server again on its new kernel
+  when: not used.stat.exists
+  block:
+    # It compares the identifier of the start: the server did restart.
+    - name: Restart the server
+      ansible.builtin.reboot:
+        reboot_timeout: "{{ restart_limit }}"
+
+  rescue:
+    # From the lab host, which sees it before its SSH server answers.
+    - name: Look how far its start went
+      ansible.builtin.shell: "{{ watch }}"
+      args:
+        executable: /bin/bash
+      delegate_to: "{{ lab_host_address }}"
+      changed_when: false
+      vars:
+        watch_what: "Restart of {{ inventory_hostname }}"
+        watch_stages:
+          - name: it answers on the network
+            check: |
+              echo "no ping from {{ server_address }}"
+              ping -c 1 -W 2 {{ server_address }} >/dev/null
+            diagnose: |
+              ip route get {{ server_address }}
+              ip neigh show {{ server_address }}
+          - name: its SSH server answers
+            check: |
+              echo "no connection to port 22 yet"
+              timeout 3 bash -c 'exec 3<>/dev/tcp/{{ server_address }}/22' 2>/dev/null
+            diagnose: |
+              ping -c 3 -W 2 {{ server_address }}
+        watch_stall: 30
+        watch_limit: 60
+
+    - name: Stop here
+      ansible.builtin.fail:
+        msg: "{{ inventory_hostname }} was updated, but its restart failed, although its SSH server answers: {{ ansible_failed_result.msg | default('no error given') }}"

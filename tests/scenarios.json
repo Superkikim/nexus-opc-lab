@@ -3,11 +3,11 @@
     "none": [],
     "install": ["confirm.yml", "debian.yml", "admin.yml", "network.yml", "proxmox.yml", "hardening.yml",
                 "vms-prepare.yml", "lan-access.yml", "vms-disks.yml", "vms-power.yml", "vms-boot.yml", "vms.yml",
-                "identity.yml", "monitoring.yml", "ceph.yml", "openstack.yml", "kubernetes-project.yml",
+                "identity.yml", "monitoring.yml", "ceph.yml", "openstack.yml", "kubernetes-project.yml", "nodes.yml",
                 "kubernetes.yml", "lan-access.yml"],
     "continue": ["network.yml", "proxmox.yml", "hardening.yml", "vms-prepare.yml", "lan-access.yml",
                  "vms-disks.yml", "vms-power.yml", "vms-boot.yml", "vms.yml", "identity.yml", "monitoring.yml", "ceph.yml",
-                 "openstack.yml", "kubernetes-project.yml", "kubernetes.yml", "lan-access.yml"]
+                 "openstack.yml", "kubernetes-project.yml", "nodes.yml", "kubernetes.yml", "lan-access.yml"]
   },
   "steps": [
     {"files": ["USB key and live system (nexus-seed)"]},
