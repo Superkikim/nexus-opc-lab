@@ -14,8 +14,14 @@
     name: "{{ item }}"
     state: stopped
     enabled: false
+  loop: &timers [apt-daily.timer, apt-daily-upgrade.timer]
+
+# After they stopped: systemd counts a timer masked while it runs as failed.
+- name: Keep them from starting again
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
     masked: true
-  loop: [apt-daily.timer, apt-daily-upgrade.timer]
+  loop: *timers
 
 - name: Remove what installs updates by itself
   ansible.builtin.apt:
