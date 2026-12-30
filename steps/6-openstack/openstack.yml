@@ -476,6 +476,8 @@
           set -o pipefail
           # Keep OpenStack's passwords out of the servers' logs, as in ansible.cfg.
           export PATH={{ kolla_dir }}/bin:$PATH HOME=/root ANSIBLE_NO_TARGET_SYSLOG=True
+          # Ansible's pipelining, as in ansible.cfg too: its tasks run faster.
+          export ANSIBLE_PIPELINING=True
           # Those that only download are tried again. None runs for ever.
           {{ 'retry ' if item is search('^(pull|bootstrap)') else '' }}timeout {{ kolla_step_limit }} kolla-ansible {{ item }} -i {{ inventory_file }} 2>&1 | tee -a {{ full_log }} | grep --line-buffered -E '^(TASK|fatal|failed|ERROR|\[ERROR\])'
         watch_stages:
