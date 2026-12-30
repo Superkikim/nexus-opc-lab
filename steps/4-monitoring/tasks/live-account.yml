@@ -34,12 +34,24 @@
       changed_when: true
       no_log: true
 
+    # Grafana refuses, with an error, to give an account the password it has.
+    - name: Look whether the account of the live values has its password
+      ansible.builtin.uri:
+        url: "{{ grafana_api }}/user"
+        url_username: "{{ live_user }}"
+        url_password: "{{ live_password }}"
+        status_code: [200, 401]
+      when: live_account.status == 200
+      register: live_login
+      no_log: true
+
     - name: Give the account of the live values its password
       ansible.builtin.uri:
         url: "{{ grafana_api }}/admin/users/{{ live_account.json.id }}/password"
         method: PUT
         body: { password: "{{ live_password }}" }
-      when: live_account.status == 200
+      when: live_account.status == 200 and live_login.status == 401
+      changed_when: true
       no_log: true
 
     - name: Give the account of the live values its role
