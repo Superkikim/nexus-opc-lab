@@ -34,7 +34,7 @@ A new password or secret is one more line of `passwords` in the `step.yml` of th
 
 So a step only has the secrets of the steps up to its own. Nothing else keeps a password in the data directory. The vault does not depend on single sign-on: it serves when Keycloak is down.
 
-A secret is not an argument of a command, where the list of processes shows it: it goes through the standard input or the environment. An exception is explained by a comment there. A task that handles one has `no_log`, and a task after it says why it failed, without the secret.
+A secret is not an argument of a command, where the list of processes shows it: it goes through the standard input, or the environment that a script sets for its own commands. Not through `environment` of Ansible: `sudo` writes it in the logs, `no_log` or not. An exception is explained by a comment there. A task that handles one has `no_log`, and a task after it says why it failed, without the secret.
 
 ## Every wait can be followed
 

@@ -100,7 +100,7 @@ Its web interface and API are encrypted.
 
 ### The installation
 
-At the first installation, a step only receives the passwords of the steps up to its own. Ansible and Kolla-Ansible do not copy what their tasks receive, passwords included, to the servers' logs. Only root can read the installation logs on the servers.
+At the first installation, a step only receives the passwords of the steps up to its own. Ansible and Kolla-Ansible do not copy what their tasks receive, passwords included, to the servers' logs. `sudo` writes there each command it runs, so a password is never in the command: it goes through its standard input. Only root can read the installation logs on the servers.
 
 ## Passwords and keys
 

@@ -123,8 +123,8 @@ def syntax(tree):
 def ansible(tree):
     """Each playbook passes --syntax-check, each include and template it names is
     there, and each play loads the variables it uses. No variable has a name whose
-    value Ansible replaces. The page can show the name of
-    each task as what goes on."""
+    value Ansible replaces. No task gives a secret to
+    sudo's logs. The page can show the name of each task as what goes on."""
     with temporary() as folder:
         work = Path(folder).resolve()
         extra = lib.fixtures(tree, work)
@@ -138,6 +138,8 @@ def ansible(tree):
             if done.returncode != 0:
                 yield "%s: %s" % (tree.relative(playbook), done.stderr.strip())
     names = {}
+    secrets = {entry["name"] for path, declared in tree.parsed.items() if path.name == "step.yml"
+               for entry in (declared or {}).get("passwords") or []}
     for playbook in tree.playbooks:
         for play in tree.parsed[playbook]:
             for task, task_file, _ in tree.play_tasks(play, playbook):
@@ -147,6 +149,11 @@ def ansible(tree):
                         if not tree.resolve(name, "tasks", task_file, playbook):
                             yield "%s: Ansible would not find %s" % (tree.relative(task_file), name)
                 names[task.get("name", "")] = tree.relative(task_file)
+                # sudo logs its command, which holds the environment: no_log changes nothing.
+                given = str(task.get("environment", ""))
+                if secrets & set(re.findall(r"\w+", given)) or re.search(r"(?i)password|secret|token", given):
+                    yield '%s: "%s" gives a secret through environment, which sudo logs: use stdin' % (
+                        tree.relative(task_file), task.get("name", ""))
     # The page shows a name as what goes on, and changes its first verb only.
     verbs = {name.split()[0].lower() for name in names if name}
     for name, where in names.items():
