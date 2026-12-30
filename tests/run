@@ -38,7 +38,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # The keys of a step.yml.
 STEP_REQUIRED = {"name", "doing", "ready"}
-STEP_OPTIONAL = {"pages", "passwords", "files"}
+STEP_OPTIONAL = {"pages", "passwords", "files", "versions"}
 PASSWORD_KEYS = {"name", "group", "title", "user"}
 PASSWORD_GROUPS = {"top", "rescue", "internal"}
 FILE_KEYS = {"title", "paths"}
@@ -356,6 +356,9 @@ def steps(tree):
         declared = tree.parsed.get(folder / "step.yml")
         if declared is not None:
             yield from declaration(where + "/step.yml", declared, pages, passwords)
+            for name in declared.get("versions") or []:
+                if name not in (tree.parsed.get(folder / "vars.yml") or {}):
+                    yield "%s/step.yml: the version %s is not in its vars.yml" % (where, name)
         # A step is only built on the ones before it. A page may lead to the next.
         for path in tree.files:
             if folder in path.parents and path.suffix != ".md":

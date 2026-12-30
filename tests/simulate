@@ -84,6 +84,7 @@ def deploy(sim, repo, run, answers):
            "PYTHONPATH": str(TESTS / "stubs"), "PYTHONDONTWRITEBYTECODE": "1", "NO_COLOR": "1", "LANG": "en_US.UTF-8",
            "BROWSER": str(sim / "bin" / "browser") + " %s", "TERM": "dumb"}
     (sim / "plan.json").write_text(json.dumps(run))
+    other_versions(repo, run.get("version", {}))
     for name in ("interrupt-now", "kill-now", "peek.js"):
         (sim / name).unlink(missing_ok=True)
     if run.get("no_live_page"):
@@ -144,6 +145,16 @@ def deploy(sim, repo, run, answers):
     if waiting:
         status = "%s, and it never asked: %s" % (status, waiting[0][1])
     return status, output.decode("utf-8", "replace"), pid
+
+
+def other_versions(repo, versions):
+    """Give the code other versions, for this run only: the vars.yml it changes come
+    back as they are in the repository."""
+    for path in (repo / "steps").glob("*/vars.yml"):
+        text = (TESTS.parent / path.relative_to(repo)).read_text()
+        for name, value in versions.items():
+            text = re.sub(r"(?m)^%s: .*$" % name, "%s: %s" % (name, value), text)
+        path.write_text(text)
 
 
 def records(sim):
@@ -382,6 +393,8 @@ def check(sim, repo, run, data, status, output, group, kept_lab):
         yield "the page says of the Internet: %s, not %s, or the report does not" % (lines, run.get("outage"))
     yield from check_peek(sim, run)
     # The steps installed: all of them after a success.
+    if run.get("says", "") not in output:
+        yield "deploy did not say: %s" % run["says"]
     numbers = sorted(int(path.name.split("-")[0]) for path in (repo / "steps").iterdir())
     done = [number for number in numbers if number <= run.get("done", numbers[-1])]
     path = lab / "steps.json"

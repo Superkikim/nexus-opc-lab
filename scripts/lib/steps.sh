@@ -51,6 +51,8 @@ begin_step() {
     scripts/report --title "STEP $1/$last_step: $title"
     event step number "$1" name "$title"
     begin_step_secrets "$1"
+    # Before the step installs anything: it may stop half-way.
+    "$venv/bin/python" scripts/versions "$steps_file" keep "$step_folder"
 }
 
 end_step() {
@@ -65,9 +67,10 @@ keep_done() {
 import json, os, sys
 
 path, number = sys.argv[1], int(sys.argv[2])
-done = json.load(open(path))["done"] if os.path.exists(path) else []
+state = json.load(open(path)) if os.path.exists(path) else {"done": []}
+state["done"] = sorted({*state["done"], number})
 with open(path + ".new", "w") as file:
-    file.write(json.dumps({"done": sorted({*done, number})}) + "\n")
+    file.write(json.dumps(state) + "\n")
 os.replace(path + ".new", path)
 EOF
 }

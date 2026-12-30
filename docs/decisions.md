@@ -354,6 +354,12 @@ Each copy of the repository manages one lab, on one lab host. There is nothing t
 
 You can break the lab to learn. The code describes all of it, so `./deploy` can erase it and install a new one, with new passwords and keys. You always come back to a state you know. You can find how in the [“Run it again” section of Workflow](workflow.md#run-it-again).
 
+### Why does an installed lab keep its versions?
+
+Ceph, OpenStack and Kubernetes each have their own way to go from one version to the next: in a given order, one server after the other, with checks in between. `./deploy` installs them, and does not know these ways. Putting another version on all the servers at once would stop the service, or damage it.
+
+So `./deploy` remembers the versions it installed, and refuses to change them on an installed lab. The rest follows the code: Grafana or Keycloak, for example, are replaced in place.
+
 ### Why is a new server updated and restarted at once?
 
 The image a server starts from is weeks old. It gets the latest updates before anything runs on it, and restarts, because a new kernel only runs after a restart. At that moment, nobody uses the server.

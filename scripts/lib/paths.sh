@@ -26,7 +26,7 @@ find_data_dir() {
     seed_ssh="$DATA_DIR/controller/ssh_config"  # how to reach the live system of the USB key
     address_file="$DATA_DIR/address"            # the lab host's address, once Debian is installed
     options_dir="$DATA_DIR/options"             # the options given before
-    steps_file="$DATA_DIR/steps.json"           # the steps installed in this lab
+    steps_file="$DATA_DIR/steps.json"           # the steps installed in this lab, and their versions
     logs_dir="$DATA_DIR/logs"                   # a folder for each run
     ssh_dir="$DATA_DIR/ssh"                     # the lab's own SSH key, and how to reach it
     lab_ssh="$ssh_dir/config"

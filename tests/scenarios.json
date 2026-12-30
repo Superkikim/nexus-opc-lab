@@ -79,6 +79,17 @@
        {"answers": ["install", "erase"], "owner": {"during": "identity.yml", "does": ["entry"]}, "fail": "openstack.yml",
         "status": 2, "result": "FAILED", "playbooks": "install", "until": "openstack.yml", "done": 5},
        {"answers": ["continue"], "status": 0, "result": "SUCCESS", "playbooks": "continue"}]},
+    {"name": "another version of Ceph over an installed lab, then the one it has",
+     "runs": [
+       {"answers": ["install", "erase"], "status": 0, "result": "SUCCESS", "playbooks": "install"},
+       {"answers": ["continue"], "version": {"ceph_version": "99.0.0"}, "status": 1, "result": null, "live": "FAILED",
+        "playbooks": "none", "says": "This one has: Ceph (ceph_version) "},
+       {"answers": ["continue"], "status": 0, "result": "SUCCESS", "playbooks": "continue"}]},
+    {"name": "another version of Ceph, redeployed from scratch",
+     "runs": [
+       {"answers": ["install", "erase"], "status": 0, "result": "SUCCESS", "playbooks": "install"},
+       {"answers": ["reinstall", "install", "erase"], "version": {"ceph_version": "99.0.0"}, "status": 0,
+        "result": "SUCCESS", "playbooks": "install"}]},
     {"name": "an installed lab, redeployed from scratch",
      "runs": [
        {"answers": ["install", "erase"], "status": 0, "result": "SUCCESS", "playbooks": "install"},

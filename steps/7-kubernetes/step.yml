@@ -2,6 +2,7 @@ name: Kubernetes
 doing: Installing Kubernetes, in instances of OpenStack.
 ready: A platform for your applications, with its web interface.
 pages: [kubernetes]
+versions: [kubernetes_version]
 passwords:
   - { name: kubernetes_client_secret, group: internal, title: Kubernetes to Keycloak, user: kubernetes }
   - { name: kubernetes_openstack_password, group: internal, title: Kubernetes' account in OpenStack, user: kubernetes }

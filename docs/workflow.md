@@ -244,6 +244,13 @@ git pull --recurse-submodules
 
 Choose **Continue**, the first choice of the [“Run it again” section](#run-it-again). It adds what is new, and keeps the lab host and its data.
 
+**Ceph, OpenStack and Kubernetes keep the version they were installed with.** If the new code has another one, `./deploy` stops before it changes anything, and names the versions. You then have two choices:
+
+- **Keep the lab:** go back to the code that installed it. The first line of the log of its installation, [`console.log`](#the-log-and-the-pages), names the commit: `git checkout <commit>`, then `git submodule update`.
+- **Take the new versions:** [redeploy from scratch](#run-it-again).
+
+You can find why in the [“Why does an installed lab keep its versions?” section of Decisions](decisions.md#why-does-an-installed-lab-keep-its-versions).
+
 ## Reach the lab
 
 The lab's web pages are on the lab host's own address, each on its own port. **Nothing is added on your computer:** open them in a browser, and accept their certificates, which are the lab's own.
@@ -323,7 +330,7 @@ One clone of this repository is one lab. `./deploy` puts everything it makes in 
 
 | Folder | What | Keep it? |
 |---|---|---|
-| `lab` | The data directory: the vault, the keys, what OpenTofu knows of the virtual machines, the list of the installed steps (`steps.json`), and the `logs` of your runs | **As long as the lab exists** |
+| `lab` | The data directory: the vault, the keys, what OpenTofu knows of the virtual machines, the list of the installed steps with the versions they keep (`steps.json`), and the `logs` of your runs | **As long as the lab exists** |
 | `tools` | Ansible and OpenTofu | No: `./deploy` installs them again |
 
 For a second lab host, use a second clone.

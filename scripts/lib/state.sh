@@ -50,6 +50,16 @@ find_state() {
     fi
 }
 
+# Stop if the code would install other versions over those of the installed lab: see
+# scripts/versions.
+check_versions() {
+    local changed
+    if [ "$state" = installed ] &&
+        ! changed="$("$venv/bin/python" scripts/versions "$steps_file" check "${step_folders[@]}")"; then
+        die "deploy does not upgrade an installed lab. This one has: ${changed:-versions that cannot be read}. Nothing was changed. Use the code that installed it again, or redeploy from scratch: see \"Update the lab\" in docs/workflow.md."
+    fi
+}
+
 # Ask what to do with the lab already installed, if there is one. Sets state:
 # installed to continue, anything else to install the lab host.
 # Never install again by surprise: a lab that is installed is only erased if you

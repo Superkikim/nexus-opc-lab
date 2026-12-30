@@ -98,6 +98,7 @@ start_run
 start_live_page
 prepare_ansible
 choose_what_to_do
+check_versions
 ip="$(remember ip "$ip")"
 name="$(remember name "$name")"
 

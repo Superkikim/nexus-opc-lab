@@ -76,7 +76,7 @@ The folder of a step is named after its number and its subject, such as `steps/5
 | In the folder of a step | What it is |
 |---|---|
 | `README.md` | Its page of this documentation |
-| `step.yml` | What it brings: its title, and its passwords, files and web pages |
+| `step.yml` | What it brings: its title, its passwords, files and web pages, and the versions that an installed lab keeps |
 | `run.sh` | What `./deploy` does during this step |
 | `vars.yml` | Its versions and settings |
 | `*.yml` (the other ones) | Its *playbooks*: the lists of tasks that Ansible, the tool that configures the servers, runs |
