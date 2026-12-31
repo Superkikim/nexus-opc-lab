@@ -677,7 +677,8 @@ function monitoring() {
   const known = (one('sources_read') ?? 0) + Object.keys(CONFIG.vms).length + 1;
   const up = one('sources_up') ?? 0;
   const hosts = one('log_hosts');
-  const problems = all('alerts').length;
+  const problems = all('alerts');
+  const broken = problems.some((s) => s.l.severity !== 'warning');
   const errors = one('log_errors') ?? 0;
   const down = one('monitoring_state') ?? DOWN;
   const probes = all('probes');
@@ -688,7 +689,7 @@ function monitoring() {
     ${chip('Pages and APIs', `${probes.filter((s) => s.v === 1).length} of ${probes.length} answer`,
       probes.length && probes.every((s) => s.v === 1) ? OK : WARNING, 'endpoints', menus.endpoints)}
     ${updates()}
-    ${chip('Problems', problems || 'none', problems ? DOWN : OK, 'problems', menus.problems)}
+    ${chip('Problems', problems.length || 'none', broken ? DOWN : problems.length ? WARNING : OK, 'problems', menus.problems)}
     ${chip(`Errors in the logs, ${CONFIG.errors.window}`, errors,
       errors > CONFIG.errors.warning ? WARNING : OK, 'errors', menus.errors)}</aside>`;
 }

@@ -46,7 +46,7 @@ groups:
       - alert: Application volume almost full
         expr: max by (namespace, persistentvolumeclaim) (1 - kubelet_volume_stats_available_bytes / kubelet_volume_stats_capacity_bytes) > 0.9
         for: 10m
-        labels: { where: "{{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }}", dashboard: "[[ grafana_dashboards.kubernetes_cluster ]]" }
+        labels: { severity: warning, where: "{{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }}", dashboard: "[[ grafana_dashboards.kubernetes_cluster ]]" }
 
       - alert: etcd has no leader
         expr: max(etcd_server_has_leader) == 0

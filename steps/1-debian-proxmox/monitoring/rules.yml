@@ -6,7 +6,7 @@ groups:
       - alert: Virtual machine storage almost full
         expr: max(proxmox_storage_used{storage="[[ vms_storage ]]"} / proxmox_storage_total) > 0.85
         for: 10m
-        labels: { where: Proxmox VE }
+        labels: { severity: warning, where: Proxmox VE }
 
       - alert: SSD mirror degraded
         expr: max by (instance, device) (node_md_disks_required - ignoring (state) node_md_disks{state="active"}) > 0
@@ -23,11 +23,11 @@ groups:
     rules:
       - alert: Disk failing
         expr: lab_disk_health == 3 and on (instance, disk) lab_disk_bytes{used="yes"}
-        labels: &disk { where: "{{ $labels.disk }} ({{ $labels.model }}), {{ $labels.instance }}" }
+        labels: { where: &disk "{{ $labels.disk }} ({{ $labels.model }}), {{ $labels.instance }}" }
 
       - alert: Disk wearing out
         expr: lab_disk_health == 2 and on (instance, disk) lab_disk_bytes{used="yes"}
-        labels: *disk
+        labels: { severity: warning, where: *disk }
 
       # A few replaced sectors are nothing, as long as their number stays the same. A
       # tired disk replaces some every few days: a week sees it, and leaves you the
@@ -38,4 +38,4 @@ groups:
           lab_disk_replaced_sectors - min_over_time(lab_disk_replaced_sectors[7d]) > 0
           and on (instance, disk) lab_disk_health == 1
           and on (instance, disk) lab_disk_bytes{used="yes"}
-        labels: *disk
+        labels: { severity: warning, where: *disk }

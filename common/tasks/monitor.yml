@@ -6,7 +6,8 @@
 # The folder may hold, all optional:
 #   sources.yml   where Prometheus reads its metrics (scrape_configs)
 #   probes.yml    the pages and APIs that the blackbox exporter asks
-#   rules.yml     what is a problem
+#   rules.yml     what is a problem. The label "severity: warning" says that all
+#                 still works: without it, something is broken
 #   dashboards/   its dashboards, in the folders of Grafana
 # The first three use [[ ]] for variables, as Prometheus uses {{ }}.
 #

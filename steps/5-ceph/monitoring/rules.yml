@@ -6,7 +6,7 @@ groups:
       - alert: Ceph warning
         expr: max(ceph_health_status) == 1
         for: 10m
-        labels: { where: Ceph }
+        labels: { severity: warning, where: Ceph }
 
       - alert: Ceph error
         expr: max(ceph_health_status) == 2

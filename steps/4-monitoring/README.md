@@ -208,7 +208,7 @@ ssh -F deploy_data/lab/ssh/config monitoring sudo lab-sources list
 
 ### Problems
 
-Problems are shown, not sent: the lab sends no mail. They cover the servers, the disks of the lab host, Ceph, OpenStack and its database and queue, Kubernetes, single sign-on, the pages and APIs (with their certificates, 14 days before they expire) and the monitoring itself. The problems of a layer come with its step: nothing is reported because a later step is not done. **Problems**, on the Lab dashboard, counts them: right-click it to see each one, with a link to where to look.
+Problems are shown, not sent: the lab sends no mail. They cover the servers, the disks of the lab host, Ceph, OpenStack and its database and queue, Kubernetes, single sign-on, the pages and APIs (with their certificates, 14 days before they expire) and the monitoring itself. The problems of a layer come with its step: nothing is reported because a later step is not done. **Problems**, on the Lab dashboard, counts them: right-click it to see each one, with a link to where to look. It is orange if there are only warnings: all works, but something needs a look, such as a disk that fills up. It is red if something is broken.
 
 ---
 

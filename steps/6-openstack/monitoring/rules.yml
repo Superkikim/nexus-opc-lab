@@ -18,12 +18,12 @@ groups:
       - alert: OpenStack capacity almost full
         expr: max by (hostname, resourcetype) (openstack_placement_resource_usage / ((openstack_placement_resource_total - openstack_placement_resource_reserved) * openstack_placement_resource_allocation_ratio)) > 0.9
         for: 10m
-        labels: { where: "{{ $labels.resourcetype }} of {{ $labels.hostname }}", dashboard: "[[ grafana_dashboards.openstack ]]" }
+        labels: { severity: warning, where: "{{ $labels.resourcetype }} of {{ $labels.hostname }}", dashboard: "[[ grafana_dashboards.openstack ]]" }
 
       - alert: Floating IPs almost used up
         expr: sum(openstack_neutron_network_ip_availabilities_used{network_name="[[ instances_network ]]"}) / sum(openstack_neutron_network_ip_availabilities_total{network_name="[[ instances_network ]]"}) > 0.9
         for: 10m
-        labels: { where: "OpenStack", dashboard: "[[ grafana_dashboards.openstack ]]" }
+        labels: { severity: warning, where: "OpenStack", dashboard: "[[ grafana_dashboards.openstack ]]" }
 
       - alert: Instance in error
         expr: openstack_nova_server_status{status="ERROR"}
@@ -60,7 +60,7 @@ groups:
       - alert: Database connections almost used up
         expr: mysql_global_status_threads_connected / mysql_global_variables_max_connections > 0.8
         for: 10m
-        labels: { where: "MariaDB", dashboard: "[[ grafana_dashboards.openstack_services ]]" }
+        labels: { severity: warning, where: "MariaDB", dashboard: "[[ grafana_dashboards.openstack_services ]]" }
 
       - alert: Queue out of memory or disk
         expr: max(rabbitmq_alarms_memory_used_watermark) == 1 or max(rabbitmq_alarms_free_disk_space_watermark) == 1

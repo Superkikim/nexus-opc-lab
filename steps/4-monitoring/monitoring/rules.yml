@@ -22,12 +22,19 @@ groups:
       - alert: Disk almost full
         expr: max by (instance, mountpoint) (1 - node_filesystem_avail_bytes{fstype=~"ext4|xfs|vfat"} / node_filesystem_size_bytes) > 0.9
         for: 10m
-        labels: { where: "{{ $labels.instance }}, {{ $labels.mountpoint }}" }
+        labels: { severity: warning, where: "{{ $labels.instance }}, {{ $labels.mountpoint }}" }
 
       - alert: Memory almost full
         expr: max by (instance) (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 0.95
         for: 10m
-        labels: { where: "{{ $labels.instance }}" }
+        labels: { severity: warning, where: "{{ $labels.instance }}" }
+
+      # How far from the right time it may be: this grows while no time comes, and
+      # reaches a second after about half an hour. See common/tasks/clock.yml.
+      - alert: Clock not set
+        expr: max by (instance) (node_timex_maxerror_seconds) > 1
+        for: 5m
+        labels: { severity: warning, where: "{{ $labels.instance }}" }
 
       # --- What the other layers give ---
 
@@ -44,14 +51,14 @@ groups:
       - alert: Certificate expires soon
         expr: probe_ssl_earliest_cert_expiry{job="probe"} - time() < 14 * 86400
         for: 10m
-        labels: { where: "{{ $labels.service }}", dashboard: "[[ grafana_dashboards.endpoints ]]" }
+        labels: { severity: warning, where: "{{ $labels.service }}", dashboard: "[[ grafana_dashboards.endpoints ]]" }
 
       # --- The monitoring itself ---
 
       - alert: Live values missing
         expr: (lab_live_senders or vector(0)) < scalar(count(last_over_time(up{job="server"}[[ '[' ~ server_silence ~ ']' ]])))
         for: 5m
-        labels: { where: "Grafana Live", dashboard: "[[ grafana_dashboards.monitoring ]]" }
+        labels: { severity: warning, where: "Grafana Live", dashboard: "[[ grafana_dashboards.monitoring ]]" }
 
       - alert: Rules failing
         expr: increase(prometheus_rule_evaluation_failures_total[5m]) > 0
@@ -65,7 +72,7 @@ groups:
       - alert: Metrics storage almost full
         expr: (prometheus_tsdb_storage_blocks_bytes + prometheus_tsdb_wal_storage_size_bytes + prometheus_tsdb_head_chunks_storage_size_bytes) / prometheus_tsdb_retention_limit_bytes > 0.9
         for: 10m
-        labels: { where: "Prometheus", dashboard: "[[ grafana_dashboards.monitoring ]]" }
+        labels: { severity: warning, where: "Prometheus", dashboard: "[[ grafana_dashboards.monitoring ]]" }
 
       - alert: Loki errors
         expr: sum(rate(loki_request_duration_seconds_count{status_code=~"5.."}[5m])) > 0.1 or sum(increase(loki_ingester_chunks_flush_failures_total[10m])) > 0 or sum(increase(loki_panic_total[10m])) > 0
@@ -80,4 +87,4 @@ groups:
       - alert: Old logs not removed
         expr: time() - (loki_boltdb_shipper_compact_tables_operation_last_successful_run_timestamp_seconds > 0) > 3 * 3600
         for: 1h
-        labels: { where: "Loki", dashboard: "[[ grafana_dashboards.monitoring ]]" }
+        labels: { severity: warning, where: "Loki", dashboard: "[[ grafana_dashboards.monitoring ]]" }

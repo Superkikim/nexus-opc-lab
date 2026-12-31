@@ -5,7 +5,7 @@ groups:
     rules:
       - alert: Many failed logins
         expr: sum by (realm) (increase(keycloak_user_events_total{event="login", error!=""}[5m])) > [[ failed_logins_warning ]]
-        labels: { where: "Keycloak, realm {{ $labels.realm }}", dashboard: "[[ grafana_dashboards.keycloak ]]" }
+        labels: { severity: warning, where: "Keycloak, realm {{ $labels.realm }}", dashboard: "[[ grafana_dashboards.keycloak ]]" }
 
       - alert: Keycloak errors
         expr: sum(rate(http_server_requests_seconds_count{job="keycloak", status=~"5.."}[5m])) > 0.1
