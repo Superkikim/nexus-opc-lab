@@ -20,8 +20,8 @@ import tty
 from pathlib import Path
 
 from commands import COMMANDS, GROUPS
-from frame import BOLD, CYAN, DIM, GREEN, RED, WIDTH, YELLOW, output_style as style
-from lab import Lab, count
+from frame import BOLD, CYAN, DIM, GREEN, WIDTH, YELLOW, output_style as style
+from lab import Lab, color as alerts_color, count
 
 # What each state of the lab shows on top: its sign, its name and its color.
 STATES = {
@@ -148,8 +148,7 @@ class Menu:
         if self.alerts:
             known = self.alerts.done()
             found = self.alerts.result() if known else None
-            said += [(" ",), (count(found) if known else "Reading the alerts...",
-                              DIM if not known else GREEN if found == [] else YELLOW if found is None else RED)]
+            said += [(" ",), (count(found) if known else "Reading the alerts...", alerts_color(found) if known else DIM)]
         return [*lines, said, RULE, BLANK]
 
     def text(self, name):

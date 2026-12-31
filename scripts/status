@@ -9,8 +9,8 @@ Python 3 standard library only, and what lab.py needs.
 
 import signal
 
-from frame import BOLD, GREEN, RED, YELLOW, output_style as style
-from lab import Lab, count, scalar, step_folders, when
+from frame import BOLD, GREEN, YELLOW, output_style as style
+from lab import Lab, color as alerts_color, count, scalar, step_folders, when
 
 STATES = {
     "empty": ("not installed. Install it with ./nol deploy.", None),
@@ -70,8 +70,7 @@ def main():
     if on and lab.watched():
         print("\nAsking the monitoring for its alerts...", flush=True)
         alerts = lab.alerts()
-        good = alerts == []
-        show("Alerts", style(count(alerts), GREEN if good else YELLOW if alerts is None else RED), *("- " + alert for alert in alerts or []))
+        show("Alerts", style(count(alerts), alerts_color(alerts)), *(style("- " + str(alert), alert.color) for alert in alerts or []))
     print()
 
 

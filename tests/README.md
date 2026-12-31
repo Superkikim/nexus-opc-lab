@@ -26,7 +26,7 @@ The `opentofu` check downloads the providers, so it needs the Internet.
 | `outages` | When a service of the Internet does not answer, what the tool says is enough to name it, and nothing else is blamed on the Internet. The messages are in [`outages.json`](outages.json). |
 | `disks` | The lab host report and the monitoring's collector judge the health of a disk as they should, a disk that sleeps or does not answer keeps what it said last, and one that hangs does not hold the collector. What the disks say, and what is expected, are in [`disk-health.json`](disk-health.json). |
 | `updates` | The list of the updates that wait for a server says which ones, whether they are for security, and since when. What `apt` says, and what is expected, are in [`updates.json`](updates.json). |
-| `nol` | The commands of `./nol` are the same everywhere: the texts, the messages and the documentation only name commands and options that exist, and [Workflow](../docs/workflow.md#the-commands) describes each one with the words of [`commands.json`](../scripts/commands.json), which the menu and the help read. What `status` reads in the steps is right, and the lab has enough time to stop and to start. |
+| `nol` | The commands of `./nol` are the same everywhere: the texts, the messages and the documentation only name commands and options that exist, and [Workflow](../docs/workflow.md#the-commands) describes each one with the words of [`commands.json`](../scripts/commands.json), which the menu and the help read. What `status` reads in the steps is right, the menu and `status` show the alerts in the color of the worst one, and the lab has enough time to stop and to start. |
 | `simulate` | The real `./nol` goes from start to end. **To install:** success, failure then continue, a service of the Internet that does not answer, Ctrl-C, reinstallation, a USB key lost at the restart, disks without data, no terminal, a version that an installed lab must keep. **Around it:** the menu, a lab turned off and on, a lab that `deploy` turns on, a second command refused while one works, a command without a lab. It runs the playbooks in order, gives each step the secrets of the steps so far and no other, fills the vault step by step, keeps what its owner adds during a run, asks for its password if it changed, keeps the logs, the report and the list of the installed steps, records each question with its answer, and leaves no process, temporary folder, lock or password behind. The page that follows the run opens once, and only when no question waits in the terminal. It shows the run while it goes on and how it ended, even killed; a page that cannot be made does not stop `./nol`. It does not run the page's JavaScript. |
 
 In [`simulate`](simulate), Ansible, OpenTofu, `ssh`, nexus-seed, the browser and the network are stubs:
@@ -53,7 +53,7 @@ and what each step brings to the vault are data, in
 | `owner` | What you do in the vault while a playbook runs |
 | `meanwhile` | A command tried in another terminal while a playbook runs, and why it is refused |
 | `power` | What the lab host is asked: to turn off |
-| `alerts` | The alerts of the monitoring |
+| `alerts`, `warnings` | The alerts of the monitoring: what is broken, and what is only a warning |
 | `key_lost` | The lab host loses its USB key at the first restart on it. `stages` is what the page then says, in order |
 | `empty_disks` | The disks hold no data |
 | `version` | Other versions in the code, for this run |

@@ -185,7 +185,9 @@
        {"command": ["status"], "answers": [], "status": 0, "says": ["Looking for the lab host at 192.0.2.10...", "does not answer. Turn it on with ./nol wake.", "Seed ID SIMKEY"]},
        {"command": ["shutdown"], "answers": [], "status": 1, "says": "does not answer: it is off already"},
        {"command": ["wake"], "answers": [], "status": 0, "says": "The lab is on, at 192.0.2.10."},
-       {"command": ["status"], "answers": [], "status": 0, "alerts": ["Server down"], "says": ["Asking the monitoring for its alerts...", "1 alert. - Server down: ceph1"]}]},
+       {"command": ["status"], "answers": [], "status": 0, "alerts": ["Server down"], "says": ["Asking the monitoring for its alerts...", "1 alert. - Server down: ceph1"]},
+       {"command": ["status"], "answers": [], "status": 0, "warnings": ["Clock not set"], "says": "1 alert. - Clock not set: ceph1 (warning)"},
+       {"command": ["status"], "answers": [], "status": 0, "alerts": ["Server down"], "warnings": ["Clock not set"], "says": "2 alerts. - Server down: ceph1 - Clock not set: ceph1 (warning)"}]},
     {"name": "a lab that is off, turned on by deploy",
      "runs": [
        {"answers": ["erase"], "status": 0, "result": "SUCCESS", "playbooks": "install"},

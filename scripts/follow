@@ -95,7 +95,7 @@ def start(limit, quiet):
         if not found:
             return True, "no alert"
         # An alert from before the start would last for ever.
-        return time.monotonic() - same["since"] >= SETTLED, "alerts: %s" % some(found)
+        return time.monotonic() - same["since"] >= SETTLED, "alerts: %s" % some(map(str, found))
 
     # Only what is installed: the installation may have stopped before the end.
     stages = []

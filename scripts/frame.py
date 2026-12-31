@@ -8,6 +8,7 @@ import sys
 
 WIDTH = 72
 BOLD, DIM, REVERSED, RED, GREEN, YELLOW, CYAN = "1", "2", "7", "31", "32", "33", "36"
+ORANGE = "38;5;208"    # one of the 256 colors: the 16 basic ones have no orange
 
 
 def style(text, *codes, stream=sys.stdin):

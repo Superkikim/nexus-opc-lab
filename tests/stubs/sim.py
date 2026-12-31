@@ -237,7 +237,9 @@ def ssh(arguments):
         record("power", action=rest[-2])
         set_state(off=True)
     elif command.endswith("/api/v1/alerts"):
-        print(json.dumps({"data": {"alerts": [{"state": "firing", "labels": {"alertname": name, "where": "ceph1"}} for name in plan().get("alerts", [])]}}))
+        labels = [{"alertname": name} for name in plan().get("alerts", [])]
+        labels += [{"alertname": name, "severity": "warning"} for name in plan().get("warnings", [])]
+        print(json.dumps({"data": {"alerts": [{"state": "firing", "labels": {**label, "where": "ceph1"}} for label in labels]}}))
     elif command.startswith("lsblk "):
         if now.get("key", plan().get("key_lost")):
             print('NAME="sdz" TRAN="usb" SIZE="8G" LABEL="NEXUS_SIMKEY"')

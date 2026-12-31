@@ -30,6 +30,7 @@ import lib  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import commands  # noqa: E402
+import frame  # noqa: E402
 import lab  # noqa: E402
 import lablog  # noqa: E402
 
@@ -437,6 +438,10 @@ def nol(tree):
     monitoring = lab.Lab.monitoring_folder()[1] / "vars.yml"
     if lab.scalar(monitoring, "prometheus_port") != str(tree.parsed[monitoring]["prometheus_port"]):
         yield "%s: status reads another port of Prometheus" % tree.relative(monitoring)
+    broken, warning = lab.Alert(False, "a"), lab.Alert(True, "b")
+    for alerts, color in ((None, frame.YELLOW), ([], frame.GREEN), ([warning], frame.ORANGE), ([broken], frame.RED), ([broken, warning], frame.RED)):
+        if lab.color(sorted(alerts) if alerts else alerts) != color:
+            yield "lab.py: another color for the alerts %s" % (alerts,)
 
     settings = dict(re.findall(r"(?m)^readonly (\w+)=(\w+)$", (tree.root / "scripts" / "lib" / "settings.sh").read_text()))
     order = tree.parsed[tree.root / "common" / "vars.yml"]["power_order"]

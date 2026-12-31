@@ -21,8 +21,10 @@ import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
+from typing import NamedTuple
 
 import lock
+from frame import GREEN, ORANGE, RED, YELLOW
 from lablog import events
 
 STEPS = Path(__file__).resolve().parent.parent / "steps"
@@ -210,15 +212,29 @@ class Lab:
 
     def alerts(self):
         """The alerts of the monitoring, as the plan of the lab counts them, or None if
-        it does not answer."""
+        it does not answer: what is broken first, then the warnings."""
         port = scalar(self.monitoring_folder()[1] / "vars.yml", "prometheus_port")
         said = self.ssh("curl", "-s", "--max-time", str(ANSWER), "http://localhost:%s/api/v1/alerts" % port, host=self.monitoring)
         try:
             found = json.loads(said or "")["data"]["alerts"]
         except (ValueError, KeyError, TypeError):
             return None
-        return sorted({"%s: %s" % (alert["labels"]["alertname"], alert["labels"].get("where", "-"))
+        return sorted({Alert(alert["labels"].get("severity") == "warning",
+                             "%s: %s" % (alert["labels"]["alertname"], alert["labels"].get("where", "-")))
                        for alert in found if alert["state"] == "firing"})
+
+
+class Alert(NamedTuple):
+    """An alert. For a warning, all still works: see common/tasks/monitor.yml."""
+    warning: bool
+    text: str
+
+    def __str__(self):
+        return self.text + (" (warning)" if self.warning else "")
+
+    @property
+    def color(self):
+        return ORANGE if self.warning else RED
 
 
 def count(alerts):
@@ -226,6 +242,13 @@ def count(alerts):
     if alerts is None:
         return "The monitoring does not answer."
     return "No alert." if not alerts else "1 alert." if len(alerts) == 1 else "%d alerts." % len(alerts)
+
+
+def color(alerts):
+    """The color of all the alerts together: the worst one's, which comes first."""
+    if alerts is None:
+        return YELLOW
+    return alerts[0].color if alerts else GREEN
 
 
 def when(run):
