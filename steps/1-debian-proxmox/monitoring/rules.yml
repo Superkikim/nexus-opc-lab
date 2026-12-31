@@ -6,7 +6,7 @@ groups:
       - alert: Virtual machine storage almost full
         expr: max(proxmox_storage_used{storage="[[ vms_storage ]]"} / proxmox_storage_total) > 0.85
         for: 10m
-        labels: { severity: warning, where: Proxmox VE }
+        labels: { severity: warning, where: Proxmox VE, block: proxmox VM disks }
         annotations:
           summary: "The system disks of the virtual machines are on the mirrored SSDs, and this space is {{ $value | humanizePercentage }} full. At 100 %, the virtual machines can no longer write."
           check: "On the Virtual machines dashboard, the disk that grows."

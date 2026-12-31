@@ -900,10 +900,50 @@ function holders(disk) {
   return disks.filter((d) => d.parts.some((p) => p.l.group === (mirror || disk.group)));
 }
 
+const OPENSTACK_CHIPS = ['Processors', 'Memory', 'Volumes', 'Floating IPs', 'Images'].map((t) => `openstack ${t}`);
+
+// What the active alerts are about, and only that: the keys of the menus, and the
+// parts of the lab host's disks. The label "block" of a rule names one, when the
+// others do not say enough. What the plan does not draw does not light up.
+function troubled() {
+  const keys = new Set(['problems']);
+  const parts = new Set();
+  const { dashboards } = CONFIG;
+  const about = (l) => {
+    const place = (l.where || '').split(',')[0];
+    if (place in CONFIG.vms) return [place, ...vmDisks(place).map((disk) => `disk ${place} ${disk.slot}`)];
+    if (disks.some((d) => d.name === l.disk)) return [l.disk];
+    if (lab('mirror_bytes', { mirror: l.device }).length) return [`layout /dev/${l.device}`];
+    if (place === labHost && l.mountpoint) {
+      const volume = lab('volume_bytes', { mount: l.mountpoint })[0]?.l;
+      const part = lab('part_bytes', { mount: l.mountpoint })[0]?.l;
+      if (volume) parts.add(`volume ${volume.group}/${volume.volume}`);
+      else if (part) parts.add(`part ${part.part}`);
+      const mirror = volume && lab('mirror_bytes', { group: volume.group })[0]?.l.mirror;
+      return mirror ? [`layout /dev/${mirror}`] : [];
+    }
+    if (CONFIG.kubernetes_nodes.includes(place)) return ['kubernetes nodes'];
+    if (l.block) return [l.block];
+    if (place === labHost) return ['processor', 'memory'];
+    if (place === 'Ceph') return Object.keys(CONFIG.classes).filter((name) => !l.name || name === l.name).map((name) => `pool ${name}`);
+    if ([dashboards.kubernetes_cluster, dashboards.kubernetes_workloads].includes(l.dashboard)) return ['kubernetes nodes'];
+    if ([dashboards.openstack, dashboards.openstack_services].includes(l.dashboard) || l.hostname) {
+      const given = { VCPU: 'openstack Processors', MEMORY_MB: 'openstack Memory' }[l.resourcetype];
+      return given ? [given] : OPENSTACK_CHIPS;
+    }
+    if (l.dashboard === dashboards.keycloak) return ['keycloak'];
+    if (l.dashboard === dashboards.endpoints) return ['endpoints'];
+    return [place.toLowerCase()];
+  };
+  all('alerts').forEach((s) => about(s.l).forEach((key) => keys.add(key)));
+  return { keys, parts };
+}
+
 // The elements linked to one: the keys of their menus, and the parts of the
 // lab host's disks. From a disk of the lab host or a partition, only what is on
 // it lights up, not the other side of its mirror.
 function linked(key) {
+  if (key === 'problems') return troubled();
   const vdisks = Object.keys(CONFIG.vms).flatMap((vm) => vmDisks(vm).map((disk) => ({
     ...disk, vm, key: `disk ${vm} ${disk.slot}`, on: holders(disk).map((d) => d.name),
     mirror: lab('mirror_bytes', { group: disk.group })[0]?.l.mirror,
@@ -927,11 +967,8 @@ function linked(key) {
   // Volumes may be of any class; images are in the default one.
   const title = kind === 'openstack' ? key.slice('openstack '.length) : undefined;
   const hypervisor = kind === 'proxmox' ? key.slice('proxmox '.length) : undefined;
-  // Problems: the virtual machines the active alerts are about.
-  const troubled = Object.keys(CONFIG.vms).filter((vm) => all('alerts')
-    .some((s) => s.l.where === vm || (s.l.where || '').startsWith(`${vm},`)));
   const watching = { prometheus: [watcher], loki: [watcher], grafana: [watcher], endpoints: [watcher],
-    errors: [watcher], keycloak: [signIn], problems: troubled.length ? troubled : [watcher] }[key];
+    errors: [watcher], keycloak: [signIn] }[key];
   const rests = watching || { Processors: [compute], Memory: [compute], 'Floating IPs': [controller] }[title] || [];
   const stored = title === 'Volumes' ? Object.keys(CONFIG.classes) : title === 'Images' ? [CONFIG.default_class] : [];
   const mine = vdisks.filter((disk) => disk.key === key || disk.vm === node || (kind === 'pool' && serves(disk, name))
@@ -1007,9 +1044,8 @@ function linked(key) {
   // The instances that take these processors and this memory.
   if (rests.includes(compute)) keys.add('kubernetes nodes');
   // What runs in a virtual machine.
-  const openstackChips = ['Processors', 'Memory', 'Volumes', 'Floating IPs', 'Images'].map((t) => `openstack ${t}`);
   const inside = {
-    [compute]: [...openstackChips, 'kubernetes nodes'], [controller]: openstackChips, [signIn]: ['keycloak'],
+    [compute]: [...OPENSTACK_CHIPS, 'kubernetes nodes'], [controller]: OPENSTACK_CHIPS, [signIn]: ['keycloak'],
     [watcher]: ['prometheus', 'loki', 'grafana', 'endpoints', 'errors'],
   };
   (inside[key] || []).forEach((k) => keys.add(k));

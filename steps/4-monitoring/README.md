@@ -74,7 +74,7 @@ To use it:
 
 | Gesture | What it does |
 |---|---|
-| Point at something | Shows its details, and lights what it is linked to: what it rests on, and what runs on it |
+| Point at something | Shows its details, and lights what it is linked to: what it rests on, and what runs on it. **Problems** lights only what has a problem |
 | Click | Keeps that light while the pointer moves elsewhere. A click on anything lit releases it |
 | Right-click | Opens its menu: its web interface, its dashboards, its logs. It closes when the pointer leaves it |
 | The switch, top left | Turns the lighting off or on, for this browser |

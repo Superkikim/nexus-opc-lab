@@ -35,7 +35,7 @@ groups:
       - alert: Memory almost full
         expr: max by (instance) (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 0.95
         for: 10m
-        labels: { severity: warning, where: "{{ $labels.instance }}" }
+        labels: { severity: warning, where: "{{ $labels.instance }}", block: memory }
         annotations:
           summary: "{{ $value | humanizePercentage }} of the memory is used. When none is left, Linux kills a program to free some."
           check: "On the Virtual machines dashboard, or on the Kubernetes one for its nodes, since when. On the server, what uses it: top -o %MEM."
@@ -46,7 +46,7 @@ groups:
       - alert: Processor very busy
         expr: 1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) > 0.9
         for: 30m
-        labels: { severity: warning, where: "{{ $labels.instance }}" }
+        labels: { severity: warning, where: "{{ $labels.instance }}", block: processor }
         annotations:
           summary: "The processor of this server has been {{ $value | humanizePercentage }} busy for half an hour: everything on it is slow."
           check: "On the Virtual machines dashboard, or on the Kubernetes one for its nodes, since when. On the server, what uses it: top."
@@ -68,7 +68,7 @@ groups:
       - alert: No metrics
         expr: up{job!~"server|kubernetes"} == 0
         for: 5m
-        labels: { where: "{{ $labels.job }} {{ $labels.instance }}" }
+        labels: { where: "{{ $labels.job }} {{ $labels.instance }}", block: prometheus }
         annotations:
           summary: "The monitoring cannot read the metrics of this service. The service may work, but nobody watches it."
           check: "Whether its server and the service itself work. On monitoring: sudo lab-sources list."
@@ -97,7 +97,7 @@ groups:
       - alert: Live values missing
         expr: (lab_live_senders or vector(0)) < scalar(count(last_over_time(up{job="server"}[[ '[' ~ server_silence ~ ']' ]])))
         for: 5m
-        labels: { severity: warning, where: "Grafana Live", dashboard: "[[ grafana_dashboards.monitoring ]]" }
+        labels: { severity: warning, where: "Grafana Live", dashboard: "[[ grafana_dashboards.monitoring ]]", block: grafana }
         annotations:
           summary: "Some servers do not send their live values. The Lab dashboard shows the usual metrics instead, a little later: nothing is lost."
           check: "On the server whose processor no longer moves every second: sudo journalctl -u telegraf -n 20."

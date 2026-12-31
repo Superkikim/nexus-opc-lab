@@ -35,7 +35,7 @@ groups:
       - alert: Floating IPs almost used up
         expr: sum(openstack_neutron_network_ip_availabilities_used{network_name="[[ instances_network ]]"}) / sum(openstack_neutron_network_ip_availabilities_total{network_name="[[ instances_network ]]"}) > 0.9
         for: 10m
-        labels: { severity: warning, where: "OpenStack", dashboard: "[[ grafana_dashboards.openstack ]]" }
+        labels: { severity: warning, where: "OpenStack", dashboard: "[[ grafana_dashboards.openstack ]]", block: openstack Floating IPs }
         annotations:
           summary: "{{ $value | humanizePercentage }} of the floating IPs are taken. Without a free one, a new instance or load balancer cannot be reached from outside."
           check: "In Horizon, Admin > Network > Floating IPs: those that lead to nothing."
@@ -53,7 +53,7 @@ groups:
       - alert: Volume in error
         expr: openstack_cinder_volume_gb{status=~"error.*"}
         for: 5m
-        labels: { where: "volume {{ or $labels.name $labels.id }}", dashboard: "[[ grafana_dashboards.openstack ]]" }
+        labels: { where: "volume {{ or $labels.name $labels.id }}", dashboard: "[[ grafana_dashboards.openstack ]]", block: openstack Volumes }
         annotations:
           summary: "OpenStack could not create, extend or delete this volume."
           check: "Whether Ceph is healthy and has room. The logs of Cinder, in Grafana, Drilldown > Logs, for the server controller."
@@ -71,7 +71,7 @@ groups:
       - alert: Floating IP or router not working
         expr: max(openstack_neutron_floating_ips_associated_not_active) > 0 or max(openstack_neutron_routers_not_active) > 0
         for: 10m
-        labels: { where: "OpenStack", dashboard: "[[ grafana_dashboards.openstack ]]" }
+        labels: { where: "OpenStack", dashboard: "[[ grafana_dashboards.openstack ]]", block: openstack Floating IPs }
         annotations:
           summary: "A router, or a floating IP given to an instance, is not active: these instances cannot be reached from outside."
           check: "In Horizon, Admin > Network, Routers and Floating IPs: the one that is not active. Whether its instance runs."
