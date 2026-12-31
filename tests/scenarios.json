@@ -38,7 +38,8 @@
     "menu: turn off": ["to turn it off, Enter to go back", "y"],
     "menu: reinstall": ["Same as: ./nol deploy", "rrr"],
     "menu: same key": ["Same as: ./nol reinstall", ""],
-    "menu: Ctrl-C": ["Same as: ./nol deploy", "\u0003"]
+    "menu: Ctrl-C": ["Same as: ./nol deploy", "\u0003"],
+    "Ctrl-C at the report": ["Which run? [1]", "\u0003"]
   },
   "scenarios": [
     {"name": "a lab installed from nothing, then continued",
@@ -170,6 +171,13 @@
        {"answers": ["erase"], "status": 0, "result": "SUCCESS", "playbooks": "install"},
        {"command": ["shutdown"], "answers": [], "status": 0, "power": ["poweroff"]},
        {"answers": [], "status": 0, "result": "SUCCESS", "playbooks": "continue", "says": "Turning the lab host on"}]},
+    {"name": "Ctrl-C while the lab host starts, and at the question of report",
+     "runs": [
+       {"answers": ["erase"], "status": 0, "result": "SUCCESS", "playbooks": "install"},
+       {"command": ["report"], "answers": ["Ctrl-C at the report"], "status": -2},
+       {"command": ["shutdown"], "answers": [], "status": 0, "power": ["poweroff"]},
+       {"command": ["wake"], "answers": [], "interrupt": "ping", "status": -2, "says": "Turning the lab host on"},
+       {"command": ["wake"], "answers": [], "status": 0, "says": "The lab is on, at 192.0.2.10."}]},
     {"name": "a second command while a deployment runs",
      "runs": [
        {"answers": ["erase"], "status": 0, "result": "SUCCESS", "playbooks": "install",

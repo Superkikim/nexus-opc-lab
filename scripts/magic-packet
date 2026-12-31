@@ -9,6 +9,7 @@ is on: the packet leaves through the network that leads there. It is a broadcast
 does not cross a router. Python 3 standard library only.
 """
 
+import signal
 import socket
 import sys
 
@@ -17,6 +18,8 @@ PORT = 9
 
 
 def main():
+    # Ctrl-C stops it without a word.
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     mac, address = sys.argv[1:]

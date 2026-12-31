@@ -409,6 +409,8 @@ def choose(logs):
         print("  %2d) %s%s" % (number, run.name, "  (last)" if number == 1 else ""))
     if not sys.stdin.isatty():
         return found[0]
+    # Ctrl-C stops it without a word.
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
     while True:
         answer = input("\nWhich run? [1] ").strip() or "1"
         if answer.isdigit() and 1 <= int(answer) <= len(found):

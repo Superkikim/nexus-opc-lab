@@ -40,18 +40,20 @@ boot_id() {
 }
 
 # Where the start of the lab host stands: the first of these stages that is not
-# passed, then why, one per line.
+# passed, then why, one per line. Ctrl-C stops its Python programs without a word.
 # Arguments: SSH configuration, user, command.
 lab_host_stage() {
     local config="$1" user="$2" error
     shift 2
-    if ! error="$(python3 -c 'import socket, sys
+    if ! error="$(python3 -c 'import signal, socket, sys
+signal.signal(signal.SIGINT, signal.SIG_DFL)
 try:
     socket.create_connection((sys.argv[1], 22), 3).close()
 except OSError as problem:
     sys.exit(str(problem))' "$address" 2>&1)"; then
         # It may answer to ping before its SSH server listens.
-        if python3 -c 'import subprocess, sys
+        if python3 -c 'import signal, subprocess, sys
+signal.signal(signal.SIGINT, signal.SIG_DFL)
 try:
     sys.exit(subprocess.call(["ping", "-c", "1", sys.argv[1]], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3))
 except subprocess.TimeoutExpired:

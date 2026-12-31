@@ -15,6 +15,7 @@ by their address, do not count either. Python 3 standard library only.
 
 import os
 import re
+import signal
 import sys
 from http.client import responses
 
@@ -116,6 +117,8 @@ def said_by(result):
 
 
 if __name__ == "__main__":
+    # Ctrl-C stops it without a word.
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
     if len(sys.argv) > 1:
         sys.exit(__doc__)
     services = find(sys.stdin.read())

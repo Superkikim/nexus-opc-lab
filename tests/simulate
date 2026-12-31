@@ -384,6 +384,8 @@ def check_left(sim, repo, run, found, output, group):
     """What is wrong in what any command says and leaves."""
     if run.get("says", "") not in output:
         yield "nol did not say: %s" % run["says"]
+    if "Traceback" in output:
+        yield "a Python program ended with a traceback"
     for item in found:
         if item["kind"] == "unexpected":
             yield "it ran %s" % item["name"]

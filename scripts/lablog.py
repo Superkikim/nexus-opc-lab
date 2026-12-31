@@ -35,6 +35,7 @@ Python 3 standard library only.
 import json
 import os
 import re
+import signal
 import sys
 import time
 
@@ -168,6 +169,8 @@ def date(seconds):
 
 
 if __name__ == "__main__":
+    # Ctrl-C stops it without a word.
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
     if len(sys.argv) < 2 or len(sys.argv) % 2:
         sys.exit(__doc__)
     given = dict(zip(sys.argv[2::2], sys.argv[3::2]))

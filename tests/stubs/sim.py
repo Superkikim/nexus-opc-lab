@@ -107,6 +107,14 @@ EFFECTS = {"confirm.yml": confirm, "debian.yml": debian, "admin.yml": admin, "pr
            "kubernetes.yml": kubernetes}
 
 
+def interrupt(name):
+    """Wait for the Ctrl-C of this run, if it comes while this program works."""
+    if plan().get("interrupt") == name:
+        (SIM / "interrupt-now").write_text("")
+        time.sleep(60)
+        sys.exit("ERROR: the interruption did not come")
+
+
 def ansible_playbook(arguments):
     given, secrets, playbook, hosts, user = {}, {}, "", [], ""
     rest = iter(arguments)
@@ -159,10 +167,7 @@ def ansible_playbook(arguments):
         done = subprocess.run(["/bin/bash", "./nol", *plan["meanwhile"]["command"]], env=environment, stdin=subprocess.DEVNULL,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         record("meanwhile", status=done.returncode, said=" ".join(done.stdout.split()))
-    if plan.get("interrupt") == name:
-        (SIM / "interrupt-now").write_text("")
-        time.sleep(60)
-        sys.exit("ERROR: the interruption did not come")
+    interrupt(name)
     if plan.get("fail") == name:
         event("result", status="failed", host=hosts[0], task="Simulate " + name, message="simulated failure")
         print("fatal: [%s]: FAILED! => simulated failure" % hosts[0])
@@ -312,6 +317,7 @@ def main():
     elif name in ("open", "xdg-open", "osascript", "browser"):
         record("browser", arguments=arguments)
     elif name == "ping":
+        interrupt(name)
         sys.exit(1 if state().get("off") else 0)
     else:
         record("unexpected", name=name)

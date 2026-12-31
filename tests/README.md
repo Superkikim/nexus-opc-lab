@@ -42,6 +42,8 @@ and what each step brings to the vault are data, in
 | `shown` | The last step that the page shows as installed, if it differs |
 | `result` | How the run ends. `null`: it stopped before step 1, and `live` says how the page shows its end |
 | `says` | What `./nol` must say |
+| `interrupt` | The playbook during which Ctrl-C is pressed, or `ping`: while the lab host is waited for |
+| `status` | The exit status. Below 0: the signal that ended it, -2 for Ctrl-C |
 | `refused` | An installation refused before it starts |
 | `opens` | False when the run stops before its page opens in the browser |
 | `new_lab` | The passwords must be new, or not. By default, only after `reinstall` |
