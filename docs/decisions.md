@@ -136,6 +136,10 @@ A data center joins its many servers with several layers of switches. Here, all 
 
 The virtual machines need addresses. On your local network, you would have to find free ones. The lab has its own network instead, `10.77.0.0/24`, which only exists inside the lab host and is the same in every lab. The lab host is the router between the two.
 
+### Why does the lab host give the time?
+
+Several services compare their clocks. Ceph warns as soon as two of its servers are more than 50 ms apart. If each server takes its time from the Internet, each one from another source, they drift apart. Here, only the lab host asks the Internet, and the other servers ask the lab host, about once a minute. They stay together, even without the Internet.
+
 ### Why does each web page have its own port?
 
 So that nothing changes on your computer. You open every page on the lab host's address, such as `https://<lab host address>:7140` for the monitoring. The lab host passes the connection on to the right virtual machine.

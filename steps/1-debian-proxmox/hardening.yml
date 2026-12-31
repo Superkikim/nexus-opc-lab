@@ -68,6 +68,7 @@
     # --- Network -----------------------------------------------------------
 
     # Proxmox VE always lets its local network reach SSH and the web interface.
+    # The internal network also gets the time: see network.yml.
     # Its configuration folder is special: files cannot be copied there as usual.
     - name: Turn the firewall on
       ansible.builtin.shell: |
@@ -79,7 +80,8 @@
 
         [RULES]
 
-        IN Ping(ACCEPT)'
+        IN Ping(ACCEPT)
+        IN NTP(ACCEPT) -source {{ internal_network }}'
         [ "$(cat "$file" 2>/dev/null)" = "$wanted" ] && exit 0
         printf '%s\n' "$wanted" >"$file" && echo changed
       register: firewall

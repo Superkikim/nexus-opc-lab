@@ -60,7 +60,7 @@ The rest is blocked: OpenStack's own services and databases, Prometheus and Loki
 
 | What | How |
 |---|---|
-| Firewall | On the lab host itself, only SSH and Proxmox VE (web interface and consoles) are reachable, from the local network only. The lab host also answers ping. What it passes on to the internal network is filtered too: see above. |
+| Firewall | On the lab host itself, only SSH and Proxmox VE (web interface and consoles) are reachable, from the local network only. The lab host also answers ping, and gives the time to the internal network. What it passes on to the internal network is filtered too: see above. |
 | Failed logins | After 5 failed logins to the web interface, the address is banned for 10 minutes. |
 | Updates | Debian's security updates are installed every day. |
 

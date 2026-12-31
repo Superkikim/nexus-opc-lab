@@ -1,5 +1,6 @@
 # Configure the network of the lab host, once Debian is installed: the bridge,
-# the address given with --ip, if any, and Wake-on-LAN. The lab host restarts if needed.
+# the address given with --ip, if any, Wake-on-LAN, and the time it gives to the other
+# servers. The lab host restarts if needed.
 #
 # Variables:
 #   ip            address of the lab host (default: the one received from DHCP)
@@ -63,6 +64,23 @@
       register: wake_on_lan
       changed_when: "'changed' in wake_on_lan.stdout_lines"
       failed_when: false
+
+    # Without the Internet, it goes on with its own time ("local"): the servers stay
+    # together. See common/tasks/clock.yml.
+    - name: Give the time to the internal network
+      ansible.builtin.copy:
+        dest: /etc/chrony/conf.d/lab.conf
+        content: |
+          allow {{ internal_network }}
+          local stratum 10
+        mode: "0644"
+      register: clock
+
+    - name: Apply it
+      ansible.builtin.systemd_service:
+        name: chrony
+        state: "{{ 'restarted' if clock is changed else 'started' }}"
+        enabled: true
 
     - name: Restart the lab host, if its network changed
       ansible.builtin.include_tasks: tasks/restart.yml

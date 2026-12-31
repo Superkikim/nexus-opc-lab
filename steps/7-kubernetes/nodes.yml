@@ -88,3 +88,9 @@
         # The packages of Kubernetes make it.
         in_use: /etc/kubernetes
         server_address: "{{ node.address }}"
+
+    - name: Set their clock on the lab host's
+      ansible.builtin.include_tasks:
+        file: "{{ common }}/tasks/clock.yml"
+        apply:
+          become: true

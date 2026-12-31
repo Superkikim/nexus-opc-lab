@@ -84,6 +84,9 @@
         content: "ssh_deletekeys: false\n"
         mode: "0644"
 
+    - name: Set their clock on the lab host's
+      ansible.builtin.include_tasks: "{{ common }}/tasks/clock.yml"
+
     - name: Check the disks
       ansible.builtin.command: ls {{ disk_path }}{{ item.value }}
       loop: "{{ vms[inventory_hostname].disks | dict2items }}"

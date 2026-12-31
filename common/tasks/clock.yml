@@ -1,0 +1,54 @@
+# Set the clock of a server on the one of the lab host. Ceph warns above 50 ms between
+# its servers: see "Why does the lab host give the time?" in docs/decisions.md.
+
+- name: Create the folder of the clock's settings
+  ansible.builtin.file:
+    path: /etc/systemd/timesyncd.conf.d
+    state: directory
+    mode: "0755"
+
+# Debian asks again after 34 minutes at most: the clocks drift apart meanwhile.
+- name: Take the time from the lab host
+  ansible.builtin.copy:
+    dest: /etc/systemd/timesyncd.conf.d/lab.conf
+    content: |
+      [Time]
+      NTP={{ internal_gateway }}
+      PollIntervalMaxSec=64
+    mode: "0644"
+  register: clock
+
+- name: Apply it
+  ansible.builtin.systemd_service:
+    name: systemd-timesyncd
+    state: "{{ 'restarted' if clock is changed else 'started' }}"
+    enabled: true
+
+- name: Wait until the clock is set
+  ansible.builtin.shell: "{{ watch }}"
+  args:
+    executable: /bin/bash
+  changed_when: false
+  vars:
+    watch_what: "Clock of {{ inventory_hostname }}"
+    watch_stages:
+      - name: its service runs
+        check: |
+          systemctl is-active systemd-timesyncd | tr '\n' ' '
+          systemctl is-active --quiet systemd-timesyncd
+        broken: |
+          systemctl is-failed --quiet systemd-timesyncd && echo "systemd-timesyncd failed"
+        diagnose: |
+          systemctl status systemd-timesyncd --no-pager
+          journalctl -b -u systemd-timesyncd --no-pager | tail -n 20
+      - name: it has the time of the lab host
+        check: |
+          echo "no time from {{ internal_gateway }} yet"
+          said=$(timedatectl show-timesync)
+          echo "$said" | grep -qx 'ServerAddress={{ internal_gateway }}' && echo "$said" | grep -q '^NTPMessage=.*Ignored=no'
+        diagnose: |
+          timedatectl show-timesync
+          journalctl -b -u systemd-timesyncd --no-pager | tail -n 20
+          echo "On the lab host, look at: chronyc tracking, and pve-firewall status."
+    watch_stall: 180
+    watch_limit: 300
