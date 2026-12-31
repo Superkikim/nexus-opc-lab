@@ -8,20 +8,10 @@
 
 const OK = 0, WARNING = 1, DOWN = 2, UNUSED = 3;
 const root = context.element.querySelector('.lab');
-// The name of its layer, also given to what it takes and to its problems.
-const HYPERVISOR = 'Proxmox VE';
 
 // --- The data ----------------------------------------------------------------
 
-for (const frame of context.panelData.series) {
-  const field = frame.fields.find((f) => f.type !== 'time');
-  if (!field || !frame.length) continue;
-  // At each refresh, Grafana first runs this script with the values taken out, then
-  // with the new ones: the plan stays as it is in between.
-  if (!field.values.length) return;
-  const value = field.values[field.values.length - 1];
-  (data[frame.refId] ||= []).push({ l: field.labels || {}, v: Number(value) });
-}
+if (!readData()) return;
 
 const sum = (samples) => samples.reduce((total, s) => total + s.v, 0);
 const perSecond = (bytes) => `${size(bytes, 1000)}/s`;
@@ -102,7 +92,7 @@ function silence() {
 const installed = (layer) => one('layers', { layer }) !== undefined;
 const NOT_YET = 'not installed yet';
 
-const labHost = all('up', { role: 'lab_host' })[0]?.l.instance || 'lab-host';
+const labHost = labHostName();
 
 function serverState(name) {
   if (one('up', { instance: name }) !== 1) return DOWN;
@@ -113,17 +103,9 @@ function serverState(name) {
 // --- The links ---------------------------------------------------------------
 
 const link = (title, url) => ({ title, url });
-const dashboard = (title, uid, query = '') => link(title, `/d/${uid}${query}`);
-const logs = (title, expr) => {
-  const pane = {
-    datasource: 'loki',
-    queries: [{ refId: 'A', datasource: { type: 'loki', uid: 'loki' }, expr }],
-    range: { from: 'now-1h', to: 'now' },
-  };
-  return link(title, `/explore?schemaVersion=1&panes=${encodeURIComponent(JSON.stringify({ logs: pane }))}`);
-};
-const metrics = (name, title = 'Its metrics') =>
-  dashboard(title, CONFIG.dashboards.server, `?var-job=server&var-nodename=${name}&var-node=${name}`);
+const dashboard = (title, uid, query = '') => link(title, dashboardUrl(uid, query));
+const logs = (title, expr) => link(title, logsUrl(expr));
+const metrics = (name, title = 'Its metrics') => link(title, metricsUrl(name));
 const inProxmox = (vm) =>
   link('Manage in Proxmox VE', `${CONFIG.pages.proxmox}/#v1:0:=qemu%2F${CONFIG.vms[vm].id}`);
 
@@ -164,28 +146,23 @@ const menus = {
   endpoints: [dashboard('Pages, APIs and certificates', CONFIG.dashboards.endpoints)],
 };
 
-// Where to look at a problem, from the labels of its alert.
-function problemUrl({ where, hostname, instance, dashboard: uid }) {
-  if (uid) return dashboard('', uid).url;
-  if (where === 'Ceph') return dashboard('', CONFIG.dashboards.ceph_cluster).url;
-  if (where === HYPERVISOR) return CONFIG.pages.proxmox;
-  if (hostname) return logs('', `{host="${hostname}"}`).url;
-  if (instance === labHost || instance in CONFIG.vms) return metrics(instance).url;
-  return '/alerting/list';
-}
-
 // Nothing to open for a layer before its step.
 const soon = [{ title: 'Not installed yet: its step comes later. It then shows here by itself.' }];
 for (const name of ['ceph', 'openstack', 'kubernetes']) {
   if (!installed(name)) menus[name] = soon;
 }
 
-const active = all('alerts').map((s) => link(`${s.l.alertname} · ${s.l.where}`, problemUrl(s.l)));
 menus.vms = [dashboard('All virtual machines, in detail', CONFIG.dashboards.vms), ...menus.proxmox];
-menus.problems = [
-  ...(active.length ? active : [{ title: `Nothing wrong. ${one('watched') ?? 0} rules are watched.` }]),
-  link('All the rules', '/alerting/list'),
-];
+// Each problem, with what it means under it once that is read.
+function problemsMenu() {
+  const active = problems(root).map((p) => ({ ...link(p.key, p.url), about: p.told?.summary }));
+  return [
+    ...(active.length ? [...active, dashboard('What to do about them', CONFIG.dashboards.problems)]
+      : [{ title: `Nothing wrong. ${one('watched') ?? 0} rules are watched.` }]),
+    link('All the rules', RULES_URL),
+  ];
+}
+menus.problems = problemsMenu();
 
 // --- The pieces --------------------------------------------------------------
 
@@ -576,7 +553,7 @@ function kubernetes() {
   const control = CONFIG.kubernetes_control;
   const workers = CONFIG.kubernetes_nodes.length - control;
   const links = [...menus.kubernetes, ...CONFIG.kubernetes_nodes.flatMap((name) => [
-    dashboard(`${name} · metrics`, CONFIG.dashboards.server, `?var-job=kubernetes&var-nodename=${name}&var-node=${name}`),
+    link(`${name} · metrics`, metricsUrl(name, 'kubernetes')),
     logs(`${name} · logs`, `{host="${name}"}`),
   ])];
   const card = `<b>Kubernetes nodes</b><table>${states.map(([name, , value]) =>
@@ -677,8 +654,8 @@ function monitoring() {
   const known = (one('sources_read') ?? 0) + Object.keys(CONFIG.vms).length + 1;
   const up = one('sources_up') ?? 0;
   const hosts = one('log_hosts');
-  const problems = all('alerts');
-  const broken = problems.some((s) => s.l.severity !== 'warning');
+  const wrong = problems(root);
+  const broken = wrong.some((p) => !p.warning);
   const errors = one('log_errors') ?? 0;
   const down = one('monitoring_state') ?? DOWN;
   const probes = all('probes');
@@ -689,7 +666,7 @@ function monitoring() {
     ${chip('Pages and APIs', `${probes.filter((s) => s.v === 1).length} of ${probes.length} answer`,
       probes.length && probes.every((s) => s.v === 1) ? OK : WARNING, 'endpoints', menus.endpoints)}
     ${updates()}
-    ${chip('Problems', problems.length || 'none', broken ? DOWN : problems.length ? WARNING : OK, 'problems', menus.problems)}
+    ${chip('Problems', wrong.length || 'none', broken ? DOWN : wrong.length ? WARNING : OK, 'problems', menus.problems)}
     ${chip(`Errors in the logs, ${CONFIG.errors.window}`, errors,
       errors > CONFIG.errors.warning ? WARNING : OK, 'errors', menus.errors)}</aside>`;
 }
@@ -840,7 +817,7 @@ function show(key) {
   if (!target) return fit();
   menu.innerHTML = `<div class="title">${esc(key.replace(/^(openstack|kubernetes|proxmox|pool|layout|disk) /, ''))}</div>${menus[key]
     .map((l) => (l.url ? `<a href="${esc(l.url)}" target="_blank" rel="noopener">↗ ${esc(l.title)}</a>`
-      : `<p>${esc(l.title)}</p>`))
+      : `<p>${esc(l.title)}</p>`) + (l.about ? `<p class="about">${esc(l.about)}</p>` : ''))
     .join('')}`;
   const box = root.getBoundingClientRect();
   const place = target.getBoundingClientRect();
@@ -1094,3 +1071,8 @@ root.onmouseleave = () => { hint(); point(); stay(false); };
 spot(root.dataset.focus);
 
 fit.watch();
+
+explain(root, () => {
+  menus.problems = problemsMenu();
+  if (root.dataset.open === 'problems') show('problems');
+});

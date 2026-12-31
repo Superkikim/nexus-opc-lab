@@ -210,6 +210,7 @@
 .lab .menu[hidden] { display: none; }
 .lab .menu .title { padding: 0 14px 4px; }
 .lab .menu p { max-width: 300px; margin: 0; padding: 4px 14px; color: var(--faint); }
+.lab .menu .about { padding: 0 14px 6px 28px; }
 .lab .menu a { display: block; padding: 4px 14px; color: #6e9fff; }
 .lab .menu a:hover { background: rgba(110, 159, 255, 0.15); }
 .lab .tip { position: absolute; z-index: 11; padding: 4px 10px; border-radius: 5px; pointer-events: none; font-size: 13px; font-weight: 700; white-space: nowrap; color: var(--text); background: var(--box); border: 1px solid var(--faint); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5); }

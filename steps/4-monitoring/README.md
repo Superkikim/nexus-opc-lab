@@ -33,6 +33,7 @@ The first page is the **Lab** dashboard. If no dot on it is orange or red, every
 |---|---|---|
 | **Lab** | This step | How the whole lab is doing: see below |
 | **Virtual machines** | This step | Every virtual machine in detail: see below |
+| **Problems** | This step | What is wrong now, and what to do about it: see below |
 | **Updates** | This step | The updates that wait for each server: see below |
 | **Node Exporter Full** | This step | Everything about one server: the community's [Node Exporter Full](https://grafana.com/grafana/dashboards/1860) dashboard |
 | **Ceph** (folder) | [Step 5](../5-ceph/README.md) | Ceph's own dashboards, with one of their bugs corrected: you can find it in the [Red Hat bug report 2380071](https://bugzilla.redhat.com/show_bug.cgi?id=2380071) |
@@ -130,7 +131,7 @@ The **Virtual machines** dashboard shows every virtual machine that Proxmox VE r
 
 The plan leads there from **+N other VMs**, under *Virtual machines*, when there are some, and from that title's menu.
 
-The plan and this page are drawn by [`lab-panel.js`](files/lab-panel.js) and [`vms-panel.js`](files/vms-panel.js), with what they share in [`panel-common.js`](files/panel-common.js), in Grafana's [Business Text](https://grafana.com/grafana/plugins/marcusolsson-dynamictext-panel/) plugin, which `./nol` installs. Grafana's own panels cannot draw it.
+The plan, this page and the one of [the problems](#problems) are drawn by [`lab-panel.js`](files/lab-panel.js), [`vms-panel.js`](files/vms-panel.js) and [`problems-panel.js`](files/problems-panel.js), with what they share in [`panel-common.js`](files/panel-common.js), in Grafana's [Business Text](https://grafana.com/grafana/plugins/marcusolsson-dynamictext-panel/) plugin, which `./nol` installs. Grafana's own panels cannot draw them.
 
 ### The updates
 
@@ -208,9 +209,9 @@ ssh -F deploy_data/lab/ssh/config monitoring sudo lab-sources list
 
 ### Problems
 
-Problems are shown, not sent: the lab sends no mail. They cover the servers, the disks of the lab host, Ceph, OpenStack and its database and queue, Kubernetes, single sign-on, the pages and APIs (with their certificates, 14 days before they expire) and the monitoring itself. The problems of a layer come with its step: nothing is reported because a later step is not done. **Problems**, on the Lab dashboard, counts them: right-click it to see each one, with a link to where to look. It is orange if there are only warnings: all works, but something needs a look, such as a disk that fills up. It is red if something is broken.
+Problems are shown, not sent: the lab sends no mail. They cover the servers, the disks of the lab host, Ceph, OpenStack and its database and queue, Kubernetes, single sign-on, the pages and APIs (with their certificates, 14 days before they expire) and the monitoring itself. The problems of a layer come with its step: nothing is reported because a later step is not done. **Problems**, on the Lab dashboard, counts them: right-click it to see each one with what it means, and a link to where to look. It is orange if there are only warnings: all works, but something needs a look, such as a disk that fills up. It is red if something is broken.
 
-Each problem explains itself: what it means, where to look and what to do. `./nol status` shows it. The texts are in the `rules.yml` of its step, next to what sets it off.
+Each problem explains itself: what it means, where to look and what to do. You can read it in two places: the **Problems** dashboard, which the menu of **Problems** leads to, and `./nol status`. On the dashboard, what is broken comes first, then the oldest: start with that one, as it is often the cause of the others. The texts are in the `rules.yml` of its step, next to what sets it off.
 
 ### When the lab must grow
 

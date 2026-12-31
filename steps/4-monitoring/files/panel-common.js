@@ -1,8 +1,24 @@
-// What the two pages of the lab share: the plan (lab-panel.js) and the virtual
-// machines (vms-panel.js). lab_plan.py puts it above each, after CONFIG.
+// What the pages of the lab share: the plan (lab-panel.js), the virtual machines
+// (vms-panel.js) and the problems (problems-panel.js). lab_plan.py puts it above
+// each, after CONFIG.
 
 // The result of each query: a list of { l: labels, v: value }. Each page fills it.
 const data = {};
+
+// Fills it with the last value of each series. False: there is nothing to draw yet.
+function readData() {
+  for (const frame of context.panelData.series) {
+    const field = frame.fields.find((f) => f.type !== 'time');
+    if (!field || !frame.length) continue;
+    // At each refresh, Grafana first runs the script with the values taken out, then
+    // with the new ones: the page stays as it is in between.
+    if (!field.values.length) return false;
+    const value = field.values[field.values.length - 1];
+    (data[frame.refId] ||= []).push({ l: field.labels || {}, v: Number(value) });
+  }
+  return true;
+}
+
 const all = (query, match = {}) =>
   (data[query] || []).filter((s) => Object.entries(match).every(([key, value]) => s.l[key] === value));
 const one = (query, match) => all(query, match)[0]?.v;
@@ -26,6 +42,77 @@ function size(bytes, base = 1024) {
     unit += 1;
   }
   return `${bytes < 10 && unit > 1 ? bytes.toFixed(1) : Math.round(bytes)} ${units[unit]}`;
+}
+
+const lasted = (s) => (s >= 172800 ? `${Math.floor(s / 86400)} days` : s >= 3600 ? `${Math.floor(s / 3600)} h` : `${Math.floor(s / 60)} min`);
+
+// --- Where to look -----------------------------------------------------------
+
+// The name of its layer, also given to what it takes and to its problems.
+const HYPERVISOR = 'Proxmox VE';
+const labHostName = () => all('up', { role: 'lab_host' })[0]?.l.instance || 'lab-host';
+
+const dashboardUrl = (uid, query = '') => `/d/${uid}${query}`;
+const metricsUrl = (name, job = 'server') =>
+  dashboardUrl(CONFIG.dashboards.server, `?var-job=${job}&var-nodename=${name}&var-node=${name}`);
+const RULES_URL = '/alerting/list';
+function logsUrl(expr) {
+  const pane = {
+    datasource: 'loki',
+    queries: [{ refId: 'A', datasource: { type: 'loki', uid: 'loki' }, expr }],
+    range: { from: 'now-1h', to: 'now' },
+  };
+  return `/explore?schemaVersion=1&panes=${encodeURIComponent(JSON.stringify({ logs: pane }))}`;
+}
+
+// --- The problems ------------------------------------------------------------
+
+// Where to look at one, from the labels of its alert.
+function problemUrl({ where, hostname, instance, dashboard: uid }) {
+  if (uid) return dashboardUrl(uid);
+  if (where === 'Ceph') return dashboardUrl(CONFIG.dashboards.ceph_cluster);
+  if (where === HYPERVISOR) return CONFIG.pages.proxmox;
+  if (hostname) return logsUrl(`{host="${hostname}"}`);
+  if (instance === labHostName() || instance in CONFIG.vms) return metricsUrl(instance);
+  return RULES_URL;
+}
+
+// The same alert has the same labels in a query and in Prometheus' list, but for
+// those that only the query adds.
+const alertKey = (labels) => JSON.stringify(Object.entries(labels)
+  .filter(([name]) => name !== '__name__' && name !== 'alertstate').sort(([a], [b]) => (a < b ? -1 : 1)));
+
+// The active alerts, each name and place once: what is broken first, then the
+// warnings. "told" has the texts of its rules.yml, once explain() has read them.
+function problems(root) {
+  const found = new Map();
+  for (const { l } of all('alerts')) {
+    const key = `${l.alertname} · ${l.where}`;
+    if (!found.has(key)) {
+      found.set(key, { key, name: l.alertname, where: l.where, warning: l.severity === 'warning',
+        url: problemUrl(l), told: root.told?.get(alertKey(l)) });
+    }
+  }
+  return [...found.values()].sort((a, b) => a.warning - b.warning || natural(a.key, b.key));
+}
+
+// A query only gives the labels of the alerts. Their texts come from Prometheus' own
+// list, through Grafana, which lets every role read it. "draw" then runs. What was
+// read stays with the page: the next run of the script has it at once.
+async function explain(root, draw) {
+  if (!all('alerts').length) return;
+  const run = (root.explaining = {});
+  try {
+    const answer = await fetch(`/api/prometheus/${CONFIG.prometheus}/api/v1/alerts`);
+    if (!answer.ok) throw new Error(`Grafana answers ${answer.status}`);
+    root.told = new Map((await answer.json()).data.alerts.map((alert) => [alertKey(alert.labels),
+      { ...alert.annotations, since: Date.parse(alert.activeAt) }]));
+    root.untold = '';
+  } catch (error) {
+    root.untold = error.message;
+  }
+  // The script has run again since: that run draws.
+  if (root.isConnected && root.explaining === run) draw();
 }
 
 // --- The disks of a virtual machine ------------------------------------------

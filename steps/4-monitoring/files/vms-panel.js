@@ -63,11 +63,6 @@ function curve(label, text, points, write) {
 }
 
 const link = (title, url) => `<a href="${esc(url)}" target="_blank" rel="noopener">↗ ${title}</a>`;
-const logs = (vm) => `/explore?schemaVersion=1&panes=${encodeURIComponent(JSON.stringify({ logs: {
-  datasource: 'loki', queries: [{ refId: 'A', datasource: { type: 'loki', uid: 'loki' }, expr: `{host="${vm}"}` }],
-  range: { from: 'now-1h', to: 'now' } } }))}`;
-
-const uptime = (s) => (s >= 172800 ? `${Math.floor(s / 86400)} days` : s >= 3600 ? `${Math.floor(s / 3600)} h` : `${Math.floor(s / 60)} min`);
 const running = (vm) => one('pve_uptime', { name: vm }) > 0;
 
 function memoryCurve(vm, total) {
@@ -91,7 +86,7 @@ function card(vm) {
   const total = inside ?? one('pve_memory', { name: vm });
   const used = inside !== undefined ? inside - one('memory_free', { instance: vm }) : up ? one('pve_mem', { name: vm }) : undefined;
   const id = one('pve_cpus', { name: vm }) === undefined ? undefined : all('pve_cpus', { name: vm })[0].l.vmid;
-  return `<article class="vm ${state}"><header><i class="dot"></i><b>${esc(vm)}</b><span>${up ? `up ${uptime(one('pve_uptime', { name: vm }))}` : ''}</span></header>
+  return `<article class="vm ${state}"><header><i class="dot"></i><b>${esc(vm)}</b><span>${up ? `up ${lasted(one('pve_uptime', { name: vm }))}` : ''}</span></header>
     ${why ? `<p class="why">${esc(why)}</p>` : ''}
     ${curve('CPU', `${one('pve_cpus', { name: vm }) ?? '?'} vCPU`, cpu, (v) => `CPU ${round(v)} %`)}
     ${curve('RAM', used === undefined ? size(total) : `${size(used)} of ${size(total)}`, memoryCurve(vm, total),
@@ -99,16 +94,15 @@ function card(vm) {
     <div class="disks">${disksOf(vm).map((d) => bar(esc(d.use),
       `${LOOKS[d.medium] || '?'} · ${d.volume ? 'vdisk' : 'raw'} · ${size(d.bytes, d.base)}`, d.fill, d.medium || '')).join('')}</div>
     <footer>${link('Proxmox VE', `${CONFIG.pages.proxmox}/#v1:0:=qemu%2F${id}`)}${mine
-      ? link('Metrics', `/d/${CONFIG.dashboards.server}?var-job=server&var-nodename=${vm}&var-node=${vm}`) + link('Logs', logs(vm)) : ''}</footer></article>`;
+      ? link('Metrics', metricsUrl(vm)) + link('Logs', logsUrl(`{host="${vm}"}`)) : ''}</footer></article>`;
 }
 
 const section = (title, list) => (list.length ? `<h3>${title}</h3><div class="grid">${list.map(card).join('')}</div>` : '');
-const labHost = all('up', { role: 'lab_host' })[0]?.l.instance || 'lab-host';
-const host = one('memory_total', { instance: labHost });
+const host = one('memory_total', { instance: labHostName() });
 const cpus = sum(names.filter(running).map((name) => one('pve_cpus', { name })));
 const memory = sum(names.filter(running).map((name) => one('pve_memory', { name })));
 const html = `<style>${CONFIG.styles}</style>
-  <div class="summary"><a href="/d/${CONFIG.dashboards.lab}">← Lab</a>
+  <div class="summary"><a href="${dashboardUrl(CONFIG.dashboards.lab)}">← Lab</a>
     <span><b>${names.filter(running).length}</b> of ${names.length} VMs running</span>
     <span><b>${cpus}</b> vCPU given, on ${one('cores') ?? '?'} threads</span>
     <span><b>${size(memory)}</b> of memory given, on ${size(host)}</span></div>

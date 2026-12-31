@@ -210,13 +210,14 @@
           updates_blind_days: "{{ updates_blind_days }}"
         plan: "{{ vms | lab_plan(settings) }}"
         machines: "{{ vms | lab_vms(settings) }}"
+        wrong: "{{ vms | lab_problems(settings) }}"
       ansible.builtin.template:
         src: "{{ item }}.json"
         dest: "{{ dashboards_dir }}/{{ item }}.json"
         variable_start_string: "[["
         variable_end_string: "]]"
         mode: "0644"
-      loop: [lab, lab-vms, lab-updates]
+      loop: [lab, lab-vms, lab-problems, lab-updates]
 
     # https://grafana.com/grafana/dashboards/1860
     - name: Install the dashboard of the servers

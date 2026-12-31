@@ -1,10 +1,11 @@
-"""The two pages of the lab in Grafana: the plan of the "Lab" dashboard, and the
-virtual machines in detail.
+"""The pages of the lab in Grafana: the plan of the "Lab" dashboard, the virtual
+machines in detail, and the problems with what to do about them.
 
 Each is a Business Text panel: these filters give it the queries it needs, and
-the script that draws the page from their results (files/lab-panel.js or
-files/vms-panel.js, after files/panel-common.js), with its style. The plan also
-reads what changes fast from Grafana Live, by itself.
+the script that draws the page from their results (files/lab-panel.js,
+files/vms-panel.js or files/problems-panel.js, after files/panel-common.js), with its
+style. The plan also reads what changes fast from Grafana Live, by itself. The plan
+and the problems read the texts of the alerts from Prometheus, through Grafana.
 """
 
 import json
@@ -134,6 +135,8 @@ VMS_PAGE = (
     "up", "alerts", "inventory", "cpu", "cores", "memory_total", "memory_free", "osd_meta", "osd_used",
     "osd_total", "osd_db_used", "osd_db_slow", "pve_cpus", "pve_memory", *VMS_QUERIES,
 )
+# What the page of the problems reads.
+PROBLEMS_PAGE = ("alerts", "watched", "up")
 # Read over the period of the dashboard, for their curves.
 HISTORY = ("cpu", "memory_total", "memory_free", "pve_cpu", "pve_mem")
 
@@ -162,6 +165,7 @@ def config(vms, settings, style):
         "pages": {page["id"]: f"https://{settings['lab_host_address']}:{page['lan_port']}{page.get('path', '')}"
                   for page in settings["web_pages"]},
         "dashboards": settings["dashboards"],
+        "prometheus": PROMETHEUS["uid"],
         "classes": settings["classes"],
         "default_class": settings["default_class"],
         "vms_storage": settings["vms_storage"],
@@ -241,6 +245,12 @@ def lab_vms(vms, settings):
     return panel(vms, settings, "vms-panel.js", "vms-panel.css", "vms", targets)
 
 
+def lab_problems(vms, settings):
+    """The page of the problems, each with what it means and what to do."""
+    targets = [target(name, filled(QUERIES[name], settings), PROMETHEUS) for name in PROBLEMS_PAGE]
+    return panel(vms, settings, "problems-panel.js", "problems-panel.css", "problems", targets)
+
+
 class FilterModule:
     def filters(self):
-        return {"lab_plan": lab_plan, "lab_vms": lab_vms}
+        return {"lab_plan": lab_plan, "lab_vms": lab_vms, "lab_problems": lab_problems}

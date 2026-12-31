@@ -1,0 +1,19 @@
+/* The look of the page of the problems: see problems-panel.js. Written by
+   nexus-opc-lab. */
+
+.problems { --text: #e6e7ea; --faint: #a9adb6; --box: #1b1d23; --line: #474b55; color: var(--text); font-size: 14px; line-height: 1.45; }
+.problems.light { --text: #1f2126; --faint: #5c616b; --box: #ffffff; --line: #c6c9cf; }
+.problems a { color: #6e9fff; }
+.problems .summary { display: flex; flex-wrap: wrap; gap: 4px 24px; align-items: center; margin-bottom: 12px; }
+.problems .summary a { font-weight: 700; } .problems .summary a:last-child { margin-left: auto; font-weight: 400; }
+.problems .untold { color: #ff9830; }
+.problems .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr)); gap: 10px; align-items: start; }
+.problems article { --c: #ff9830; padding: 12px 14px; border: 1px solid var(--line); border-left: 4px solid var(--c); border-radius: 6px; background: var(--box); min-width: 0; overflow-wrap: anywhere; }
+.problems article.broken { --c: #f2495c; }
+.problems header { display: flex; align-items: center; gap: 8px; }
+.problems header b { font-size: 16px; } .problems header span { margin-left: auto; color: var(--faint); font-size: 12px; white-space: nowrap; }
+.problems .dot { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--c, #37c25a); }
+.problems p { margin: 8px 0 0; }
+.problems .places { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 4px; font-size: 13px; }
+.problems dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 10px 0 0; }
+.problems dt { color: var(--faint); font-weight: 700; } .problems dd { margin: 0; }

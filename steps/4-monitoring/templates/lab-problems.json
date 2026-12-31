@@ -1,0 +1,29 @@
+{
+  "uid": "[[ grafana_dashboards.problems ]]",
+  "title": "Problems",
+  "tags": [],
+  "schemaVersion": 39,
+  "editable": false,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "refresh": "5s",
+  "timepicker": {
+    "hidden": true
+  },
+  "timezone": "browser",
+  "links": [
+    {
+      "type": "dashboards",
+      "title": "Other dashboards",
+      "asDropdown": true,
+      "tags": [],
+      "includeVars": false,
+      "keepTime": true
+    }
+  ],
+  "panels": [
+    [[ wrong | to_json ]]
+  ]
+}

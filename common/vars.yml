@@ -218,6 +218,7 @@ kubernetes_nodes:
 grafana_dashboards:
   lab: lab
   vms: lab-vms
+  problems: lab-problems
   updates: lab-updates
   ceph_cluster: dn13KBeTv
   ceph_host: rtOg0AiWz
