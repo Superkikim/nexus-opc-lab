@@ -19,6 +19,7 @@ The `opentofu` check downloads the providers, so it needs the Internet.
 | `syntax` | Every Bash and Python script, JSON and YAML file can be read. |
 | `ansible` | Every playbook passes `--syntax-check` (Ansible reads it without running it), every include is there, every play loads the variables it uses, no variable has a name whose value Ansible replaces with its own, no task gives a secret through `environment`, which `sudo` logs, and the page can show the name of each task as what goes on. |
 | `templates` | Every template (a file Ansible fills with variables) renders with made-up values, with no undefined variable and with only the files and passwords that exist at its step, into valid YAML, JSON or Bash. |
+| `alerts` | Each alert says what it means, where to look and what to do. |
 | `opentofu` | Each OpenTofu folder is formatted and passes `tofu validate`. |
 | `links` | Every relative link of the documentation leads to a page and a heading that exist, and [`README.md`](../README.md) leads to every page. |
 | `steps` | Each folder of `steps/` has its files and a well-formed `step.yml`, and its code needs no later step, nor its passwords. |

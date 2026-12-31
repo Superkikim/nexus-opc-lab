@@ -6,13 +6,25 @@ groups:
       - alert: Many failed logins
         expr: sum by (realm) (increase(keycloak_user_events_total{event="login", error!=""}[5m])) > [[ failed_logins_warning ]]
         labels: { severity: warning, where: "Keycloak, realm {{ $labels.realm }}", dashboard: "[[ grafana_dashboards.keycloak ]]" }
+        annotations:
+          summary: '{{ $value | printf "%.0f" }} logins failed in the last 5 minutes. Someone forgot a password, a program uses an old one, or someone tries to guess one.'
+          check: "On the Keycloak dashboard, when it began. In Keycloak's logs, in Grafana, Drilldown > Logs, the user and the address."
+          action: "If you do not know the address, find that computer on your network. Keycloak blocks an account for a while after too many failures."
 
       - alert: Keycloak errors
         expr: sum(rate(http_server_requests_seconds_count{job="keycloak", status=~"5.."}[5m])) > 0.1
         for: 5m
         labels: { where: "Keycloak", dashboard: "[[ grafana_dashboards.keycloak ]]" }
+        annotations:
+          summary: "Keycloak answers some requests with an error: signing in may fail."
+          check: "Keycloak's logs, in Grafana, Drilldown > Logs, for the server identity."
+          action: "If they name the database, look at it first. Otherwise, restart identity in Proxmox VE. Meanwhile, each service keeps its own administrator: see the vault."
 
       - alert: Keycloak waits for its database
         expr: max(agroal_awaiting_count{job="keycloak"}) > 0
         for: 5m
         labels: { where: "Keycloak", dashboard: "[[ grafana_dashboards.keycloak ]]" }
+        annotations:
+          summary: "Keycloak has more to ask its database than it can: signing in is slow, or fails."
+          check: "On the Virtual machines dashboard, the processor, the memory and the disk of identity."
+          action: "If identity is not busy, restart it in Proxmox VE."

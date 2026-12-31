@@ -9,46 +9,82 @@ groups:
         expr: max by (service, hostname) ({__name__=~"openstack_(nova|neutron|cinder)_agent_state"}) == 0
         for: 5m
         labels: { where: "{{ $labels.service }} on {{ $labels.hostname }}" }
+        annotations:
+          summary: "A part of OpenStack no longer says that it is alive. What runs goes on, but some requests will fail or wait."
+          check: "On the server that has it: sudo docker ps -a. A container that is not healthy shows there."
+          action: "Restart it: sudo systemctl restart kolla-NAME-container, with its name. If all are down, look at the server itself."
 
       - alert: OpenStack API not answering
         expr: label_replace({__name__=~"openstack_(nova|neutron|cinder|glance|identity|placement|loadbalancer)_up"}, "api", "$1", "__name__", "openstack_(.+)_up") == 0
         for: 5m
         labels: { where: "OpenStack, {{ $labels.api }}", dashboard: "[[ grafana_dashboards.openstack ]]" }
+        annotations:
+          summary: "OpenStack does not answer when the monitoring asks for its state: you cannot use this part of it either."
+          check: "On controller: sudo docker ps -a. Look at the containers with the name of this part, and at the database."
+          action: "If the database is down, start with that. Otherwise, restart its containers: sudo systemctl restart kolla-NAME-container, with their names."
 
       - alert: OpenStack capacity almost full
         expr: max by (hostname, resourcetype) (openstack_placement_resource_usage / ((openstack_placement_resource_total - openstack_placement_resource_reserved) * openstack_placement_resource_allocation_ratio)) > 0.9
         for: 10m
         labels: { severity: warning, where: "{{ $labels.resourcetype }} of {{ $labels.hostname }}", dashboard: "[[ grafana_dashboards.openstack ]]" }
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of what this server can give to instances is given. Soon, a new instance will not start: No valid host was found."
+          check: "On the OpenStack dashboard, what each instance takes."
+          action: "Delete the instances you no longer need, or choose a smaller flavor. If you need them all, the lab must grow."
 
       - alert: Floating IPs almost used up
         expr: sum(openstack_neutron_network_ip_availabilities_used{network_name="[[ instances_network ]]"}) / sum(openstack_neutron_network_ip_availabilities_total{network_name="[[ instances_network ]]"}) > 0.9
         for: 10m
         labels: { severity: warning, where: "OpenStack", dashboard: "[[ grafana_dashboards.openstack ]]" }
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of the floating IPs are taken. Without a free one, a new instance or load balancer cannot be reached from outside."
+          check: "In Horizon, Admin > Network > Floating IPs: those that lead to nothing."
+          action: "Release those that lead to nothing."
 
       - alert: Instance in error
         expr: openstack_nova_server_status{status="ERROR"}
         for: 5m
         labels: { where: "instance {{ $labels.name }}", dashboard: "[[ grafana_dashboards.openstack ]]" }
+        annotations:
+          summary: "OpenStack could not start, move or stop this instance."
+          check: "In Horizon, its page: the message of the fault. No valid host was found means that there is no room left."
+          action: "Correct the reason, then delete the instance and create it again. If it holds data, first try: openstack server reboot --hard."
 
       - alert: Volume in error
         expr: openstack_cinder_volume_gb{status=~"error.*"}
         for: 5m
         labels: { where: "volume {{ or $labels.name $labels.id }}", dashboard: "[[ grafana_dashboards.openstack ]]" }
+        annotations:
+          summary: "OpenStack could not create, extend or delete this volume."
+          check: "Whether Ceph is healthy and has room. The logs of Cinder, in Grafana, Drilldown > Logs, for the server controller."
+          action: "If the volume was just created, delete it and create it again. If it holds data, correct the reason first, then set its state back: openstack volume set --state."
 
       - alert: Load balancer in error
         expr: openstack_loadbalancer_loadbalancer_status{provisioning_status="ERROR"} or openstack_loadbalancer_loadbalancer_status{operating_status="ERROR"}
         for: 5m
         labels: { where: "load balancer {{ $labels.name }}", dashboard: "[[ grafana_dashboards.openstack ]]" }
+        annotations:
+          summary: "This load balancer does not work, or none of its servers answers: what is behind it cannot be reached."
+          check: "Whether the servers behind it run. If its name starts with kube_service, they are Kubernetes' nodes."
+          action: "Start the servers behind it. If they all run, delete the load balancer and create it again: Kubernetes does it for its own if you delete and create the Service."
 
       - alert: Floating IP or router not working
         expr: max(openstack_neutron_floating_ips_associated_not_active) > 0 or max(openstack_neutron_routers_not_active) > 0
         for: 10m
         labels: { where: "OpenStack", dashboard: "[[ grafana_dashboards.openstack ]]" }
+        annotations:
+          summary: "A router, or a floating IP given to an instance, is not active: these instances cannot be reached from outside."
+          check: "In Horizon, Admin > Network, Routers and Floating IPs: the one that is not active. Whether its instance runs."
+          action: "If the instance is off, start it, or release its floating IP. If all are inactive, look at the OpenStack services of compute."
 
       - alert: API not answering
         expr: probe_success{job="probe", group="openstack"} == 0
         for: 15m
         labels: { where: "{{ $labels.service }}", dashboard: "[[ grafana_dashboards.endpoints ]]" }
+        annotations:
+          summary: "The monitoring calls this API as a program would, and gets no answer or an error."
+          check: "On controller: sudo docker ps -a. A container that is not healthy shows there."
+          action: "Restart it: sudo systemctl restart kolla-NAME-container, with its name. If all the APIs are silent, look at controller itself."
 
       # --- Its database and queue ---
 
@@ -56,18 +92,34 @@ groups:
         expr: mysql_up == 0 or mysql_global_status_wsrep_ready == 0
         for: 2m
         labels: { where: "MariaDB", dashboard: "[[ grafana_dashboards.openstack_services ]]" }
+        annotations:
+          summary: "MariaDB holds all that OpenStack knows. Without it, no part of OpenStack answers. The instances go on."
+          check: "On controller, how full the disk is, and what the database says: sudo docker logs --tail 50 mariadb."
+          action: "Restart it: sudo systemctl restart kolla-mariadb-container. If it does not start again, run ./nol deploy --rerun."
 
       - alert: Database connections almost used up
         expr: mysql_global_status_threads_connected / mysql_global_variables_max_connections > 0.8
         for: 10m
         labels: { severity: warning, where: "MariaDB", dashboard: "[[ grafana_dashboards.openstack_services ]]" }
+        annotations:
+          summary: "The services of OpenStack hold {{ $value | humanizePercentage }} of the connections that the database accepts. At 100 %, it refuses new ones."
+          check: "On the OpenStack services dashboard, since when it grows."
+          action: "If it keeps growing, a service does not give its connections back: restart the containers of controller one after the other, and watch which one frees them."
 
       - alert: Queue out of memory or disk
         expr: max(rabbitmq_alarms_memory_used_watermark) == 1 or max(rabbitmq_alarms_free_disk_space_watermark) == 1
         for: 1m
         labels: { where: "RabbitMQ", dashboard: "[[ grafana_dashboards.openstack_services ]]" }
+        annotations:
+          summary: "RabbitMQ carries the messages between the parts of OpenStack. Short of memory or disk, it takes no new one: OpenStack seems stuck."
+          check: "On controller, the memory and the disk that are left: free -h and df -h."
+          action: "Free some, then RabbitMQ starts again by itself. If a queue is very long, look at the service that should read it."
 
       - alert: Messages piling up
         expr: max by (queue) (rabbitmq_queue_messages_ready{queue!~".*_fanout.*"}) > 100
         for: 15m
         labels: { where: "RabbitMQ, {{ $labels.queue }}", dashboard: "[[ grafana_dashboards.openstack_services ]]" }
+        annotations:
+          summary: "The messages of this queue are not read: the service that should do it is stopped or too slow. What you ask of OpenStack waits."
+          check: "The name of the queue often says which service reads it. On controller and compute: sudo docker ps -a."
+          action: "Restart that service: sudo systemctl restart kolla-NAME-container, with the name of its container."

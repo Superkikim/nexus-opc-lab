@@ -18,16 +18,28 @@ groups:
         expr: last_over_time(up{job="server"}[1d]) unless last_over_time(up{job="server"}[[ '[' ~ server_silence ~ ']' ]])
         for: 1m
         labels: { where: "{{ $labels.instance }}" }
+        annotations:
+          summary: "This server no longer sends anything: it is off, stuck, or cut off from the network."
+          check: "In Proxmox VE, whether it runs, and what its console shows."
+          action: "If it is off, start it. If its console does not answer, reset it. If you stopped it yourself, all is as it should be."
 
       - alert: Disk almost full
         expr: max by (instance, mountpoint) (1 - node_filesystem_avail_bytes{fstype=~"ext4|xfs|vfat"} / node_filesystem_size_bytes) > 0.9
         for: 10m
         labels: { severity: warning, where: "{{ $labels.instance }}, {{ $labels.mountpoint }}" }
+        annotations:
+          summary: "This disk is {{ $value | humanizePercentage }} full. At 100 %, the services of the server stop working."
+          check: "What takes the space, on the server: sudo du -xh --max-depth=3 {{ $labels.mountpoint }} | sort -h | tail."
+          action: "Delete what is no longer needed. Leave the folders of the databases and of Docker alone: ask their own tools."
 
       - alert: Memory almost full
         expr: max by (instance) (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 0.95
         for: 10m
         labels: { severity: warning, where: "{{ $labels.instance }}" }
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of the memory is used. When none is left, Linux kills a program to free some."
+          check: "On the Virtual machines dashboard, since when. On the server, what uses it: top -o %MEM."
+          action: "On compute, stop or delete an instance. On a Kubernetes node, run fewer pods. Elsewhere, restart the service that keeps growing."
 
       # How far from the right time it may be: this grows while no time comes, and
       # reaches a second after about half an hour. See common/tasks/clock.yml.
@@ -35,6 +47,10 @@ groups:
         expr: max by (instance) (node_timex_maxerror_seconds) > 1
         for: 5m
         labels: { severity: warning, where: "{{ $labels.instance }}" }
+        annotations:
+          summary: "This server no longer gets the time from the lab host. Its clock drifts: Ceph warns first, and signing in may fail."
+          check: "On the server: timedatectl timesync-status."
+          action: "Restart what sets the clock, on the server: sudo systemctl restart systemd-timesyncd. If it still gets no time, look at chrony on the lab host."
 
       # --- What the other layers give ---
 
@@ -42,16 +58,28 @@ groups:
         expr: up{job!~"server|kubernetes"} == 0
         for: 5m
         labels: { where: "{{ $labels.job }} {{ $labels.instance }}" }
+        annotations:
+          summary: "The monitoring cannot read the metrics of this service. The service may work, but nobody watches it."
+          check: "Whether its server and the service itself work. On monitoring: sudo lab-sources list."
+          action: "If the service is down, start it again: this goes away by itself. If it works, run ./nol deploy --rerun."
 
       - alert: Page not answering
         expr: probe_success{job="probe", group="web"} == 0
         for: 5m
         labels: { where: "{{ $labels.service }}", dashboard: "[[ grafana_dashboards.endpoints ]]" }
+        annotations:
+          summary: "The monitoring asks for this page as your browser does, and gets no answer or an error."
+          check: "Open the page yourself. Then look at the server that has it, on the Lab dashboard."
+          action: "If another alert names that server, start with that one. If not, look at the logs of the service, in Grafana, Drilldown > Logs."
 
       - alert: Certificate expires soon
         expr: probe_ssl_earliest_cert_expiry{job="probe"} - time() < 14 * 86400
         for: 10m
         labels: { severity: warning, where: "{{ $labels.service }}", dashboard: "[[ grafana_dashboards.endpoints ]]" }
+        annotations:
+          summary: "The certificate of this page ends in less than two weeks. After that, browsers and programs refuse it."
+          check: "On the Endpoints dashboard, the exact date."
+          action: "Delete the certificate on its server, then run ./nol deploy --rerun: it makes a new one."
 
       # --- The monitoring itself ---
 
@@ -59,32 +87,60 @@ groups:
         expr: (lab_live_senders or vector(0)) < scalar(count(last_over_time(up{job="server"}[[ '[' ~ server_silence ~ ']' ]])))
         for: 5m
         labels: { severity: warning, where: "Grafana Live", dashboard: "[[ grafana_dashboards.monitoring ]]" }
+        annotations:
+          summary: "Some servers do not send their live values. The Lab dashboard shows the usual metrics instead, a little later: nothing is lost."
+          check: "On the server whose processor no longer moves every second: sudo journalctl -u telegraf -n 20."
+          action: "Restart what sends them: sudo systemctl restart telegraf."
 
       - alert: Rules failing
         expr: increase(prometheus_rule_evaluation_failures_total[5m]) > 0
         labels: { where: "Prometheus", dashboard: "[[ grafana_dashboards.monitoring ]]" }
+        annotations:
+          summary: "Prometheus cannot compute some of its alerts: a problem could stay hidden."
+          check: "Prometheus' logs, in Grafana, Drilldown > Logs, for the server monitoring: they name the rule."
+          action: "If you changed a rules.yml, correct it. Then run ./nol deploy --rerun."
 
       - alert: Configuration refused
         expr: prometheus_config_last_reload_successful == 0
         for: 5m
         labels: { where: "Prometheus", dashboard: "[[ grafana_dashboards.monitoring ]]" }
+        annotations:
+          summary: "Prometheus refused its new configuration, and still uses the one before: what was just added is not watched."
+          check: "Prometheus' logs, in Grafana, Drilldown > Logs, for the server monitoring: they name the file and the line."
+          action: "Correct the file in the repository, then run ./nol deploy --rerun."
 
       - alert: Metrics storage almost full
         expr: (prometheus_tsdb_storage_blocks_bytes + prometheus_tsdb_wal_storage_size_bytes + prometheus_tsdb_head_chunks_storage_size_bytes) / prometheus_tsdb_retention_limit_bytes > 0.9
         for: 10m
         labels: { severity: warning, where: "Prometheus", dashboard: "[[ grafana_dashboards.monitoring ]]" }
+        annotations:
+          summary: "The metrics take {{ $value | humanizePercentage }} of the space they may use. At 100 %, Prometheus deletes the oldest ones: only the past gets shorter."
+          check: "On the Monitoring dashboard, how many series there are, and since when."
+          action: "Nothing, if a shorter past is enough. Otherwise, raise the size that Prometheus may use, in the compose.yml of the monitoring step."
 
       - alert: Loki errors
         expr: sum(rate(loki_request_duration_seconds_count{status_code=~"5.."}[5m])) > 0.1 or sum(increase(loki_ingester_chunks_flush_failures_total[10m])) > 0 or sum(increase(loki_panic_total[10m])) > 0
         for: 5m
         labels: { where: "Loki", dashboard: "[[ grafana_dashboards.monitoring ]]" }
+        annotations:
+          summary: "Loki, which keeps the logs, fails on some requests: logs may be missing."
+          check: "On monitoring, what it says: sudo docker logs --tail 50 with the name of its container. And how full its disk is."
+          action: "If the disk is full, free some space. Otherwise, restart its container."
 
       - alert: Logs refused
         expr: sum by (reason) (rate(loki_discarded_samples_total[5m])) > 0
         for: 15m
         labels: { where: "Loki, {{ $labels.reason }}", dashboard: "[[ grafana_dashboards.monitoring ]]" }
+        annotations:
+          summary: "Loki refuses some of the logs it gets. The reason comes after its name."
+          check: "On the Monitoring dashboard, when it began. If the reason is rate_limited, a server writes far too much: its logs tell which."
+          action: "Correct what writes too much. If the reason speaks of time, look at the clock of the servers."
 
       - alert: Old logs not removed
         expr: time() - (loki_boltdb_shipper_compact_tables_operation_last_successful_run_timestamp_seconds > 0) > 3 * 3600
         for: 1h
         labels: { severity: warning, where: "Loki", dashboard: "[[ grafana_dashboards.monitoring ]]" }
+        annotations:
+          summary: "Loki has not cleaned up for more than 3 hours: the logs that are too old stay, and its disk fills up."
+          check: "On monitoring, how full the disk is, and what Loki says: sudo docker logs --tail 50 with the name of its container."
+          action: "Restart its container. It cleans up again within a few hours."

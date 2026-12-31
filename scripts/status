@@ -8,8 +8,9 @@ Python 3 standard library only, and what lab.py needs.
 """
 
 import signal
+import textwrap
 
-from frame import BOLD, GREEN, YELLOW, output_style as style
+from frame import BOLD, DIM, GREEN, WIDTH, YELLOW, output_style as style
 from lab import Lab, color as alerts_color, count, scalar, step_folders, when
 
 STATES = {
@@ -26,6 +27,15 @@ def show(title, *lines):
     """A title, and its lines beside it."""
     for number, line in enumerate(lines):
         print("  %-10s%s" % ("" if number else title, line))
+
+
+def explained(alert):
+    """An alert, and under it what it means, where to look and what to do."""
+    yield style("- " + str(alert), alert.color)
+    for title, text in zip(("", "Look: ", "Do: "), alert.explained):
+        # The titles of show() are on the left.
+        for line in textwrap.wrap(title + text, WIDTH - 12, break_long_words=False, break_on_hyphens=False):
+            yield "  " + style(line, DIM)
 
 
 def versions(lab):
@@ -70,7 +80,7 @@ def main():
     if on and lab.watched():
         print("\nAsking the monitoring for its alerts...", flush=True)
         alerts = lab.alerts()
-        show("Alerts", style(count(alerts), alerts_color(alerts)), *(style("- " + str(alert), alert.color) for alert in alerts or []))
+        show("Alerts", style(count(alerts), alerts_color(alerts)), *(line for alert in alerts or [] for line in explained(alert)))
     print()
 
 

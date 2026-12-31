@@ -221,6 +221,23 @@ def templates(tree):
 
 
 @check
+def alerts(tree):
+    """Each alert says what it means, where to look and what to do."""
+    names = set()
+    for path in sorted(tree.root.glob("steps/*/monitoring/rules.yml")):
+        for rule in (rule for group in yaml.safe_load(path.read_text())["groups"] for rule in group["rules"] if "alert" in rule):
+            where = "%s: %s" % (tree.relative(path), rule["alert"])
+            if rule["alert"] in names:
+                yield "%s: two alerts have this name" % where
+            names.add(rule["alert"])
+            said = rule.get("annotations") or {}
+            if tuple(said) != lab.EXPLAINED or not all(str(text).strip().endswith(".") for text in said.values()):
+                yield "%s: it needs a sentence for each of %s" % (where, ", ".join(lab.EXPLAINED))
+            if "where" not in rule["labels"]:
+                yield "%s: it does not say where" % where
+
+
+@check
 def opentofu(tree):
     """Each OpenTofu folder is formatted and valid."""
     tofu = lib.tools() / "opentofu" / "tofu"

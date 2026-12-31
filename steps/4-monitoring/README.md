@@ -210,6 +210,8 @@ ssh -F deploy_data/lab/ssh/config monitoring sudo lab-sources list
 
 Problems are shown, not sent: the lab sends no mail. They cover the servers, the disks of the lab host, Ceph, OpenStack and its database and queue, Kubernetes, single sign-on, the pages and APIs (with their certificates, 14 days before they expire) and the monitoring itself. The problems of a layer come with its step: nothing is reported because a later step is not done. **Problems**, on the Lab dashboard, counts them: right-click it to see each one, with a link to where to look. It is orange if there are only warnings: all works, but something needs a look, such as a disk that fills up. It is red if something is broken.
 
+Each problem explains itself: what it means, where to look and what to do. `./nol status` shows it. The texts are in the `rules.yml` of its step, next to what sets it off.
+
 ---
 
 Next: [Install Ceph](../5-ceph/README.md)

@@ -88,6 +88,8 @@ def start(limit, quiet):
 
     def alerts():
         found = lab.alerts()
+        # Their names only: their explanations may hold values, which change.
+        found = found and [str(alert) for alert in found]
         if found != same["alerts"]:
             same.update(alerts=found, since=time.monotonic())
         if found is None:
@@ -95,7 +97,7 @@ def start(limit, quiet):
         if not found:
             return True, "no alert"
         # An alert from before the start would last for ever.
-        return time.monotonic() - same["since"] >= SETTLED, "alerts: %s" % some(map(str, found))
+        return time.monotonic() - same["since"] >= SETTLED, "alerts: %s" % some(found)
 
     # Only what is installed: the installation may have stopped before the end.
     stages = []

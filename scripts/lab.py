@@ -219,15 +219,26 @@ class Lab:
             found = json.loads(said or "")["data"]["alerts"]
         except (ValueError, KeyError, TypeError):
             return None
-        return sorted({Alert(alert["labels"].get("severity") == "warning",
-                             "%s: %s" % (alert["labels"]["alertname"], alert["labels"].get("where", "-")))
-                       for alert in found if alert["state"] == "firing"})
+        # Several can say the same: one is enough.
+        alerts = {}
+        for alert in found:
+            if alert["state"] == "firing":
+                labels, said = alert["labels"], alert.get("annotations", {})
+                key = labels.get("severity") == "warning", "%s: %s" % (labels["alertname"], labels.get("where", "-"))
+                alerts[key] = Alert(*key, tuple(said[name] for name in EXPLAINED if name in said))
+        return [alerts[key] for key in sorted(alerts)]
+
+
+# How an alert explains itself, in its annotations: what it means, where to look, what
+# to do.
+EXPLAINED = ("summary", "check", "action")
 
 
 class Alert(NamedTuple):
     """An alert. For a warning, all still works: see common/tasks/monitor.yml."""
     warning: bool
     text: str
+    explained: tuple = ()
 
     def __str__(self):
         return self.text + (" (warning)" if self.warning else "")

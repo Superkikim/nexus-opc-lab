@@ -7,11 +7,19 @@ groups:
         expr: max(proxmox_storage_used{storage="[[ vms_storage ]]"} / proxmox_storage_total) > 0.85
         for: 10m
         labels: { severity: warning, where: Proxmox VE }
+        annotations:
+          summary: "The system disks of the virtual machines are on the mirrored SSDs, and this space is {{ $value | humanizePercentage }} full. At 100 %, the virtual machines can no longer write."
+          check: "On the Virtual machines dashboard, the disk that grows."
+          action: "In that virtual machine, delete what is no longer needed, then run: sudo fstrim -av. It gives the space back to the lab host."
 
       - alert: SSD mirror degraded
         expr: max by (instance, device) (node_md_disks_required - ignoring (state) node_md_disks{state="active"}) > 0
         for: 1m
         labels: { where: "{{ $labels.instance }}" }
+        annotations:
+          summary: "One of the two system SSDs has left the mirror. The lab runs on the other one: if that one fails too, the lab is lost."
+          check: "On the lab host: cat /proc/mdstat. On the Lab dashboard, the health of the two SSDs."
+          action: "Save what matters to you now. If the SSD is still healthy, add its partition back with mdadm --add. If not, replace it."
 
   # The health of the disks, from what each one records. lab_disk_health is 0 when
   # all is well, 1 for a few replaced sectors, 2 for a disk that wears out and 3 for
@@ -24,10 +32,18 @@ groups:
       - alert: Disk failing
         expr: lab_disk_health == 3 and on (instance, disk) lab_disk_bytes{used="yes"}
         labels: { where: &disk "{{ $labels.disk }} ({{ $labels.model }}), {{ $labels.instance }}" }
+        annotations:
+          summary: "The disk itself reports that it is failing. It can stop at any time."
+          check: "On the Lab dashboard, what is on this disk. On the lab host, all that it says: sudo smartctl -a, with its name."
+          action: "Plan to replace it. The lab keeps a second copy of its data elsewhere: until then, do not stop another disk or another Ceph virtual machine."
 
       - alert: Disk wearing out
         expr: lab_disk_health == 2 and on (instance, disk) lab_disk_bytes{used="yes"}
         labels: { severity: warning, where: *disk }
+        annotations:
+          summary: "The disk still works, but it has had errors, or has used most of its expected life."
+          check: "On the Lab dashboard, point at the disk: it says why."
+          action: "Nothing today. Have another disk ready, and look at this one again in a few days."
 
       # A few replaced sectors are nothing, as long as their number stays the same. A
       # tired disk replaces some every few days: a week sees it, and leaves you the
@@ -39,3 +55,7 @@ groups:
           and on (instance, disk) lab_disk_health == 1
           and on (instance, disk) lab_disk_bytes{used="yes"}
         labels: { severity: warning, where: *disk }
+        annotations:
+          summary: "The disk replaced more of its bad sectors this week. A few are common, but a growing number often comes before a failure."
+          check: "On the Lab dashboard, point at the disk: it shows how many."
+          action: "Nothing today. If the number still grows next week, have another disk ready."

@@ -7,48 +7,88 @@ groups:
         expr: last_over_time(up{job="kubernetes"}[1d]) unless up{job="kubernetes"}
         for: 1m
         labels: { where: "{{ $labels.instance }}" }
+        annotations:
+          summary: "This node no longer sends anything. Its pods start again on the other nodes, after about 5 minutes, if there is room."
+          check: "In Horizon, Admin > Compute > Instances, whether the instance runs, and what its console shows."
+          action: "If it is off, start it. If it does not answer, restart it. If all the nodes are down, look at compute."
 
       - alert: Kubernetes node not ready
         expr: max by (node) (kube_node_status_condition{condition="Ready", status="true"}) == 0
         for: 5m
         labels: { where: "{{ $labels.node }}", dashboard: "[[ grafana_dashboards.kubernetes_cluster ]]" }
+        annotations:
+          summary: "Kubernetes gives this node no new pod, because the node does not say that it is well."
+          check: "The reason, in Headlamp, on the page of the node. On the node: sudo journalctl -u kubelet -n 50."
+          action: "Restart its agent, on the node: sudo systemctl restart kubelet. If this is not enough, restart the node."
 
       - alert: Kubernetes node under pressure
         expr: max by (node, condition) (kube_node_status_condition{condition!="Ready", status="true"}) == 1
         for: 5m
         labels: { where: "{{ $labels.node }}, {{ $labels.condition }}", dashboard: "[[ grafana_dashboards.kubernetes_cluster ]]" }
+        annotations:
+          summary: "This node lacks memory, disk or processes: the word after its name says which. Kubernetes stops some of its pods to free some."
+          check: "On the Kubernetes dashboard, which pods use the most."
+          action: "Delete or reduce what uses too much. For the disk, Kubernetes deletes the images that no pod uses by itself."
 
       - alert: Pod failing to start
         expr: max by (namespace, pod) (max_over_time(kube_pod_container_status_waiting_reason{reason=~"CrashLoopBackOff|ImagePullBackOff|ErrImagePull|CreateContainerConfigError"}[5m])) == 1
         for: 5m
         labels: { where: "{{ $labels.namespace }}/{{ $labels.pod }}", dashboard: "[[ grafana_dashboards.kubernetes_workloads ]]" }
+        annotations:
+          summary: "A container of this pod stops as soon as it starts, or its image cannot be downloaded."
+          check: "In Headlamp, on the page of the pod: its events, then its logs."
+          action: "If the image is not found, correct its name. If the container stops, its last log lines say why: often a setting, a password or a missing volume."
 
       - alert: Pod not ready
         expr: max by (namespace, pod) (kube_pod_status_ready{condition!="true"} == 1) and on (namespace, pod) (kube_pod_status_phase{phase=~"Pending|Running|Unknown"} == 1)
         for: 15m
         labels: { where: "{{ $labels.namespace }}/{{ $labels.pod }}", dashboard: "[[ grafana_dashboards.kubernetes_workloads ]]" }
+        annotations:
+          summary: "This pod has been there for a while, and still does not work: it waits for a node, for its volume, or for its application to answer."
+          check: "In Headlamp, on the page of the pod: its events say what it waits for."
+          action: "Insufficient cpu or memory: ask for less, or delete another pod. A volume: look at its claim, then at Ceph."
 
       - alert: Deployment replicas missing
         expr: kube_deployment_spec_replicas - kube_deployment_status_replicas_available > 0
         for: 10m
         labels: { where: "{{ $labels.namespace }}/{{ $labels.deployment }}", dashboard: "[[ grafana_dashboards.kubernetes_workloads ]]" }
+        annotations:
+          summary: "Fewer copies of this application run than you asked for. It may still answer, with the copies that are left."
+          check: "In Headlamp, the pods of this Deployment: the one that is not ready, and its events."
+          action: "Correct what stops that pod. If the nodes have no room left, ask for fewer copies."
 
       - alert: StatefulSet replicas missing
         expr: kube_statefulset_replicas - kube_statefulset_status_replicas_ready > 0
         for: 10m
         labels: { where: "{{ $labels.namespace }}/{{ $labels.statefulset }}", dashboard: "[[ grafana_dashboards.kubernetes_workloads ]]" }
+        annotations:
+          summary: "Fewer copies of this application run than you asked for. Each copy has its own volume, and they start one after the other: one that is stuck holds the next ones."
+          check: "In Headlamp, the pods of this StatefulSet: the first that is not ready, and its events."
+          action: "Correct what stops that pod. Do not delete its volume: it holds its data."
 
       - alert: DaemonSet pods missing
         expr: kube_daemonset_status_desired_number_scheduled - kube_daemonset_status_number_ready > 0
         for: 10m
         labels: { where: "{{ $labels.namespace }}/{{ $labels.daemonset }}", dashboard: "[[ grafana_dashboards.kubernetes_workloads ]]" }
+        annotations:
+          summary: "This service must run on every node, and does not on at least one: the network or the volumes of that node may not work."
+          check: "In Headlamp, the pods of this DaemonSet: the node that lacks one, or whose pod is not ready."
+          action: "If the node is down, start with it. Otherwise, delete the pod: Kubernetes makes it again."
 
       - alert: Application volume almost full
         expr: max by (namespace, persistentvolumeclaim) (1 - kubelet_volume_stats_available_bytes / kubelet_volume_stats_capacity_bytes) > 0.9
         for: 10m
         labels: { severity: warning, where: "{{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }}", dashboard: "[[ grafana_dashboards.kubernetes_cluster ]]" }
+        annotations:
+          summary: "This volume is {{ $value | humanizePercentage }} full. At 100 %, its application can no longer write."
+          check: "In Headlamp, which pod uses this claim, and what the application keeps there."
+          action: "Delete what is no longer needed, or make the claim larger: change its size in Headlamp, and the volume follows. It can never get smaller."
 
       - alert: etcd has no leader
         expr: max(etcd_server_has_leader) == 0
         for: 1m
         labels: { where: "Kubernetes", dashboard: "[[ grafana_dashboards.kubernetes_cluster ]]" }
+        annotations:
+          summary: "etcd holds all that Kubernetes knows. Without a leader, nothing can change in the cluster. The pods that run go on."
+          check: "On k8s-control, how full the disk is, and what etcd says: sudo journalctl -u kubelet -n 50. Whether Ceph is healthy: its disk is there."
+          action: "If Ceph has a problem, start with that one. Otherwise, restart k8s-control."

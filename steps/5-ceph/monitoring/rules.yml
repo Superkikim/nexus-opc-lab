@@ -7,8 +7,16 @@ groups:
         expr: max(ceph_health_status) == 1
         for: 10m
         labels: { severity: warning, where: Ceph }
+        annotations:
+          summary: "Ceph still gives and takes data, but something is not as it should be: often a copy is missing, after a Ceph virtual machine stopped."
+          check: "On ceph1, the reason in words: sudo ceph health detail."
+          action: "If a Ceph virtual machine is off, start it, then wait: Ceph makes the missing copies again by itself."
 
       - alert: Ceph error
         expr: max(ceph_health_status) == 2
         for: 1m
         labels: { where: Ceph }
+        annotations:
+          summary: "Ceph can no longer give or take some of its data. The instances and the applications that use it may be stuck."
+          check: "On ceph1, the reason in words: sudo ceph health detail. In Proxmox VE, whether all the Ceph virtual machines run."
+          action: "Start those that are off. If a storage class is full, delete volumes or images. Do not rebuild a Ceph virtual machine: it holds data."

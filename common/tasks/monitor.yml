@@ -7,7 +7,9 @@
 #   sources.yml   where Prometheus reads its metrics (scrape_configs)
 #   probes.yml    the pages and APIs that the blackbox exporter asks
 #   rules.yml     what is a problem. The label "severity: warning" says that all
-#                 still works: without it, something is broken
+#                 still works: without it, something is broken. Each problem
+#                 explains itself, in three annotations: summary (what it means),
+#                 check (where to look) and action (what to do)
 #   dashboards/   its dashboards, in the folders of Grafana
 # The first three use [[ ]] for variables, as Prometheus uses {{ }}.
 #
