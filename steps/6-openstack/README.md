@@ -20,7 +20,7 @@ This step runs automatically, after step 5 succeeds. It is the longest step.
 
 ## Check
 
-`./deploy` shows OpenStack's address when it ends: `https://<lab host address>:7141`. Open it in a browser, and accept its certificate: the login page appears.
+`./nol deploy` shows OpenStack's address when it ends: `https://<lab host address>:7141`. Open it in a browser, and accept its certificate: the login page appears.
 
 Choose **Single sign-on**, and sign in as [`labadmin`](../3-single-sign-on/README.md). OpenStack also keeps its own account: choose **Keystone Credentials**, the user is `admin`, and its password is the entry **OpenStack** of [the vault](../../docs/workflow.md#passwords-and-keys).
 
@@ -37,7 +37,7 @@ pipx install python-openstackclient
 pipx inject python-openstackclient pysocks
 ```
 
-`./deploy` saved the access of the client, the cloud `lab`, in the data directory:
+`./nol` saved the access of the client, the cloud `lab`, in the data directory:
 
 ```sh
 export OS_CLIENT_CONFIG_FILE=deploy_data/lab/openstack/clouds.yaml
@@ -96,7 +96,7 @@ In the web interface, or with the `openstack` command:
 
 When the lab host shuts down, the instances shut down first. They start again with it. You can find the details on the [Power off and on page](../../docs/power.md).
 
-If you rebuild `compute`, the next `./deploy` installs OpenStack's services again: a full Kolla-Ansible run. Only the images of `compute` are downloaded again. You can find how to rebuild a virtual machine in the [“How it works” section of Virtual machines](../2-virtual-machines/README.md#how-it-works).
+If you rebuild `compute`, the next `./nol deploy` installs OpenStack's services again: a full Kolla-Ansible run. Only the images of `compute` are downloaded again. You can find how to rebuild a virtual machine in the [“How it works” section of Virtual machines](../2-virtual-machines/README.md#how-it-works).
 
 ### Its monitoring
 
@@ -120,7 +120,7 @@ Both give the same versions, listed in [`vars.yml`](vars.yml). To change them, c
 
 ### The images are downloaded once
 
-`./deploy` downloads OpenStack's images at the first installation only: later runs restart the services with the images already there. Kolla rebuilds them under the same tag (`2026.1-rocky-10`), so a new `compute` can get newer ones than `controller`. The download is recorded in `/etc/kolla/nexus-opc-lab-images` on `controller`.
+`./nol` downloads OpenStack's images at the first installation only: later runs restart the services with the images already there. Kolla rebuilds them under the same tag (`2026.1-rocky-10`), so a new `compute` can get newer ones than `controller`. The download is recorded in `/etc/kolla/nexus-opc-lab-images` on `controller`.
 
 ---
 

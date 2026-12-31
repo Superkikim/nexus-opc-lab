@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+#
+# Install the lab on one lab host, turn it off and on, and see how it is doing: a menu,
+# or a command. Its commands are in scripts/commands.json. See docs/workflow.md.
+#
+# To install, it runs the steps of the folder steps/, in order: boots the lab host with
+# nexus-seed, then installs everything on it. The disks of the lab host the lab uses
+# are erased.
+
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")"
+
+# The functions of nol, by subject.
+. scripts/lib/settings.sh
+. scripts/lib/paths.sh
+. scripts/lib/helpers.sh
+. scripts/lib/lock.sh
+. scripts/lib/tools.sh
+. scripts/lib/journal.sh
+. scripts/lib/live-page.sh
+. scripts/lib/vault.sh
+. scripts/lib/ssh.sh
+. scripts/lib/ansible.sh
+. scripts/lib/opentofu.sh
+. scripts/lib/state.sh
+. scripts/lib/power.sh
+. scripts/lib/steps.sh
+. scripts/lib/access.sh
+. scripts/lib/menu.sh
+
+# Install the lab, or go on with it: the commands deploy and reinstall.
+install_lab() {
+    make_data_dir
+    take_lock
+    install_tools
+    prepare_ssh
+    find_steps
+
+    start_run
+    start_live_page
+    prepare_ansible
+    find_lab
+    check_versions
+    ip="$(remember ip "$ip")"
+    name="$(remember name "$name")"
+    # Before an installation, step 0 shows the page: it may ask something first.
+    if [ "$state" = installed ]; then
+        show_live_page
+    fi
+
+    for number in "${!step_folders[@]}"; do
+        if [ "$number" != "$BOOT_STEP" ] || [ "$state" != installed ]; then
+            run_step "$number"
+        fi
+    done
+
+    succeeded=1
+    access | report SUCCESS
+}
+
+# What was asked: the command, and its options.
+command=""
+ip=""
+name=""
+verbose=""
+new_seed=""
+asked="$(python3 scripts/commands.py parse "$@")" || exit $?
+while IFS='=' read -r key value; do
+    printf -v "$key" '%s' "$value"
+done <<<"$asked"
+
+find_data_dir
+case "$command" in
+    menu)
+        if [ -t 0 ] && [ -t 1 ] && [ "${TERM:-dumb}" != dumb ]; then
+            open_menu
+        else
+            python3 scripts/commands.py help
+        fi
+        ;;
+    help) python3 scripts/commands.py help ;;
+    status) scripts/status ;;
+    report) scripts/page "$logs_dir" --choose ;;
+    wake) wake_lab ;;
+    shutdown) shut_lab_down ;;
+    restart) restart_lab ;;
+    reinstall)
+        check_reinstall
+        install_lab
+        ;;
+    deploy) install_lab ;;
+esac

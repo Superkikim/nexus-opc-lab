@@ -1,5 +1,5 @@
 # The page that follows the run while it goes on: live.html, in the logs. See
-# scripts/page. It is a comfort: deploy goes on without it.
+# scripts/page. It is a comfort: nol goes on without it.
 #
 # shellcheck shell=bash disable=SC2034,SC2154 # variables shared with the other files
 
@@ -22,7 +22,7 @@ start_live_page() {
 }
 
 # Say where it is, and open it in the browser. The browser then comes in front of the
-# terminal: called when deploy has nothing to ask there for a while. Only the first
+# terminal: called when nol has nothing to ask there for a while. Only the first
 # call counts. A file remembers it: a program in the background may call this too.
 show_live_page() {
     if [ -n "$live_made" ] && [ ! -e "$work_dir/live-shown" ]; then

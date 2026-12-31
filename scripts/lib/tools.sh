@@ -1,4 +1,4 @@
-# The tools deploy needs. They are in the project: nothing is installed on the
+# The tools nol needs. They are in the project: nothing is installed on the
 # computer itself.
 #
 # shellcheck shell=bash disable=SC2034,SC2154 # variables shared with the other files

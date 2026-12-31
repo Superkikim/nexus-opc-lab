@@ -19,6 +19,7 @@ fi
 playbook network.yml
 address="$(cat "$address_file")"
 wait_for_lab_host "$lab_ssh" "$ADMIN_USER" "$RESTART_TIMEOUT" test ! -e "$RESTART_MARK"
+remember_mac
 
 # The lab host restarts after Proxmox VE is installed.
 playbook proxmox.yml

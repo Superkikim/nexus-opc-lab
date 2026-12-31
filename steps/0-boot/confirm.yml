@@ -1,5 +1,5 @@
 # Look at the disks before anything is erased, from the nexus-seed live system.
-# Nothing is written to them. deploy then asks its questions (scripts/ask), and
+# Nothing is written to them. nol then asks its questions (scripts/ask), and
 # writes your answers in the log.
 #
 # Variables:

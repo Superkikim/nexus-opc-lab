@@ -1,5 +1,5 @@
 """The stubs of tests/simulate: one program, which acts as the name it is called
-by. It keeps the state of the made-up lab in $SIM, and records what deploy asked.
+by. It keeps the state of the made-up lab in $SIM, and records what nol asked.
 """
 
 import json
@@ -56,11 +56,12 @@ def vms():
 
 
 # --- The playbooks ------------------------------------------------------------
-# What each one writes on this computer, from the variables deploy gives.
+# What each one writes on this computer, from the variables nol gives.
 
 def confirm(given):
     write(given["survey_file"], {"required": [name for name, _, _ in DISKS], "offered": [],
-                                 "disks": [{"name": name, "size": size * 10 ** 9, "model": "Disk", "serial": "S-" + name, "data": True}
+                                 "disks": [{"name": name, "size": size * 10 ** 9, "model": "Disk", "serial": "S-" + name,
+                                            "data": not plan().get("empty_disks")}
                                            for name, size, _ in DISKS]})
 
 
@@ -152,6 +153,12 @@ def ansible_playbook(arguments):
         time.sleep(2.5)
         (SIM / "kill-now").write_text("")
         time.sleep(10)
+    if plan.get("meanwhile", {}).get("during") == name:
+        # In another terminal: it knows nothing of this run.
+        environment = {key: value for key, value in os.environ.items() if key != "LAB_EVENTS"}
+        done = subprocess.run(["/bin/bash", "./nol", *plan["meanwhile"]["command"]], env=environment, stdin=subprocess.DEVNULL,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        record("meanwhile", status=done.returncode, said=" ".join(done.stdout.split()))
     if plan.get("interrupt") == name:
         (SIM / "interrupt-now").write_text("")
         time.sleep(60)
@@ -199,6 +206,8 @@ def ssh(arguments):
             config, user = (value if option == "-F" else config), (value if option == "-l" else user)
     command = " ".join(rest[1:])
     now = state()
+    if now.get("off"):
+        sys.exit(255)
     live = "controller" in config     # nexus-seed's configuration, for its live system
     up = now.get("booted") if live else now.get("installed") and not now.get("away")
     if not up:
@@ -208,7 +217,21 @@ def ssh(arguments):
     elif command == "hostname":
         print(now["installed"])
     elif command.endswith("/boot_id"):
-        print("boot-%d" % now.get("boots", 1))
+        print("boot-%d-%d" % (now.get("boots", 1), now.get("starts", 1)))
+    elif "/sys/class/net/" in command:
+        print("02:00:00:00:00:01")
+    elif command == "sudo -n qm list":
+        print("VMID NAME STATUS MEM(MB) BOOTDISK(GB) PID")
+        for number, name in enumerate(VMS, 100):
+            print("%d %s running 4096 16.00 1" % (number, name))
+    elif command.startswith("sudo -n systemctl "):
+        record("power", action=rest[-2])
+        if "poweroff" in command:
+            set_state(off=True)
+        else:
+            set_state(starts=now.get("starts", 1) + 1)
+    elif command.endswith("/api/v1/alerts"):
+        print(json.dumps({"data": {"alerts": [{"state": "firing", "labels": {"alertname": name, "where": "ceph1"}} for name in plan().get("alerts", [])]}}))
     elif command.startswith("lsblk "):
         if now.get("key", plan().get("key_lost")):
             print('NAME="sdz" TRAN="usb" SIZE="8G" LABEL="NEXUS_SIMKEY"')
@@ -250,11 +273,11 @@ def nexus_seed(arguments):
     record("nexus-seed", command=arguments[0])
     booted = data / "receiver" / "booted.json"
     if arguments[0] == "create":
-        # The key is made: deploy sees its checksum, and nothing more is asked.
+        # The key is made: nol sees its checksum, and nothing more is asked.
         write(data / "checksums" / "SIMKEY", "simulated\n")
         until(lambda: "Waiting for the lab host to start" in said())
     if plan().get("key_lost"):
-        # You plug the key in again once deploy says that it is lost.
+        # You plug the key in again once nol says that it is lost.
         until(lambda: "It does not see the key" in said())
         set_state(key=True)
         until(lambda: state().get("away"))
@@ -288,7 +311,9 @@ def main():
         stubs[name](arguments)
     elif name in ("open", "xdg-open", "osascript", "browser"):
         record("browser", arguments=arguments)
-    elif name != "ping":
+    elif name == "ping":
+        sys.exit(1 if state().get("off") else 0)
+    else:
         record("unexpected", name=name)
         sys.exit("simulate: %s must not run" % name)
 

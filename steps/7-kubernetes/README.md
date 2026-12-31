@@ -6,7 +6,7 @@
 
 Kubernetes runs applications in *containers*: programs packed with everything they need. You describe what you want, such as "three copies of this application, with a disk". Kubernetes chooses where each one runs, restarts it if it fails, and moves it if a machine stops.
 
-It runs on machines of a cloud, and asks this cloud for disks and load balancers. Here, the cloud is OpenStack, from step 6, and `./deploy` creates the machines there. This is the last layer: your applications go on top.
+It runs on machines of a cloud, and asks this cloud for disks and load balancers. Here, the cloud is OpenStack, from step 6, and `./nol` creates the machines there. This is the last layer: your applications go on top.
 
 Some of its words, used below:
 

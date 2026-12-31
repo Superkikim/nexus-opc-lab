@@ -18,7 +18,7 @@ This is the computer that becomes the lab.
 | SSDs | Two, of 500 GB or more | Larger ones, or additional ones: more fast storage |
 | Hard disks (HDDs) | Three. Each one above three needs about 4 GB more memory. Two system SSDs of 500 GB take six at most | |
 | Network | A cable to a local network with DHCP and Internet access | |
-| Firmware (BIOS/UEFI): the settings you open with a key when the computer starts, often F2 or Del | UEFI boot on, Secure Boot off, virtualization on | |
+| Firmware (BIOS/UEFI): the settings you open with a key when the computer starts, often F2 or Del | UEFI boot on, Secure Boot off, virtualization on. To turn the lab on from your computer, also Wake on LAN | |
 | For the installation | A screen and a keyboard | |
 
 Not sure about yours? Once the lab host starts on the USB key, a report checks its processor, memory, disks, virtualization, UEFI and Internet access, before anything is erased. You can find the reason for each requirement in the [“The lab host” section of Decisions](decisions.md#the-lab-host).
@@ -48,16 +48,18 @@ On your computer:
 ```sh
 git clone https://github.com/Superkikim/nexus-opc-lab
 cd nexus-opc-lab
-./deploy
+./nol deploy
 ```
 
-The first time, `./deploy` downloads its tools into this folder. If others are missing, it offers to install them: answer `y`. `sudo` may ask for your password.
+The first time, `./nol` downloads its tools into this folder. If others are missing, it offers to install them: answer `y`. `sudo` may ask for your password.
 
-The lab host takes the address your DHCP server gives it. `./deploy` shows this address when it ends: reserve it on your DHCP server, so that it does not change. To choose a fixed address instead, run `./deploy --ip <free address>`.
+The lab host takes the address your DHCP server gives it. `./nol deploy` shows this address when it ends: reserve it on your DHCP server, so that it does not change. To choose a fixed address instead, run `./nol deploy --ip <free address>`.
+
+`./nol` alone opens a menu with what you can do with the lab. You can find it in the [“The commands” section of Workflow](workflow.md#the-commands).
 
 ## 2. Make the USB key
 
-`./deploy` starts [nexus-seed](https://github.com/Superkikim/nexus-seed), which writes the key:
+`./nol` starts [nexus-seed](https://github.com/Superkikim/nexus-seed), which writes the key:
 
 1. Plug the USB key into your computer, and choose it. **It is erased:** check its name and size, then answer `y`.
 2. When it is written, press **Enter** to eject it.
@@ -65,7 +67,7 @@ The lab host takes the address your DHCP server gives it. `./deploy` shows this 
 
 ![Choosing the USB key, then the QR code to scan](images/usb-key.svg)
 
-Leave `./deploy` running: it waits for the lab host.
+Leave `./nol` running: it waits for the lab host.
 
 It now opens a page in your browser, which follows the installation to its end: keep it open. It says where the run stands, and when it waits for your answer in the terminal. You can find what it shows in the [“The page that follows the run” section of Workflow](workflow.md#the-page-that-follows-the-run).
 
@@ -75,7 +77,7 @@ It now opens a page in your browser, which follows the installation to its end: 
 2. In the firmware's boot menu (often F8, F11 or F12), choose the key.
 3. At `Approval code:`, type the code of your authenticator app.
 
-`./deploy` says when it is time:
+`./nol` says when it is time:
 
 ![The terminal says the lab host has booted on the key and waits for the code](images/key-booted.svg)
 
@@ -85,19 +87,18 @@ The lab host shows `APPROVED`. Leave the key plugged in until Debian is installe
 
 Back on your computer:
 
-1. Read the lab host report, in the terminal or on the page. It should say **Good to go**. Otherwise, it says what to fix: press Ctrl-C to stop, fix it, then run `./deploy` again.
+1. Read the lab host report, in the terminal or on the page. It should say **Good to go**. Otherwise, it says what to fix: press Ctrl-C to stop, fix it, then run `./nol deploy` again.
 
    ![The lab host report: what was found against what is needed, ending with Good to go](images/lab-host-report.svg)
 
-2. Press **Enter** to install.
-3. If there are additional SSDs, answer `y` to use them: they are erased. Otherwise, they are not touched.
-4. If the disks hold data, check the list, then type `ERASE`.
+2. If there are additional SSDs, answer `y` to use them: they are erased. Otherwise, they are not touched.
+3. Check the list of the disks. If they hold data, type `ERASE`. If they hold none, press **Enter**.
 
    ![The disks about to be erased, and the ERASE confirmation](images/erase-question.svg)
 
 Nothing else is asked. While it runs, you can find what is being installed on the [Architecture page](architecture.md).
 
-**If it stops, run `./deploy` again:** it continues where it stopped. If it asks what to do with the installed lab, press **Enter** to continue: the other choices erase it. You can find more in the [“If it stops” section of Workflow](workflow.md#if-it-stops). Still stuck? [Open an issue](https://github.com/Superkikim/nexus-opc-lab/issues).
+**If it stops, run `./nol deploy` again:** it continues where it stopped. You can find more in the [“If it stops” section of Workflow](workflow.md#if-it-stops). Still stuck? [Open an issue](https://github.com/Superkikim/nexus-opc-lab/issues).
 
 ## 5. Sign in
 
@@ -105,7 +106,7 @@ The run ends with `nexus-opc-lab: SUCCESS`, and the page in your browser says **
 
 1. Your passwords are in a vault, the file `deploy_data/lab/vault.kdbx`. Open it with [KeePassXC](https://keepassxc.org/download/), or another application for KeePass files. To find its password, open the file `deploy_data/lab/secrets.json`: it is the value after `vault_password`.
 2. Copy the password of the entry **Single sign-on, for every web interface**. Its user, `labadmin`, opens every page.
-3. Open a page: click it, or type its address from the table below. `<lab host address>` is the one `./deploy` shows when it ends. Your browser warns about its certificate: it is the lab's own, accept it.
+3. Open a page: click it, or type its address from the table below. `<lab host address>` is the one `./nol deploy` shows when it ends. Your browser warns about its certificate: it is the lab's own, accept it.
 
 | Page | Address | To sign in |
 |---|---|---|
@@ -127,7 +128,12 @@ Open Grafana. Its first page, **Lab**, shows the whole lab. All is well when no 
 
 ## 7. Turn it off and on
 
-Press the lab host's power button **once**: the lab shuts down in order. Press it again: everything comes back by itself. You can find the details on the [Power off and on page](power.md).
+```sh
+./nol shutdown
+./nol wake
+```
+
+The first command shuts the lab down in order. The second one turns it on again, through the network. The lab host's power button does both too: press it **once**. You can find the details on the [Power off and on page](power.md).
 
 ---
 

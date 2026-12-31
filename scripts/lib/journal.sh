@@ -1,15 +1,15 @@
-# The journal of a run: its folder in the logs, its events, the log of what deploy
+# The journal of a run: its folder in the logs, its events, the log of what nol
 # shows, the final report and the page of the run.
 #
 # shellcheck shell=bash disable=SC2034,SC2154 # variables shared with the other files
 
 run_dir=""        # the folder of this run, before its result is known
-interactive=""    # set if deploy shows its output on a terminal
-recording=""      # set once what deploy shows is also kept in a log
+interactive=""    # set if nol shows its output on a terminal
+recording=""      # set once what nol shows is also kept in a log
 recorder=""       # the program that keeps it
 succeeded=""      # set once everything is installed
 
-# Start the run: from here on, however deploy ends, "finish" closes it.
+# Start the run: from here on, however nol ends, "finish" closes it.
 start_run() {
     make_work_dir
     if [ -t 1 ]; then
@@ -22,10 +22,22 @@ start_run() {
     trap 'exit 130' INT
     mkdir -p "$run_dir"
     : >"$LAB_EVENTS"
+    say_how_to_go_on
 }
 
-# From now on, keep in a log what deploy shows. Not before: the USB key shows
-# a QR code, which must not be kept. A named pipe, so that deploy can wait for
+# Keep in the events the command that goes on with this run if it stops: the report and
+# the page give it. As long as the lab to reinstall is not erased, deploy would only
+# apply your changes to it. The new USB key, if you asked for one, is not made twice.
+say_how_to_go_on() {
+    local again="./nol deploy"
+    if [ "$command" = reinstall ] && [ -f "$address_file" ]; then
+        again="./nol reinstall"
+    fi
+    event again command "$again"
+}
+
+# From now on, keep in a log what nol shows. Not before: the USB key shows
+# a QR code, which must not be kept. A named pipe, so that nol can wait for
 # the end of the log. It starts with what you answered before.
 start_recording() {
     local commit
@@ -42,7 +54,7 @@ start_recording() {
     if [ -n "$(git status --porcelain 2>/dev/null)" ]; then
         commit="$commit, with changes not committed"
     fi
-    printf 'Log of ./deploy, commit %s. The USB key is not in it.\n' "$commit"
+    printf 'Log of ./nol %s, commit %s. The USB key is not in it.\n' "$command${new_seed:+ --new-seed}" "$commit"
     scripts/report --answers "$LAB_EVENTS"
 }
 
@@ -56,7 +68,7 @@ report() {
     scripts/report "$LAB_EVENTS" "$1" "$folder"
 }
 
-# When deploy ends, however it ends. Argument: its exit status.
+# When nol ends, however it ends. Argument: its exit status.
 finish() {
     local result=SUCCESS
     stop_boot_follower
@@ -73,6 +85,7 @@ finish() {
     close_tunnel
     end_run "$result" || true
     rm -rf "$work_dir"
+    release_lock
 }
 
 # Give the folder of the run its final name, which tells how it ended. A run that

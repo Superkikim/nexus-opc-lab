@@ -1,21 +1,12 @@
 #!/usr/bin/env python3
-"""Ask what deploy needs to know before installing, so that a question is seen.
+"""Ask what nol needs to know before installing, so that a question is seen.
 
-Usage: ask lab ADDRESS STATE ANSWER [KEY...]
-       ask restart DEVICE SIZE NAME ANSWER
-       ask install
-       ask disks SURVEY ANSWERS [previous-lab]
+Usage: ask disks SURVEY ANSWERS [previous-lab]
 
-lab: what to do with the lab already installed at ADDRESS. STATE is installed or
-unreachable. KEY is the name of a USB key made before. Writes continue,
-reinstall or new-key in ANSWER.
-install: press Enter to install Debian.
-disks: whether to use the additional SSDs, then to type ERASE. SURVEY is the file
-confirm.yml wrote about the disks. ANSWERS is written for the
-installation. With previous-lab, it says that the passwords and keys of the lab
-installed before are erased too. Nothing is erased here.
-restart: whether to restart the installed lab host on the USB key found in it;
-yes or no is written to ANSWER.
+Asks whether to use the additional SSDs, then to type ERASE, or only to press Enter if
+the disks hold no data. SURVEY is the file confirm.yml wrote about the disks. ANSWERS
+is written for the installation. With previous-lab, it says that the passwords and
+keys of the lab installed before are erased too. Nothing is erased here.
 Each question and its answer are also events of the run: see lablog.py.
 Ctrl-C stops. Exit status 1: not confirmed.
 Python 3 standard library only.
@@ -28,7 +19,7 @@ import sys
 import termios
 from pathlib import Path
 
-from frame import BOLD, CYAN, RED, WIDTH, frame, prompt, style
+from frame import BOLD, CYAN, RED, frame, prompt, style
 from lablog import record
 
 
@@ -50,63 +41,6 @@ def listed(disks):
     """The disks, one per line."""
     return ["  %-8s %5d GB  %-32s %s" % (d["name"], d["size"] // 1000000000, (d["model"] or "-").strip(), (d["serial"] or "-").strip())
             for d in disks]
-
-
-def about_lab(address, reachable, keys):
-    """Ask what to do with the lab already installed, and return the choice."""
-    if reachable:
-        title = "❓ A LAB IS ALREADY INSTALLED, AT %s" % address
-        first = "Continue: finish the installation, or apply your changes"
-        summary = "A lab is already installed: continue, or redeploy from scratch?"
-        chosen = "Continue."
-    else:
-        title = "❓ THE LAB INSTALLED AT %s DOES NOT ANSWER" % address
-        first = "Try again: turn the lab host on, and wait until it has started"
-        summary = "The installed lab does not answer: try again, or redeploy from scratch?"
-        chosen = "Try again."
-
-    def number(text):
-        return style(text, BOLD)
-
-    lines = ["%s. %s" % (number("1"), first),
-             "%s. Redeploy from scratch, with the same USB key" % number("2"),
-             "%s. Redeploy from scratch, with a new USB key. The current one stops" % number("3"),
-             "   working."]
-    if keys:
-        entries = ", ".join('"nexus-seed: %s"' % key for key in keys)
-        lines[-1] = "   working: remove %s from your authenticator app" % entries
-        if len(lines[-1]) > WIDTH:
-            lines[-1:] = ["   working: remove from your authenticator app", "   %s" % entries]
-    lines += ["", "2 and 3 erase the lab and its passwords.", "You confirm before the disks are erased."]
-    answers = {"": "continue", "1": "continue", "2": "reinstall", "3": "new-key"}
-    said = {"continue": chosen, "reinstall": "Redeploy from scratch, with the same USB key.",
-            "new-key": "Redeploy from scratch, with a new USB key."}
-    while True:
-        answer = ask(CYAN, title, lines, "1, 2 or 3, Enter for %s" % style("1", BOLD), summary).strip()
-        if answer in answers:
-            record("answer", message=said[answers[answer]])
-            return answers[answer]
-
-
-def about_restart(device, size, label):
-    """Ask whether to restart the installed lab host on its USB key."""
-    answer = ask(CYAN, "❓ RESTART THE LAB HOST ON THE USB KEY?",
-                 ["  %s   %s   %s" % (device, size, label), "",
-                  "The lab stops. Nothing is erased yet."],
-                 "%s to restart it, %s to do it yourself" % (style("Enter", BOLD), style("n", BOLD)),
-                 "Restart the lab host on the USB key?")
-    if answer.strip().lower() in ("n", "no"):
-        record("answer", message="You restart the lab host yourself.")
-        return "no"
-    record("answer", message="Restart the lab host on the USB key.")
-    return "yes"
-
-
-def about_install():
-    """Wait until the report of the lab host is read."""
-    ask(CYAN, "❓ THE MACHINE IS READY. INSTALL DEBIAN?", ["Read the report above first."],
-        "%s to continue, Ctrl-C to stop" % style("Enter", BOLD), "Read the report of the lab host: install Debian?")
-    record("answer", message="Enter pressed to install Debian.")
 
 
 def about_disks(survey, previous_lab):
@@ -131,32 +65,30 @@ def about_disks(survey, previous_lab):
         record("answer", message=message)
 
     names = ", ".join(disk["name"] for disk in used)
+    lines = listed(used)
+    if untouched:
+        lines += ["", "Left untouched: %s" % ", ".join(untouched)]
     if any(disk["data"] for disk in used):
-        lines = listed(used)
-        if untouched:
-            lines += ["", "Left untouched: %s" % ", ".join(untouched)]
         if previous_lab:
             lines += ["", style("The passwords and keys of the previous lab are erased too.", BOLD, RED)]
+        lines += ["", "Read the report of the lab host above first."]
         answer = ask(RED, "⚠️  THESE DISKS ARE ABOUT TO BE ERASED", lines,
                      "Type %s to continue" % style("ERASE", BOLD, RED), "Erase the disks %s?" % names)
         if answer != "ERASE":
             sys.exit("Not confirmed. Nothing was erased.")
         record("answer", message="ERASE typed: the disks %s are erased." % names)
     else:
-        record("answer", message="The disks %s hold no data: ERASE was not asked." % names)
+        lines += ["", "They hold no data. Read the report of the lab host above first."]
+        ask(CYAN, "❓ INSTALL DEBIAN ON THESE DISKS?", lines, "%s to install, Ctrl-C to stop" % style("Enter", BOLD),
+            "Install Debian on the disks %s?" % names)
+        record("answer", message="Enter pressed: Debian is installed on the disks %s, which hold no data." % names)
     return {"disks": [disk["name"] for disk in used], "extra": extra}
 
 
 def main():
-    # Ctrl-C ends the script by its signal, so that deploy stops too.
+    # Ctrl-C ends the script by its signal, so that nol stops too.
     signal.signal(signal.SIGINT, signal.SIG_DFL)
-    if len(sys.argv) >= 5 and sys.argv[1] == "lab":
-        Path(sys.argv[4]).write_text(about_lab(sys.argv[2], sys.argv[3] == "installed", sys.argv[5:]) + "\n")
-    elif len(sys.argv) == 6 and sys.argv[1] == "restart":
-        Path(sys.argv[5]).write_text(about_restart(*sys.argv[2:5]) + "\n")
-    elif sys.argv[1:] == ["install"]:
-        about_install()
-    elif sys.argv[1:2] == ["disks"] and (len(sys.argv) == 4 or sys.argv[4:] == ["previous-lab"]):
+    if sys.argv[1:2] == ["disks"] and (len(sys.argv) == 4 or sys.argv[4:] == ["previous-lab"]):
         answers = about_disks(json.loads(Path(sys.argv[2]).read_text()), len(sys.argv) == 5)
         with open(os.open(sys.argv[3], os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as file:
             json.dump(answers, file)

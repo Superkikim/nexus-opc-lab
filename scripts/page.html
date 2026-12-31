@@ -178,7 +178,7 @@ ul.list li { overflow-wrap: anywhere; }
   <select id="runs" aria-label="Run"></select>
 </header>
 <p id="say" class="only-read" role="status" aria-live="polite"></p>
-<div id="banner"><span class="sign" aria-hidden="true">…</span><div class="words"><h2>Waiting for ./deploy</h2></div></div>
+<div id="banner"><span class="sign" aria-hidden="true">…</span><div class="words"><h2>Waiting for ./nol</h2></div></div>
 <noscript><p style="margin: 20px 28px">This page needs JavaScript.</p></noscript>
 <nav aria-label="Views">
   <button type="button" data-tab="lab">Lab</button>
@@ -292,11 +292,11 @@ const current = () => data.steps.find((step) => ["running", "failed", "stopped"]
 const lastStep = () => data.steps.length ? data.steps[data.steps.length - 1].number : 0;
 
 function situation() {
-  const step = current(), again = "Run ./deploy again: it continues where it stopped.";
+  const step = current(), again = data.again;
   // A run that stops before step 1 keeps no folder: nothing was installed.
   const nothing = data.result !== "SUCCESS" && data.folder === data.run && data.result !== "UNFINISHED" ? "This run installed nothing." : null;
   if (data.result === null) {
-    if (silent()) return { kind: "warn", badge: "NOT HEARD", sign: "?", title: "Nothing heard from ./deploy since " + clock(data.beat),
+    if (silent()) return { kind: "warn", badge: "NOT HEARD", sign: "?", title: "Nothing heard from ./nol since " + clock(data.beat),
       lines: ["It may have stopped, its terminal may be closed, or the computer went to sleep. Look at the terminal.", again] };
     if (data.follows) return { kind: data.follows.you ? "turn" : "run", badge: data.follows.you ? "YOUR TURN" : "WAITING",
       sign: data.follows.you ? "\u{1F449}" : "⏳", title: data.follows.title,
@@ -431,7 +431,7 @@ function progressStep(step) {
     ? "Only needed to install the lab host: not run this time."
     : step.status === "done" || step.status === "before" ? step.ready : step.doing;
   const body = el("div", "", "", el("h3", "", step.number + ". " + step.name), el("span", "state", label), el("p", "", sentence));
-  if (again) body.append(el("p", "task", "It was installed before: deploy checks it, and applies what changed."));
+  if (again) body.append(el("p", "task", "It was installed before: nol checks it, and applies what changed."));
   if (step.status === "running" && data.result === null) {
     if (data.follows) body.append(el("p", "task", data.follows.title + "."));
     else if (data.waiting) body.append(el("p", "task", "Waits for your answer in the terminal."));

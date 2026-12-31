@@ -39,7 +39,7 @@
                 continue
             fi
             if ! lsblk -nro PARTLABEL "$disk" | grep -qx "{{ system_group }}"; then
-                echo "$disk has a partition for Ceph, which earlier versions of the lab made on an additional SSD. Redeploy the lab from scratch." >&2
+                echo "$disk has a partition for Ceph, which earlier versions of the lab made on an additional SSD. Erase the lab and install a new one: ./nol reinstall." >&2
                 exit 1
             fi
             system="$system $partition"

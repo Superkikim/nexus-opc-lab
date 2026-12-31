@@ -1,0 +1,323 @@
+#!/usr/bin/env python3
+"""The menu of nol: choose what to do with the lab, among what its state allows.
+
+Usage: menu CHOICE_FILE
+
+Writes in CHOICE_FILE the arguments of nol that do what was chosen, one per line, or
+nothing to quit. The texts of the commands are in commands.json. Ctrl-C ends it with
+the status 130. Python 3 standard library only, and what lab.py needs.
+"""
+
+import concurrent.futures
+import os
+import select
+import shutil
+import signal
+import sys
+import termios
+import tty
+from pathlib import Path
+
+from commands import COMMANDS, OPTIONS, accepts
+from frame import BOLD, CYAN, DIM, GREEN, RED, WIDTH, YELLOW, output_style as style
+from lab import Lab, count
+
+# What each state of the lab shows on top: its sign, its name and its color.
+STATES = {
+    "empty": ("○", "NOT INSTALLED", DIM),
+    "key": ("◐", "ON THE USB KEY", YELLOW),
+    "stopped": ("●", "ON", GREEN),
+    "installed": ("●", "ON", GREEN),
+    "off_stopped": ("○", "NO ANSWER", YELLOW),
+    "off": ("○", "NO ANSWER", YELLOW),
+    "running": ("◐", "AT WORK", CYAN),
+}
+# The commands that each state allows, in groups: the first one is the most useful.
+ON = [["deploy", "status", "report"], ["restart", "shutdown"], ["reinstall"]]
+OFF = [["wake", "deploy", "status", "report"], ["reinstall"]]
+ALLOWED = {
+    "empty": [["deploy", "report"]],
+    "key": [["deploy", "report"]],
+    "stopped": ON,
+    "installed": ON,
+    "off_stopped": OFF,
+    "off": OFF,
+    "running": [["status", "report"]],
+}
+# The name of the lab host is only set when it is installed.
+TO_INSTALL = ("empty", "key")
+QUIT = "quit"
+KEYS = {"\x1b[A": "up", "\x1bOA": "up", "\x1b[B": "down", "\x1bOB": "down", "\x1b[C": "right", "\x1bOC": "right",
+        "\x1b[D": "left", "\x1bOD": "left", "\r": "enter", "\n": "enter", "\x7f": "erase", "\x08": "erase", "\x1b": "left"}
+# Seconds: between two looks at what is asked meanwhile, and for the rest of a key.
+TURN, REST = 0.2, 0.05
+
+
+class Terminal:
+    """The keyboard, key by key, and lines that replace each other."""
+
+    def __init__(self):
+        self.input, self.kept, self.lines = sys.stdin.fileno(), None, 0
+
+    def __enter__(self):
+        self.kept = termios.tcgetattr(self.input)
+        tty.setcbreak(self.input)
+        # What was typed before the menu does not choose in it.
+        termios.tcflush(self.input, termios.TCIFLUSH)
+        print("\033[?25l", end="", flush=True)
+        return self
+
+    def __exit__(self, *_):
+        termios.tcsetattr(self.input, termios.TCSADRAIN, self.kept)
+        print("\033[?25h", end="", flush=True)
+
+    def key(self, wait=None):
+        """The next key: its name in KEYS, or its character. None after "wait"."""
+        if not select.select([self.input], [], [], wait)[0]:
+            return None
+        typed = os.read(self.input, 1)
+        if not typed:       # the terminal is gone
+            sys.exit(1)
+        if typed == b"\x1b":
+            while len(typed) < 3 and select.select([self.input], [], [], REST)[0]:
+                typed += os.read(self.input, 1)
+        elif typed[0] >= 0xC0:      # the rest of a character of several bytes
+            typed += os.read(self.input, 3)
+        text = typed.decode("utf-8", "ignore")
+        return KEYS.get(text, text if text.isprintable() else "")
+
+    def draw(self, lines):
+        """Show lines in place of the last ones. A line is a list of texts, each with
+        its styles: it is cut before the edge, where it would take two."""
+        room = shutil.get_terminal_size().columns - 1
+        shown = []
+        for line in lines:
+            left, text = room, ""
+            for part, *codes in line:
+                text += style(part[:left], *filter(None, codes))
+                left = max(0, left - len(part))
+            shown.append(text)
+        self.clear()
+        print("\n".join(shown), flush=True)
+        self.lines = len(shown)
+
+    def clear(self):
+        if self.lines:
+            print("\033[%dA\r\033[J" % self.lines, end="", flush=True)
+        self.lines = 0
+
+
+RULE = [("━" * WIDTH, BOLD, CYAN)]
+BLANK = [("",)]
+
+
+def typed_as(arguments):
+    return " ".join(["./nol", *arguments])
+
+
+def row(chosen, title, text, *codes):
+    """A line to choose."""
+    return [(" ❯ " if chosen else "   ", BOLD, CYAN), ("%-14s" % title, BOLD if chosen else None, *codes), (text, *codes)]
+
+
+class Menu:
+    def __init__(self, terminal):
+        self.terminal = terminal
+        terminal.draw([[("Looking for the lab...", DIM)]])
+        self.lab = Lab()
+        self.state = self.lab.state()
+        self.pool = concurrent.futures.ThreadPoolExecutor(1)
+        # Longer to know: the menu does not wait for it.
+        self.alerts = self.pool.submit(self.lab.alerts) if self.state in ("stopped", "installed") and self.lab.watched() else None
+
+    def header(self):
+        sign, name, color = STATES[self.state]
+        left, right = " nexus-opc-lab", "%s %s" % (sign, name)
+        address = "   " + self.lab.address if self.lab.address else ""
+        lines = [RULE, [(left, BOLD), (" " * max(2, WIDTH - len(left) - len(right) - len(address) - 1),), (right, BOLD, color), (address,)]]
+        if self.state == "running":
+            text = self.lab.running()
+        elif not self.lab.done:
+            text = "Nothing is installed yet."
+        else:
+            text = self.lab.installed()
+        said = [(" " + text,)]
+        if self.alerts:
+            known = self.alerts.done()
+            found = self.alerts.result() if known else None
+            said += [(" ",), (count(found) if known else "Reading the alerts...",
+                              DIM if not known else GREEN if found == [] else YELLOW if found is None else RED)]
+        return [*lines, said, RULE, BLANK]
+
+    def text(self, name):
+        text = COMMANDS[name]["menu"]
+        return text if isinstance(text, str) else text[self.state]
+
+    def pick(self, lines, items, position, others=()):
+        """Wait for a key that chooses among items: (key, title). lines gives what to
+        show for a position. Returns the key pressed, and the position."""
+        while True:
+            self.terminal.draw(lines(position))
+            waits = self.alerts is not None and not self.alerts.done()
+            pressed = self.terminal.key(TURN if waits else None)
+            if pressed == "up":
+                position = (position - 1) % len(items)
+            elif pressed == "down":
+                position = (position + 1) % len(items)
+            elif pressed in ("enter", "left", "right") or pressed in others:
+                return pressed, position
+            elif pressed:
+                # The next line that starts with this letter.
+                after = [(position + step) % len(items) for step in range(1, len(items) + 1)]
+                position = next((there for there in after if items[there][1].lower().startswith(pressed.lower())), position)
+
+    def main(self):
+        """The first screen. Returns the arguments of nol, or None to quit."""
+        groups = [*ALLOWED[self.state], ["help", QUIT]]
+        if not self.lab.runs():
+            groups = [[name for name in group if name != "report"] for group in groups]
+        names = [name for group in groups for name in group]
+        items = [(name, name.capitalize()) for name in names]
+        position = 0
+
+        def lines(position):
+            shown = self.header()
+            for group in groups:
+                for name in group:
+                    text = "Leave the menu" if name == QUIT else self.text(name)
+                    shown.append(row(names[position] == name, name.capitalize(), text, RED if name == "reinstall" else None))
+                shown.append(BLANK)
+            here = names[position]
+            more = "→ for options, " if here == "deploy" else ""
+            shown.append([(" ↑ ↓ to move, %sEnter to choose" % more, DIM)])
+            shown.append([(" Same as: " + typed_as([here]) if here != QUIT else "", DIM)])
+            return shown
+
+        while True:
+            pressed, position = self.pick(lines, items, position, others=("q",))
+            name = names[position]
+            if pressed == "q" or (pressed == "enter" and name == QUIT):
+                return None
+            if pressed == "left":
+                continue
+            chosen = None
+            if name == "reinstall" or (name == "deploy" and pressed == "right"):
+                chosen = self.settings(name)
+            elif pressed == "enter":
+                chosen = self.confirm(name) if "confirm" in COMMANDS[name] else [name]
+            if chosen:
+                return chosen
+
+    def confirm(self, name):
+        """A stop that a wrong key could cause. Returns the arguments, or None."""
+        asked = COMMANDS[name]["confirm"]
+        self.terminal.draw([RULE, [(" ❓ " + asked["title"], BOLD, CYAN)], BLANK, *([(" " + line,)] for line in asked["lines"]), RULE,
+                            [(" y", BOLD), (" %s, " % asked["yes"],), ("Enter", BOLD), (" to go back",)]])
+        while True:
+            pressed = self.terminal.key()
+            if pressed in ("y", "Y"):
+                return [name]
+            if pressed in ("enter", "left", "n", "N", "q"):
+                return None
+
+    def settings(self, name):
+        """The options of deploy or reinstall. Returns the arguments, or None."""
+        given, error, position = {}, "", 0
+        erases = name == "reinstall"
+        if erases:
+            old = ", ".join('"nexus-seed: %s"' % key for key in self.lab.keys)
+            starts = [("same", "Same USB key", "Start now"),
+                      ("new", "New USB key", "Start now. The current one stops working")]
+        else:
+            starts = [("same", "Start", self.text(name))]
+        fields = [("--ip", "Address", self.lab.ip or "Given by your DHCP server")]
+        if erases or self.state in TO_INSTALL:
+            fields.append(("--name", "Name", self.lab.name or os.environ["LAB_DEFAULT_NAME"]))
+        items = [(key, title) for key, title, _ in starts] + [(key, title) for key, title, _ in fields] + [("--verbose", "Details"), ("back", "Back")]
+
+        def arguments(key):
+            asked = ["--new-seed"] if key == "new" else []
+            for option, value in given.items():
+                asked += [option] + ([value] if "value" in OPTIONS[option] else [])
+            return [name, *asked]
+
+        def lines(position, editing=None):
+            here = items[position][0]
+            title = "REINSTALL: the lab and its passwords are ERASED" if erases else "DEPLOY"
+            shown = [RULE, [(" " + title, BOLD, RED if erases else CYAN)], RULE, BLANK]
+            shown += [row(here == key, label, text) for key, label, text in starts]
+            shown.append(BLANK)
+            for key, label, current in fields:
+                shown.append(row(here == key, label, editing + "▏" if here == key and editing is not None else given.get(key, current)))
+            shown.append(row(here == "--verbose", "Details", "[%s] Show the result of every task" % ("x" if "--verbose" in given else " ")))
+            shown += [row(here == "back", "Back", ""), BLANK]
+            if erases:
+                shown.append([(" You type ERASE before the disks are erased.",)])
+                if here == "new" and old:
+                    shown.append([(" Remove %s from your authenticator app." % old,)])
+                shown.append(BLANK)
+            if error:
+                shown.append([(" " + error, RED)])
+            what = "Type it, Enter to keep it" if editing is not None else "↑ ↓ to move, Enter to choose or change, ← to go back"
+            shown.append([(" " + what, DIM)])
+            shown.append([(" Same as: " + typed_as(arguments(here)), DIM)])
+            return shown
+
+        while True:
+            pressed, position = self.pick(lines, items, position, others=(" ",))
+            key, error = items[position][0], ""
+            if pressed == "left" or (key == "back" and pressed != " "):
+                return None
+            if key == "--verbose":
+                if given.pop(key, None) is None:
+                    given[key] = True
+            elif key in OPTIONS:
+                value = self.edit(lambda typed: lines(position, typed), given.get(key, ""))
+                if value and not accepts(key, value):
+                    error = "%s needs %s." % (items[position][1], OPTIONS[key]["needs"])
+                elif value:
+                    given[key] = value
+                else:
+                    given.pop(key, None)
+            elif pressed == "enter":
+                return arguments(key)
+
+    def edit(self, lines, value):
+        """Type a value. Without one, the option is not given."""
+        before = value
+        while True:
+            self.terminal.draw(lines(value))
+            pressed = self.terminal.key()
+            if pressed == "enter":
+                return value.strip()
+            if pressed == "left":
+                return before
+            if pressed == "erase":
+                value = value[:-1]
+            elif pressed and pressed not in KEYS.values():
+                value += pressed
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    try:
+        with Terminal() as terminal:
+            menu = Menu(terminal)
+            chosen = menu.main()
+            terminal.clear()
+            if chosen:
+                # The command stays on the terminal, above what it does.
+                print(style("❯ " + typed_as(chosen), BOLD))
+    except KeyboardInterrupt:
+        print()
+        signal.signal(signal.SIGINT, signal.SIG_DFL)
+        os._exit(130)
+    Path(sys.argv[1]).write_text("".join(argument + "\n" for argument in chosen or []))
+    # What was asked about the alerts may still wait for an answer.
+    sys.stdout.flush()
+    os._exit(0)
+
+
+if __name__ == "__main__":
+    main()

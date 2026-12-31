@@ -3,7 +3,7 @@
 # shellcheck shell=bash disable=SC2034,SC2154 # variables shared with the other files
 
 # Before a step: its passwords go into the vault, then Ansible gets those of the
-# steps so far, in a file that only lasts as long as deploy.
+# steps so far, in a file that only lasts as long as nol.
 # Argument: the number of the step.
 begin_step_secrets() {
     if [ "$1" = "$BOOT_STEP" ]; then

@@ -12,13 +12,13 @@ A playbook lists in `vars_files` the `vars.yml` files it reads, and no other.
 
 ## Every service uses single sign-on
 
-A service added to `./deploy` (Kubernetes, GitLab, a database console...) is not finished until it uses single sign-on:
+A service added to the lab (Kubernetes, GitLab, a database console...) is not finished until it uses single sign-on:
 
 - its step creates its own client in Keycloak, before the service needs it, with the shared tasks [`common/tasks/sso-client.yml`](common/tasks/sso-client.yml); the client's secret is one of the `passwords` of the step
 - the groups `lab-admins` and `lab-viewers` give its rights
 - it keeps a local administrator, for the day Keycloak is down
 - if it has a web page, it is in `web_pages`, in [`common/vars.yml`](common/vars.yml), and in the `pages` of its step
-- its step comes after single sign-on in `deploy`
+- its step comes after single sign-on in the order of the steps
 - [steps/3-single-sign-on/README.md](steps/3-single-sign-on/README.md) says how to sign in to it
 
 ## Every step brings its monitoring
@@ -44,5 +44,7 @@ A wait lists the stages of what it waits for, each with its proof and its diagno
 
 - Run `tests/run` before each commit: see [tests/README.md](tests/README.md).
 - Public: English, and nothing specific to one lab (addresses, names, secrets). Those stay in the data directory.
-- Each value is defined once: in the `vars.yml` of the step that brings it, or in `common/vars.yml` when a step before it reads it too, or no step in particular brings it. Versions are pinned. A version that cannot be installed over another one is in `versions`, in the `step.yml` of its step: `./deploy` then refuses to change it on an installed lab.
+- Each value is defined once: in the `vars.yml` of the step that brings it, or in `common/vars.yml` when a step before it reads it too, or no step in particular brings it. Versions are pinned. A version that cannot be installed over another one is in `versions`, in the `step.yml` of its step: `./nol` then refuses to change it on an installed lab.
 - A change of the code updates the documentation with it.
+- The texts of the commands of `./nol` are in [`scripts/commands.json`](scripts/commands.json), which the menu and the help read. [docs/workflow.md](docs/workflow.md) repeats them: `tests/run` checks it.
+- Every new question to the user is a real choice, or protects from a loss that cannot be undone.

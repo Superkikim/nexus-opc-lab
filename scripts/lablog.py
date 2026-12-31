@@ -1,4 +1,4 @@
-"""What the scripts of the lab share about a run of deploy: its events.
+"""What the scripts of the lab share about a run of nol: its events.
 
 Usage, to add an event to the file named by LAB_EVENTS:
     python3 lablog.py KIND [FIELD VALUE]...
@@ -14,14 +14,15 @@ since 1970) and its "kind":
                                 skipped, ignored, failed or unreachable. With tool
                                 "OpenTofu": a resource it changed, as task
     done     number             a step is finished, and checked
-    ask      message            deploy waits for an answer on the terminal: which one
+    ask      message            nol waits for an answer on the terminal: which one
     wait     you, title, message
                                 where the wait of the last "ask" stands, and what
                                 to do. you is empty if it is not your turn
     answer   message            what was answered, in words: never a code nor a password
     note     message            something worth reading, such as how long a wait took
     warning  message            a warning of Ansible
-    error    message            what stopped deploy itself
+    error    message            what stopped nol itself
+    again    command            the command that goes on with this run, if it stops
     outage   service, reason    a service of the Internet that did not answer as it
                                 should, when something failed: see outage.py
     lab_host verdict, requirements
@@ -45,7 +46,7 @@ SHORT = 100
 
 
 def record(kind, **fields):
-    """Add an event to the file of the run, if deploy gave one."""
+    """Add an event to the file of the run, if nol gave one."""
     path = os.environ.get("LAB_EVENTS")
     if path:
         with open(path, "a") as file:
@@ -67,7 +68,7 @@ def events(path):
 def steps(found):
     """The steps, in order, with what happened in each.
 
-    A step that starts again, after deploy ran again, goes on with the same one."""
+    A step that starts again, after nol ran again, goes on with the same one."""
     steps = []
     for event in found:
         if event["kind"] == "step":
@@ -93,6 +94,12 @@ def steps(found):
         elif event["kind"] == "warning":
             steps[-1]["warnings"].append(event["message"])
     return steps
+
+
+def how_to_go_on(found):
+    """What to do when a run stopped."""
+    command = next((event["command"] for event in reversed(found) if event["kind"] == "again"), "./nol deploy")
+    return "Run %s: it continues where it stopped." % command
 
 
 def annotated(found):
@@ -125,7 +132,7 @@ def outage_lines(services):
         return []
     one = len(services) == 1
     return ["%s, on the Internet, did not answer as it should: %s." % item for item in services.items()] + [
-        "Before you run ./deploy again, check on the Internet that %s available. If %s, check your Internet connection."
+        "Before you try again, check on the Internet that %s available. If %s, check your Internet connection."
         % (("this service is", "it is") if one else ("these services are", "they are"))]
 
 

@@ -1,13 +1,15 @@
 # Workflow
 
-How to use `./deploy` once you know the lab: follow a run, find out why it stopped, run it again, update the lab, reach it, find its passwords. You can find how to install the lab for the first time on the [Getting started page](getting-started.md).
+How to use `./nol` once you know the lab: its commands, how to follow a run, find out why it stopped, update the lab, reach it and find its passwords. You can find how to install the lab for the first time on the [Getting started page](getting-started.md).
 
 | You want to | See |
 |---|---|
+| Use the menu, or type a command | [The commands](#the-commands) |
 | Know what a run does | [What a run does](#what-a-run-does) |
 | Read what it shows | [What it shows](#what-it-shows), [The log and the pages](#the-log-and-the-pages) |
 | Repair a run that stopped | [If it stops](#if-it-stops) |
-| Continue, apply a change, or start over | [Run it again](#run-it-again) |
+| Continue, or apply a change | [Run it again](#run-it-again) |
+| Erase the lab and start over | [Reinstall the lab](#reinstall-the-lab) |
 | Get a newer version of the lab | [Update the lab](#update-the-lab) |
 | Install Debian's updates | [Update the servers](#update-the-servers) |
 | Open a page or run a command | [Reach the lab](#reach-the-lab) |
@@ -16,14 +18,73 @@ How to use `./deploy` once you know the lab: follow a run, find out why it stopp
 
 To turn the lab off and on, you can find the steps on the [Power off and on page](power.md).
 
+## The commands
+
+Everything goes through one program, `./nol`, in the folder of the lab. Alone, it opens a menu:
+
+```sh
+./nol
+```
+
+The menu shows where the lab stands, and only offers what this state allows. For an installed lab that is on:
+
+```
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ nexus-opc-lab                                ● ON   <lab host address>
+ Installed: 8 steps of 8. No alert.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+ ❯ Deploy       Apply your changes. Nothing is erased
+   Status       See the steps, the versions and the alerts
+   Report       Open the report of a run in the browser
+
+   Restart      Restart the lab host, and follow it until all is ready
+   Shutdown     Stop everything in order, and turn the lab host off
+
+   Reinstall    ERASE the lab, and install a new one
+
+   Help         Show the commands
+   Quit         Leave the menu
+
+ ↑ ↓ to move, → for options, Enter to choose
+ Same as: ./nol deploy
+```
+
+- Move with the arrows, or with the first letter of a line. Choose with Enter.
+- On **Deploy**, the right arrow shows its options.
+- `q` leaves the menu.
+- The last line shows the command that does the same.
+
+**Shutdown** and **Restart** ask you to confirm in the menu. Typed as commands, they do not ask, so they work in a scheduled task. Without a terminal, `./nol` alone shows the help.
+
+| Command | What it does |
+|---|---|
+| `./nol deploy` | Install the lab, continue an installation that stopped, or apply your changes to an installed lab, which it does not erase. If the lab is off, it turns it on first. |
+| `./nol reinstall` | Erase the lab, and install a new one, with the same USB key. You type ERASE before the disks are erased. |
+| `./nol wake` | Turn the lab host on through the network, and follow its start until everything is ready. |
+| `./nol shutdown` | Stop everything in order, turn the lab host off, and wait until it no longer answers. Refused while a deployment runs. |
+| `./nol restart` | Restart the lab host, and follow its start until everything is ready. Refused while a deployment runs. |
+| `./nol status` | Show whether the lab is on, its installed steps, its versions and its alerts. It changes nothing. |
+| `./nol report` | Ask which run, then open its report in the browser. |
+| `./nol help` | Show this help. --help does the same, also after a command. |
+
+| Option | Of | What it does |
+|---|---|---|
+| `--ip ADDRESS` | `deploy`, `reinstall` | Fixed address of the lab host: a free one of the local network, that its DHCP server does not assign. Remembered for the next runs. By default, the address received from DHCP, to reserve on the DHCP server. |
+| `--name NAME` | `deploy`, `reinstall` | Name of the lab host, set when it is installed. Remembered for the next runs. By default, nexus-opc-lab. |
+| `--verbose` | `deploy`, `reinstall` | Show the result of every task, not only what changed, failed or warns. |
+| `--new-seed` | `reinstall` | Make a new USB key, with a new code to scan. The current key stops working. |
+
+Only one of `deploy`, `reinstall`, `shutdown` and `restart` works at a time. A second one is refused, and names the first. `wake`, `shutdown` and `restart` are explained on the [Power off and on page](power.md).
+
 ## What a run does
 
-You boot and approve the lab host. `./deploy` does the rest, one layer after the other:
+A *run* is one `./nol deploy` or `./nol reinstall`. You boot and approve the lab host, and the run does the rest, one layer after the other:
 
 ```mermaid
 flowchart TD
     subgraph you [You]
-        A["Run ./deploy"] --> B["Boot the lab host on the USB key"]
+        A["Run ./nol deploy"] --> B["Boot the lab host on the USB key"]
         B --> C["Type the approval code"]
         C --> C2["Confirm the installation"]
     end
@@ -42,13 +103,12 @@ Booting the lab host is step 0, and each automatic box is a step too. You can fi
 
 ### What it asks you
 
-If a lab is already installed, it first asks what to do with it. You can find the choices in the [“Run it again” section](#run-it-again).
+On an installed lab, `./nol deploy` asks nothing. To install a lab, it asks:
 
 1. The first time only: which USB key to erase, then to scan a QR code with your authenticator app. You can find more on the [Boot the lab host page](../steps/0-boot/README.md).
 2. On the lab host: the code from your app.
-3. After the lab host report: Enter to install Debian.
-4. Only if there are additional SSDs: whether Ceph should use them.
-5. Only if the disks to use hold data: it lists them, then you type `ERASE`.
+3. Only if there are additional SSDs: whether Ceph should use them.
+4. It lists the disks to use. If they hold data, you type `ERASE`. If they hold none, you press Enter.
 
 A question is framed, in color, and waits after `>`. The page in your browser then says **Your turn**. While the lab host starts on the USB key, the page says what is waited for: the start, then your code. Your answers are written in the log.
 
@@ -60,13 +120,13 @@ A run shows in two places: a page in your browser, to follow it, and the termina
 
 ### The page that follows the run
 
-Once `./deploy` has nothing more to ask in the terminal, it opens a page in your browser: right after **Continue**, for example. Before an installation, this is when the USB key is made, or while the lab host starts on it. The page updates by itself: keep it open, the same page shows how the run ended. It needs no server and works offline. Its address does not change: `deploy_data/lab/logs/live.html`. Without a terminal, in a scheduled task for example, the page is written but not opened.
+Once a run has nothing more to ask in the terminal, it opens a page in your browser. On an installed lab, this is at once. Before an installation, this is when the USB key is made, or while the lab host starts on it. The page updates by itself: keep it open, the same page shows how the run ended. It needs no server and works offline. Its address does not change: `deploy_data/lab/logs/live.html`. Without a terminal, in a scheduled task for example, the page is written but not opened.
 
 It shows:
 
 | Part | What |
 |---|---|
-| On top | Where the run stands: the step being installed, **Your turn** when the terminal asks a question, what failed, or that nothing was heard from `./deploy` for a while |
+| On top | Where the run stands: the step being installed, **Your turn** when the terminal asks a question, what failed, or that nothing was heard from `./nol` for a while |
 | **Start here** | Once [the vault](#passwords-and-keys) is made: where it is, and where its password is |
 | **The lab's pages** | A card for each web page of the lab, with its address and the account to sign in with. A card opens once its step is ready |
 | **Steps** | All of them: to come, in progress with the task running now, ready, failed, or installed before. The first one holds the report of the lab host and your answers |
@@ -89,9 +149,9 @@ Each step has a title, `STEP 5/7: Ceph` for example. Under it, each title says w
          openstack_compute_instance_v2.node["control-1"]: Creation complete after 34s
 ```
 
-For Ansible, only what **changed**, **failed** or **warns** is shown. A task that finds everything in order shows its title and nothing else. To see every result, run `./deploy --verbose`. For OpenTofu, each resource it creates, changes or destroys is shown.
+For Ansible, only what **changed**, **failed** or **warns** is shown. A task that finds everything in order shows its title and nothing else. To see every result, run `./nol deploy --verbose`. For OpenTofu, each resource it creates, changes or destroys is shown.
 
-When it ends, `./deploy` shows a report:
+When a run ends, `./nol` shows a report:
 
 - success or failure, and what failed
 - when it started and ended, and how long each step took
@@ -128,7 +188,7 @@ For example, its beginning:
 Each run also has its own **report page**, which stays as it is. To open the one of a run, whatever its result:
 
 ```sh
-./deploy --report
+./nol report
 ```
 
 It lists the runs, and opens the one you choose: the last one by default. No lab is needed.
@@ -142,15 +202,15 @@ If a service of the Internet still does not answer, the report and the page name
 ```
   quay.io, on the Internet, did not answer as it should: HTTP 503, Service
   Unavailable.
-  Before you run ./deploy again, check on the Internet that this service is
+  Before you run ./nol deploy again, check on the Internet that this service is
   available. If it is, check your Internet connection.
 ```
 
-The lab is not the cause then, and running `./deploy` again before the service is back stops at the same place. Many services have a status page: search for the name of the service with “status”.
+The lab is not the cause then, and running it again before the service is back stops at the same place. Many services have a status page: search for the name of the service with “status”.
 
 ## The log and the pages
 
-Everything `./deploy` shows, from step 1, is also kept: in `logs`, in the [data directory](#where-your-data-goes). Each run has its own folder, which says how it ended:
+Everything a run shows, from step 1, is also kept: in `logs`, in the [data directory](#where-your-data-goes). Each run has its own folder, which says how it ended:
 
 ```
 deploy_data/lab/logs/
@@ -184,13 +244,13 @@ What step 0 shows is not in `console.log`, as it has a QR code: the log starts w
 
 ## If it stops
 
-Run `./deploy` again: it continues where it stopped. You can find the choices it offers in the [“Run it again” section](#run-it-again).
+Run it again: it continues where it stopped. The report and the page name the command to type. It is `./nol deploy`, or `./nol reinstall` if the lab to reinstall is not erased yet.
 
 To find out why it stopped:
 
 - The page in your browser and the report in the terminal name the step and the task that failed. You can find an example of the report in [“The terminal” section](#the-terminal).
 - If they name a service of the Internet, the lab only waits for it. You can find what to do in the [“Waits and downloads” section](#waits-and-downloads).
-- Ansible shows the error, above the report. It is also in the [log](#the-log-and-the-pages). For a long task, `./deploy` also shows the last lines of its log.
+- Ansible shows the error, above the report. It is also in the [log](#the-log-and-the-pages). For a long task, `./nol` also shows the last lines of its log.
 - The full log of the long tasks is `/var/log/lab-install.log`, on the server that ran the task: the lab host or a virtual machine. Only root reads it. For example, on `ceph1`:
 
   ```sh
@@ -206,55 +266,59 @@ To find out why it stopped:
 ## Run it again
 
 ```sh
-./deploy
+./nol deploy
 ```
 
-Before Debian is installed, it starts or continues, without asking. Once a lab is installed, finished or not, it asks what to do. Press Enter for the first choice:
+It does what the lab needs, and never erases an installed lab:
 
-```
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
- ❓ A LAB IS ALREADY INSTALLED, AT <lab host address>
-
- 1. Continue: finish the installation, or apply your changes
- 2. Redeploy from scratch, with the same USB key
- 3. Redeploy from scratch, with a new USB key. The current one stops
-    working: remove "nexus-seed: K7MQ2X" from your authenticator app
-
- 2 and 3 erase the lab and its passwords.
- You confirm before the disks are erased.
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
- 1, 2 or 3, Enter for 1 >
-```
-
-| Choice | What it does |
+| The lab | What `./nol deploy` does |
 |---|---|
-| 1. Continue | Finishes the installation, or applies your changes, to the Ansible files for example. Nothing is erased. If the lab host does not answer, this choice is **Try again** |
-| 2. Redeploy from scratch, same USB key | Erases the lab, and installs a new one |
-| 3. Redeploy from scratch, new USB key | The same. The current key stops working at once: remove its entry from your authenticator app |
+| Not installed | Installs it |
+| Its installation stopped | Continues where it stopped |
+| Installed | Applies your changes, to the Ansible files for example. It asks nothing |
+| Off | Turns it on, then goes on |
 
-With 2 and 3, the lab is erased once you confirm: Enter, then `ERASE`. Its passwords, keys and state go with it, and the new lab has its own. The options and the logs stay.
+To turn the lab host on, it uses [Wake on LAN](power.md#turn-it-on).
 
-An installed lab host starts on its SSDs first. If it answers, `./deploy` can restart it on the USB key, for this time only. If the key is already in it, it asks you first. Otherwise, it restarts it as soon as you put the key in. If the lab host does not answer, or if you prefer to do it yourself, choose the key in the firmware's boot menu. If the lab host starts on its SSDs all the same, `./deploy` says so and what to do: you can find more in the [“If it does not start on the USB key” section of Boot the lab host](../steps/0-boot/README.md#if-it-does-not-start-on-the-usb-key). Then type the code from your app: `./deploy` says when. With 3, `./deploy` first makes the new key, with a new QR code to scan. You can find how in the [“Run” section of Boot the lab host](../steps/0-boot/README.md#run).
+## Reinstall the lab
+
+```sh
+./nol reinstall
+```
+
+It erases the lab, and installs a new one, with the same USB key. The only confirmation is to type `ERASE`, once the disks are known. It needs a terminal. The passwords, keys and state of the lab go with it, and the new lab has its own. The options and the logs stay.
+
+An installed lab host starts on its SSDs first. `./nol` restarts it on the USB key, for this time only: at once if the key is in it, otherwise as soon as you put the key in. If the lab host does not answer, or if you prefer to do it yourself, choose the key in the firmware's boot menu. If the lab host starts on its SSDs all the same, `./nol` says so and what to do. You can find more in the [“If it does not start on the USB key” section of Boot the lab host](../steps/0-boot/README.md#if-it-does-not-start-on-the-usb-key). Then type the code from your app: `./nol` says when.
+
+To change the key too:
+
+```sh
+./nol reinstall --new-seed
+```
+
+It first makes a new USB key, with a new QR code to scan. The current key stops working at once: `./nol` says which entry to remove from your authenticator app. You can find how to make a key in the [“Run” section of Boot the lab host](../steps/0-boot/README.md#run).
+
+If you stop a reinstallation once the lab host runs on the USB key, `./nol deploy` goes on with it. It still asks you to type `ERASE`.
 
 ## Update the lab
 
 ```sh
 git pull --recurse-submodules
-./deploy
+./nol deploy
 ```
 
-Choose **Continue**, the first choice of the [“Run it again” section](#run-it-again). It adds what is new, and keeps the lab host and its data.
+It adds what is new, and keeps the lab host and its data.
 
-**Ceph, OpenStack and Kubernetes keep the version they were installed with.** If the new code has another one, `./deploy` stops before it changes anything, and names the versions. You then have two choices:
+**Ceph, OpenStack and Kubernetes keep the version they were installed with.** If the new code has another one, `./nol deploy` stops before it changes anything, and names the versions. You then have two choices:
 
 - **Keep the lab:** go back to the code that installed it. The first line of the log of its installation, [`console.log`](#the-log-and-the-pages), names the commit: `git checkout <commit>`, then `git submodule update`.
-- **Take the new versions:** [redeploy from scratch](#run-it-again).
+- **Take the new versions:** [reinstall the lab](#reinstall-the-lab).
 
 You can find why in the [“Why does an installed lab keep its versions?” section of Decisions](decisions.md#why-does-an-installed-lab-keep-its-versions).
 
 ## Update the servers
 
-`./deploy` updates a server once, when it is new. After that, the **Updates** dashboard of Grafana shows what waits, and you install it when it suits you, for example on `identity`:
+`./nol` updates a server once, when it is new. After that, the **Updates** dashboard of Grafana shows what waits, and you install it when it suits you, for example on `identity`:
 
 ```sh
 ssh -F deploy_data/lab/ssh/config identity
@@ -273,7 +337,7 @@ The lab host installs Debian's security updates by itself, but not those of Prox
 
 The lab's web pages are on the lab host's own address, each on its own port. **Nothing is added on your computer:** open them in a browser, and accept their certificates, which are the lab's own.
 
-`./deploy` shows the web addresses when it ends. You can also find them in the [“Sign in” section of Getting started](getting-started.md#5-sign-in). Every page accepts `labadmin`, through [single sign-on](../steps/3-single-sign-on/README.md). For the day it is down, each service keeps another account. You can find them in the [“Get in without single sign-on” section of Single sign-on](../steps/3-single-sign-on/README.md#get-in-without-single-sign-on).
+`./nol deploy` shows the web addresses when it ends. You can also find them in the [“Sign in” section of Getting started](getting-started.md#5-sign-in). Every page accepts `labadmin`, through [single sign-on](../steps/3-single-sign-on/README.md). For the day it is down, each service keeps another account. You can find them in the [“Get in without single sign-on” section of Single sign-on](../steps/3-single-sign-on/README.md#get-in-without-single-sign-on).
 
 SSH to the virtual machines goes through the lab host. Use their name, such as `ceph1`:
 
@@ -293,9 +357,9 @@ Then tell the application to send its connections there, to the *SOCKS proxy* `l
 
 ## Passwords and keys
 
-`./deploy` puts every password and key you may need in one **vault**, a KeePass database: `vault.kdbx`, in the [data directory](#where-your-data-goes). Open it with [KeePassXC](https://keepassxc.org/download/) ([Windows](https://keepassxc.org/download/#windows), [Linux](https://keepassxc.org/download/#linux), [macOS](https://keepassxc.org/download/#mac)).
+`./nol` puts every password and key you may need in one **vault**, a KeePass database: `vault.kdbx`, in the [data directory](#where-your-data-goes). Open it with [KeePassXC](https://keepassxc.org/download/) ([Windows](https://keepassxc.org/download/#windows), [Linux](https://keepassxc.org/download/#linux), [macOS](https://keepassxc.org/download/#mac)).
 
-Its password is `vault_password` in `secrets.json`, next to it. It is the only password `./deploy` gives you.
+Its password is `vault_password` in `secrets.json`, next to it. It is the only password `./nol` gives you.
 
 > [!IMPORTANT]
 > Do not change any password of the lab until it is successfully deployed: the steps to come use them. Only [the password of the vault itself](#use-the-vault-during-a-run) can change meanwhile.
@@ -307,15 +371,15 @@ Its password is `vault_password` in `secrets.json`, next to it. It is the only p
 | Internal, never typed | What the services use between themselves |
 | Keys and files | The lab's SSH key, the access files of OpenTofu, OpenStack and Kubernetes, the keys of the USB key |
 
-**Change the vault's password** in KeePassXC if you wish: `./deploy` then asks for it, and `secrets.json` does not keep it. If you lose it, you lose the lab's passwords: run `./deploy`, and choose to [redeploy from scratch](#run-it-again).
+**Change the vault's password** in KeePassXC if you wish: `./nol` then asks for it, and `secrets.json` does not keep it. If you lose it, you lose the lab's passwords: [reinstall the lab](#reinstall-the-lab).
 
-Changing a password in the vault does not change it in the service. Once the lab is deployed, change it in the service first, then in the vault. You can add your own entries: `./deploy` leaves them alone, unless you erase the lab.
+Changing a password in the vault does not change it in the service. Once the lab is deployed, change it in the service first, then in the vault. You can add your own entries: `./nol` leaves them alone, unless you erase the lab.
 
-**A limit of the lab:** the vault does not protect the whole data directory. The SSH key, `clouds.yaml` and OpenTofu's token are still there as plain files, as `ssh`, `openstack` and `./deploy` use them.
+**A limit of the lab:** the vault does not protect the whole data directory. The SSH key, `clouds.yaml` and OpenTofu's token are still there as plain files, as `ssh`, `openstack` and `./nol` use them.
 
 ### It fills step by step
 
-`./deploy` makes the vault at the end of step 0, once you confirmed the disks. Then, at each step:
+`./nol` makes the vault at the end of step 0, once you confirmed the disks. Then, at each step:
 
 1. **When the step starts,** its passwords are made and written in the vault, before any service gets them. If the step fails, they are there: the next run uses the same ones.
 2. **When it ends,** the keys and files it made are added, and the addresses of its web pages.
@@ -324,32 +388,32 @@ So an entry appears when its service does. You can find what each step brings in
 
 ### Use the vault during a run
 
-You can open the vault in KeePassXC as soon as step 0 is done, and leave it open. `./deploy` reads it again before each change, and replaces the file at once: your own entries stay, with their attached files.
+You can open the vault in KeePassXC as soon as step 0 is done, and leave it open. `./nol` reads it again before each change, and replaces the file at once: your own entries stay, with their attached files.
 
 - **When a step adds something,** KeePassXC sees that the file changed and loads it again: the new entries appear. This is its default setting, *Automatically reload the database when modified externally*. If it asks whether to load the changes, or to merge them with yours, accept.
 - **Save your own changes at once.** KeePassXC does so by default, after each one.
-- **If you change the password of the vault,** `./deploy` asks for the new one in the terminal, at the next step that starts or ends, and waits:
+- **If you change the password of the vault,** `./nol` asks for the new one in the terminal, at the next step that starts or ends, and waits:
 
   ```
   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
    ❓ THE PASSWORD OF THE VAULT CHANGED
 
    Type the one you chose for vault.kdbx.
-   deploy forgets it at the end of this run.
+   nol forgets it at the end of this run.
   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
    Password of the vault >
   ```
 
-  Nothing shows while you type. After three wrong passwords, or without a terminal, `./deploy` stops. Run it again: it continues, with the same passwords for the lab.
+  Nothing shows while you type. After three wrong passwords, or without a terminal, `./nol` stops. Run it again: it continues, with the same passwords for the lab.
 
 ## Where your data goes
 
-One clone of this repository is one lab. `./deploy` puts everything it makes in `deploy_data`, ignored by Git:
+One clone of this repository is one lab. `./nol` puts everything it makes in `deploy_data`, ignored by Git:
 
 | Folder | What | Keep it? |
 |---|---|---|
 | `lab` | The data directory: the vault, the keys, what OpenTofu knows of the virtual machines, the list of the installed steps with the versions they keep (`steps.json`), and the `logs` of your runs | **As long as the lab exists** |
-| `tools` | Ansible and OpenTofu | No: `./deploy` installs them again |
+| `tools` | Ansible and OpenTofu | No: `./nol deploy` installs them again |
 
 For a second lab host, use a second clone.
 

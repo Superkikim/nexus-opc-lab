@@ -8,10 +8,10 @@ terraform {
     }
   }
 
-  # The state goes into the data directory: deploy gives its path.
+  # The state goes into the data directory: nol gives its path.
   backend "local" {}
 }
 
-# deploy gives the address of OpenStack and the project's credential, as
+# nol gives the address of OpenStack and the project's credential, as
 # environment variables: it only manages what is in that project.
 provider "openstack" {}

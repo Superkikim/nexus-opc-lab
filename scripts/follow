@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Follow the lab while it starts, once the lab host answers, or while it stops.
+
+Usage: follow start LIMIT
+       follow stop LIMIT [BOOT_ID]
+
+start  waits until the virtual machines run, the web pages answer, then until the
+       alerts that a start raises are gone. What is left of them is shown: a lab can
+       have one from before
+stop   waits until the lab host no longer answers. With BOOT_ID, which tells one start
+       from another, also ends once the lab host has started again
+
+LIMIT is how long one stage may take, in seconds. A line says where it stands when that
+changes, and every minute. Exit status 1: a stage did not end.
+Python 3 standard library only, and what lab.py needs.
+"""
+
+import signal
+import sys
+import time
+
+from lab import SSH_PORT, Lab, reach
+
+PAUSE = 3           # seconds between two looks
+REPEAT = 60         # seconds: the same line is shown again
+# Seconds the same alerts stay before they are not those of the start.
+SETTLED = 120
+# How many times in a row the lab host does not answer, once it is off.
+SILENT = 3
+# How many names a line shows.
+NAMED = 4
+
+
+class Stages:
+    def __init__(self, limit, *stages):
+        """Each stage: what looks at it, and what to do if it never ends."""
+        self.limit, self.stages = limit, stages
+        self.started = time.monotonic()
+
+    def follow(self):
+        for number, stage in enumerate(self.stages, 1):
+            self.wait(number, *stage)
+
+    def wait(self, number, look, stuck):
+        """Look until it is there. look returns whether it is, and where it stands."""
+        begun = shown = time.monotonic()
+        previous = None
+        while True:
+            there, stands = look()
+            now = time.monotonic()
+            if stands != previous or now - shown >= REPEAT:
+                print("    %d s, stage %d/%d: %s" % (now - self.started, number, len(self.stages), stands), flush=True)
+                previous, shown = stands, now
+            if there:
+                return
+            if now - begun >= self.limit:
+                sys.exit("nol: error: %s after %d seconds. %s" % (stands, self.limit, stuck))
+            time.sleep(PAUSE)
+
+
+def some(names):
+    names = sorted(names)
+    return ", ".join(names[:NAMED]) + (" and %d more" % (len(names) - NAMED) if len(names) > NAMED else "")
+
+
+def start(limit):
+    lab = Lab()
+    def machines():
+        running = lab.running_vms()
+        if running is None:
+            return False, "the lab host does not list its virtual machines yet"
+        missing = set(lab.vms) - running
+        return not missing, "%d of %d virtual machines run" % (len(lab.vms) - len(missing), len(lab.vms)) + (
+            ", not %s" % some(missing) if missing else "")
+
+    def pages():
+        wanted = {page["title"] for page in lab.pages()}
+        missing = wanted - lab.answering()
+        return not missing, "%d of %d web pages answer" % (len(wanted) - len(missing), len(wanted)) + (
+            ", not %s" % some(missing) if missing else "")
+
+    same = {"alerts": None, "since": time.monotonic()}
+
+    def alerts():
+        found = lab.alerts()
+        if found != same["alerts"]:
+            same.update(alerts=found, since=time.monotonic())
+        if found is None:
+            return False, "the monitoring does not answer yet"
+        if not found:
+            return True, "no alert"
+        # An alert from before the start would last for ever.
+        return time.monotonic() - same["since"] >= SETTLED, "alerts: %s" % some(found)
+
+    # Only what is installed: the installation may have stopped before the end.
+    stages = []
+    if lab.vms:
+        stages.append((machines, "Look at them in Proxmox VE."))
+    if lab.pages():
+        stages.append((pages, "You can find how the parts of the lab start in docs/power.md."))
+    if lab.watched():
+        stages.append((alerts, "Look at the monitoring virtual machine in Proxmox VE."))
+    Stages(limit, *stages).follow()
+    left = same["alerts"]
+    print("\nThe lab is on, at %s.%s" % (lab.address, " It has alerts: see ./nol status." if left else ""))
+
+
+def stop(limit, boot_id):
+    lab = Lab()
+    total = len(lab.pages())
+    silent = 0
+
+    def host():
+        nonlocal silent
+        if boot_id:
+            now = lab.ssh("cat", "/proc/sys/kernel/random/boot_id")
+            if now and now.strip() != boot_id:
+                return True, "the lab host has started again"
+        # While it stops, it refuses the logins: its pages, on its own address, disappear
+        # with the virtual machine that has each one.
+        open_ = len(lab.reachable())
+        silent = 0 if open_ or reach(lab.address, SSH_PORT) else silent + 1
+        if silent >= SILENT:
+            return True, "the lab host no longer answers"
+        return False, "it stops, %d of %d web pages are still there" % (open_, total) if total else "it stops"
+
+    Stages(limit, (host, "Look at the screen of the lab host: it shows what it waits for.")).follow()
+
+
+def main():
+    # Ctrl-C only stops looking: the lab goes on.
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
+    if len(sys.argv) == 3 and sys.argv[1] == "start":
+        start(int(sys.argv[2]))
+    elif len(sys.argv) in (3, 4) and sys.argv[1] == "stop":
+        stop(int(sys.argv[2]), sys.argv[3] if len(sys.argv) == 4 else "")
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main()

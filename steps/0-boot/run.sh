@@ -13,27 +13,22 @@ boot_stage() {
 waits_for_boot="Waiting for the lab host to start on the USB key"
 boot_menu="choose the USB key in the boot menu of the lab host"
 
-# What tells one start of the installed lab host from another: nothing if it does
-# not answer.
-boot_id() {
+# The start of the installed lab host: see boot_id.
+installed_boot_id() {
     local address="$installed_address"
-    on_lab_host "$lab_ssh" "$ADMIN_USER" cat /proc/sys/kernel/random/boot_id 2>/dev/null || true
+    boot_id
 }
 
 find_key() {
     "$usb_key" find "$lab_ssh" "$ADMIN_USER" "$installed_address" "$usb_keys_dir" 2>/dev/null
 }
 
-# Restart the installed lab host on the lab's USB key, to redeploy it: at once
-# if the key is in it, and you agree. Sets put_key if it is still to put in.
+# Restart the installed lab host on the lab's USB key, to reinstall it: at once
+# if the key is in it. Sets put_key if it is still to put in.
 restart_on_key() {
-    local found device size label
+    local found
     if found="$(find_key)"; then
-        read -r device size label <<<"$found"
-        ask "no choice made." restart "$device" "$size" "$label" "$work_dir/restart"
-        if [ "$(cat "$work_dir/restart")" = yes ]; then
-            restart_lab_host "$device"
-        fi
+        restart_lab_host "${found%% *}"
         return 0
     fi
     put_key=1
@@ -70,7 +65,7 @@ follow_boot() {
             restart_lab_host "${found%% *}"
             announce_wait
         fi
-        now="$(boot_id)"
+        now="$(installed_boot_id)"
         if [ -z "$now" ] || [ "$now" = "$known" ]; then
             continue
         fi
@@ -112,7 +107,7 @@ started_without_key() {
 
 if [ "$state" != booted ]; then
     put_key=""      # set while the key is to put in the installed lab host
-    restarted=""    # set once deploy restarted the lab host on the key
+    restarted=""    # set once nol restarted the lab host on the key
     # Left by a run that was killed.
     rm -f "$booted_file"
     # Create a USB key the first time only, then use the keys already created.
@@ -122,7 +117,7 @@ if [ "$state" != booted ]; then
     fi
     installed_boot=""
     if [ -n "$installed_address" ]; then
-        installed_boot="$(boot_id)"
+        installed_boot="$(installed_boot_id)"
         restart_on_key
     fi
     event ask message "Start the lab host on the USB key, and approve it with the code of your authenticator app."
@@ -145,14 +140,13 @@ wait_for_lab_host "$seed_ssh" "$SEED_USER" "$SSH_TIMEOUT" sudo -n true
 printf 'Checking the lab host...\n'
 "$step_folder/files/lab-host-report" "$approved_file" "$seed_ssh" "$DATA_DIR/lab-host-report.md" "$SSD_GB" "$MIN_SSD_GB" "$MIN_HDDS" "$health_file"
 
-# The last chance to read the report: installing Debian erases the disks.
-ask "not confirmed." install
 playbook_as "$seed_ssh" "$SEED_USER" confirm.yml
 # An address: a lab was installed.
 previous_lab=""
 if [ -f "$address_file" ]; then
     previous_lab=previous-lab
 fi
+# The last chance to read the report: installing Debian erases the disks.
 # shellcheck disable=SC2086 # no argument if it is empty
 ask "not confirmed." disks "$survey_file" "$confirmed_file" $previous_lab
 # If the lab host was on the USB key from the start, nothing showed it before.

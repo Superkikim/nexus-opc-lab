@@ -27,7 +27,7 @@ kolla_collections:
 
 ceph_openstack_user: openstack
 
-# How to reach OpenStack from this computer, in the folder deploy gives.
+# How to reach OpenStack from this computer, in the folder nol gives.
 openstack_ca: "{{ openstack_dir }}/ca.pem"
 openstack_clouds: "{{ openstack_dir }}/clouds.yaml"
 

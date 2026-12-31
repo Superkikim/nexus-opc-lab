@@ -36,7 +36,7 @@ locals {
     }
   }
 
-  # OpenStack, monitoring and single sign-on, with the names deploy gives. null: what the others
+  # OpenStack, monitoring and single sign-on, with the names nol gives. null: what the others
   # leave. The controller has a second network card, for OpenStack's instances.
   others = {
     (var.controller_vm) = { group = "openstack", number = 11, cards = 2, cores = 4, memory = local.memory.controller, disk = null, hdd = null, ssd = null, ssd_disks = [] }
@@ -170,7 +170,7 @@ resource "proxmox_virtual_environment_vm" "vm" {
 
   lifecycle {
     # Never erase a virtual machine by accident. To rebuild one, except Ceph's,
-    # remove it in Proxmox VE, then run deploy.
+    # remove it in Proxmox VE, then run ./nol deploy.
     prevent_destroy = true
 
     # Disks are only created: the whole disks, added later, must stay. So must the

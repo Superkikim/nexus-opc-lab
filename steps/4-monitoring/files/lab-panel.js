@@ -239,7 +239,7 @@ function soonLayer(key, titles) {
   return { state: UNUSED, sub: NOT_YET, body, kind: 'soon' };
 }
 
-// The virtual machines ./deploy did not create are not drawn here: their number, and
+// The virtual machines ./nol deploy did not create are not drawn here: their number, and
 // where to see them.
 function otherVms() {
   const count = new Set(all('pve_cpus').map((s) => s.l.name).filter((name) => !(name in CONFIG.vms))).size;

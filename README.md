@@ -2,7 +2,7 @@
 
 **Nexus Open Private Cloud lab**: build a private cloud on a single computer, with open source software only, and learn how it works.
 
-A private cloud gives people computers, networks and disks on request, as a public cloud does, but on hardware you own. One command, `./deploy`, installs all of it on an empty computer, up to Kubernetes, which runs your applications.
+A private cloud gives people computers, networks and disks on request, as a public cloud does, but on hardware you own. One command, `./nol deploy`, installs all of it on an empty computer, up to Kubernetes, which runs your applications.
 
 ![Architecture](docs/architecture.svg)
 
@@ -37,13 +37,13 @@ In reading order. You need no knowledge of the software to begin.
 | 2 | [Architecture](docs/architecture.md) | What did I install? |
 | 3 | [Decisions](docs/decisions.md) | Why is it built this way? |
 | 4 | [The installation steps](#the-steps) | What does each step do, and how do I check it? |
-| 5 | [Workflow](docs/workflow.md) | How do I run it again, update it, or find out why it stopped? |
+| 5 | [Workflow](docs/workflow.md) | What are its commands, and how do I update it or find out why it stopped? |
 | 6 | [Power off and on](docs/power.md) | How do I turn it off, and what happens then? |
 | 7 | [Security](docs/security.md) | How is it protected, and what are its limits? |
 
 ### The steps
 
-`./deploy` installs the lab in eight steps. Each one has its page:
+`./nol deploy` installs the lab in eight steps. Each one has its page:
 
 | Step | | What happens | Details |
 |---|:-:|---|---|
@@ -60,24 +60,24 @@ In reading order. You need no knowledge of the software to begin.
 
 ### How the repository is organised
 
-`./deploy` installs the lab step by step, and the repository follows the same cut:
+`./nol deploy` installs the lab step by step, and the repository follows the same cut:
 
 ```
-deploy       the command: it runs the steps, in order
+nol          the command: it installs the lab, turns it off and on
 steps/       one folder for each step
 common/      what several steps use
-scripts/     the programs that deploy runs on your computer, and its functions (scripts/lib)
+scripts/     the programs that nol runs on your computer, and its functions (scripts/lib)
 docs/        the pages that are not about one step
 tests/       the checks that need no lab
 ```
 
-The folder of a step is named after its number and its subject, such as `steps/5-ceph`: `./deploy` finds the steps by these names, and runs them in this order. It holds what belongs to this step:
+The folder of a step is named after its number and its subject, such as `steps/5-ceph`: `./nol` finds the steps by these names, and runs them in this order. It holds what belongs to this step:
 
 | In the folder of a step | What it is |
 |---|---|
 | `README.md` | Its page of this documentation |
 | `step.yml` | What it brings: its title, its passwords, files and web pages, and the versions that an installed lab keeps |
-| `run.sh` | What `./deploy` does during this step |
+| `run.sh` | What `./nol deploy` does during this step |
 | `vars.yml` | Its versions and settings |
 | `*.yml` (the other ones) | Its *playbooks*: the lists of tasks that Ansible, the tool that configures the servers, runs |
 | `templates`, `files`, `tasks`, `opentofu`, `filter_plugins` | What its playbooks use, when it has some. [OpenTofu](https://opentofu.org) is the tool that creates the virtual machines |

@@ -6,7 +6,7 @@ Usage: run [NAME...]
 Runs every check, or only those named. One line per check, then what failed.
 Exit status 1 if one fails. See tests/README.md.
 
-Needs deploy's tools, in $LAB_TOOLS or deploy_data/tools.
+Needs nol's tools, in $LAB_TOOLS or deploy_data/tools.
 """
 
 import ast
@@ -29,6 +29,8 @@ sys.dont_write_bytecode = True
 import lib  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+import commands  # noqa: E402
+import lab  # noqa: E402
 import lablog  # noqa: E402
 
 lib.use_venv()
@@ -397,6 +399,58 @@ def declaration(where, declared, pages, passwords):
 
 
 @check
+def nol(tree):
+    """The commands of nol are the same everywhere: what a text tells to type exists,
+    and docs/workflow.md says of each command and option what the help says. What the
+    menu reads without YAML's library is right, and what it waits for is long enough."""
+    names, options = commands.COMMANDS, commands.OPTIONS
+    for path in tree.files:
+        # The tests hold what must be refused, too.
+        if path in (ROOT / "tests" / "run", ROOT / "tests" / "scenarios.json") or b"\0" in path.read_bytes():
+            continue
+        for number, line in enumerate(path.read_text(errors="replace").split("\n"), 1):
+            where = "%s:%d" % (tree.relative(path), number)
+            if re.search(r"\./deploy\b(?!_data)", line):
+                yield "%s: ./deploy does not exist" % where
+            for match in re.finditer(r"\./nol ([a-z]+)((?: \[?--[a-z-]+)*)", line):
+                # "./nol says when it is time" is a sentence, unless the command is alone.
+                if match[1] not in names:
+                    if re.search(r"[`\"]\./nol %s[`\" ]" % match[1], line) or line.strip() == match[0]:
+                        yield "%s: no command %s" % (where, match[1])
+                    continue
+                for option in re.findall(r"--[a-z-]+", match[2]):
+                    if option not in names[match[1]].get("options", []) and option != "--help":
+                        yield "%s: %s has no option %s" % (where, match[1], option)
+    rows = [[cell.strip() for cell in line.strip("|").split(" | ")] for line in (tree.root / "docs" / "workflow.md").read_text().split("\n")
+            if line.startswith("| `")]
+    described = {row[0]: row[-1].rstrip(" |") for row in rows}
+    for text, says in [("`./nol %s`" % name, command["help"]) for name, command in names.items()] + [
+            ("`%s`" % commands.shown(name), option["help"]) for name, option in options.items()]:
+        if described.get(text) != says:
+            yield "docs/workflow.md says of %s: %s, not: %s" % (text, described.get(text), says)
+    for name, command in names.items():
+        for option in command.get("options", []):
+            if option not in options:
+                yield "commands.json: %s has an option that is not described, %s" % (name, option)
+
+    for folder in lab.step_folders().values():
+        step = tree.parsed[folder / "step.yml"]
+        if lab.scalar(folder / "step.yml", "name") != step["name"]:
+            yield "%s: the menu reads another name" % tree.relative(folder / "step.yml")
+        if any(version not in lab.scalar(folder / "step.yml", "versions") for version in step.get("versions") or []):
+            yield "%s: status does not read its versions: write them on one line" % tree.relative(folder / "step.yml")
+    monitoring = lab.Lab.monitoring_folder()[1] / "vars.yml"
+    if lab.scalar(monitoring, "prometheus_port") != str(tree.parsed[monitoring]["prometheus_port"]):
+        yield "%s: status reads another port of Prometheus" % tree.relative(monitoring)
+
+    settings = dict(re.findall(r"(?m)^readonly (\w+)=(\w+)$", (tree.root / "scripts" / "lib" / "settings.sh").read_text()))
+    order = tree.parsed[tree.root / "common" / "vars.yml"]["power_order"]
+    for setting, what in (("STOP_TIMEOUT", "stop"), ("START_TIMEOUT", "settle")):
+        if int(settings[setting]) <= sum(group[what] for group in order):
+            yield "settings.sh: %s is shorter than the waits of power_order" % setting
+
+
+@check
 def privacy(tree):
     """No key, token, e-mail address, home path or address of a real network."""
     for path in tree.files:
@@ -519,7 +573,7 @@ def updates(tree):
 
 @check
 def simulate(tree):
-    """The real deploy, from start to end, without a lab: see tests/simulate."""
+    """The real nol, from start to end, without a lab: see tests/simulate."""
     program = tree.root / "tests" / "simulate"
     done = subprocess.run([sys.executable, str(program)], capture_output=True, text=True)
     if done.returncode != 0:

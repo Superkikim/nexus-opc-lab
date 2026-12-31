@@ -28,7 +28,7 @@ BLOCKS = ("block", "rescue", "always")
 
 
 def tools():
-    """The folder of deploy's tools: $LAB_TOOLS, else deploy_data/tools."""
+    """The folder of nol's tools: $LAB_TOOLS, else deploy_data/tools."""
     found = os.environ.get("LAB_TOOLS")
     return Path(found) if found else Path(__file__).resolve().parent.parent / "deploy_data" / "tools"
 
@@ -41,7 +41,7 @@ def use_venv():
     """Run again with the venv's Python, which has Ansible's libraries."""
     python = venv() / "python"
     if not python.exists():
-        sys.exit("No venv in %s: run ./deploy once, or set LAB_TOOLS." % tools())
+        sys.exit("No venv in %s: run ./nol deploy once, or set LAB_TOOLS." % tools())
     if Path(sys.prefix).resolve() != (tools() / "venv").resolve():
         os.execv(str(python), [str(python)] + sys.argv)
 
@@ -297,7 +297,7 @@ def inventory(names):
 
 
 def hosts_of(playbook, extra):
-    """The hosts deploy runs a playbook on: every host, if the fixtures do not say."""
+    """The hosts nol runs a playbook on: every host, if the fixtures do not say."""
     known = extra["playbook_hosts"]
     everything = list(dict.fromkeys(name for names in known.values() for name in names))
     listed = known.get(playbook.name, everything) if playbook else everything

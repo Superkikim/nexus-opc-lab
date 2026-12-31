@@ -155,7 +155,7 @@ resource "openstack_compute_instance_v2" "node" {
   depends_on = [openstack_networking_router_interface_v2.cluster]
 }
 
-# An address of the lab's network for each node: deploy reaches it through the lab host.
+# An address of the lab's network for each node: nol reaches it through the lab host.
 resource "openstack_networking_floatingip_v2" "node" {
   for_each = var.nodes
 

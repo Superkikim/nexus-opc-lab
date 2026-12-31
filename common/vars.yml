@@ -22,7 +22,7 @@ firewall_table: inet lab
 # The network card of the virtual machines, on the internal network.
 vm_interface: eth0
 
-# The virtual machines, as OpenTofu created them: vms_file, given by deploy.
+# The virtual machines, as OpenTofu created them: vms_file, given by nol.
 vms: "{{ lookup('file', vms_file) | from_json }}"
 
 # Ceph's virtual machines have the HDDs, in the order of their addresses: by
@@ -92,7 +92,7 @@ keystone_lan_port: 7144
 kubernetes_lan_port: 7145
 
 # Where browsers find the pages, on the lab host (lab_host_address, given by
-# deploy).
+# nol).
 grafana_url: "https://{{ lab_host_address }}:{{ grafana_lan_port }}"
 horizon_url: "https://{{ lab_host_address }}:{{ horizon_lan_port }}"
 keystone_url: "https://{{ lab_host_address }}:{{ keystone_lan_port }}"
@@ -119,13 +119,13 @@ sso_issuer: "{{ sso_url }}/realms/{{ sso_realm }}"
 sso_internal_url: "https://{{ vms[identity_vm].address }}{{ '' if sso_port == 443 else ':' ~ sso_port }}"
 sso_internal_issuer: "{{ sso_internal_url }}/realms/{{ sso_realm }}"
 
-# The lab host's address of the cluster's front door, once it exists: deploy gives
+# The lab host's address of the cluster's front door, once it exists: nol gives
 # the file that holds it.
 kubernetes_gateway: "{{ lookup('file', kubernetes_gateway_file, errors='ignore') | default('', true) }}"
 
 # The web pages of the lab, for people. The local network reaches each one on the
 # lab host's own address, on its own port: the lab host passes the connection on.
-# Nothing is added on the computer that runs deploy. See docs/security.md.
+# Nothing is added on the computer that runs nol. See docs/security.md.
 #   address, port  where the page is, on the internal network: none for a page
 #                  of the lab host itself
 #   lan_port       its port on the lab host. 7140 to 7149 are not assigned by
@@ -242,10 +242,10 @@ apt_cache_time: 86400
 restart_limit: 600
 
 # The longest one download may take, in seconds. How often one is tried again:
-# see deploy.
+# see nol.
 download_limit: 1800
 
-# A task that downloads is tried this many more times: deploy passes
+# A task that downloads is tried this many more times: nol passes
 # download_tries, as text.
 download_retries: "{{ (download_tries | int) - 1 }}"
 

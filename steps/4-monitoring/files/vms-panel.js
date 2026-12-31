@@ -1,4 +1,4 @@
-// Every virtual machine of the lab host, in detail: those ./deploy creates, then
+// Every virtual machine of the lab host, in detail: those ./nol deploy creates, then
 // any other. Written by nexus-opc-lab.
 //
 // lab_vms (filter_plugins/lab_plan.py) puts CONFIG and panel-common.js above
@@ -112,7 +112,7 @@ const html = `<style>${CONFIG.styles}</style>
     <span><b>${names.filter(running).length}</b> of ${names.length} VMs running</span>
     <span><b>${cpus}</b> vCPU given, on ${one('cores') ?? '?'} threads</span>
     <span><b>${size(memory)}</b> of memory given, on ${size(host)}</span></div>
-  ${section('Created by ./deploy', ours)}${section('Other VMs', others)}`;
+  ${section('Created by ./nol deploy', ours)}${section('Other VMs', others)}`;
 root.className = `vms ${context.grafana.theme.isDark ? 'dark' : 'light'}`;
 if (root.drawn !== html) { root.drawn = html; root.innerHTML = `${html}<div class="tip" hidden></div>`; }
 // Under the pointer: the time and the value at that place of a curve.

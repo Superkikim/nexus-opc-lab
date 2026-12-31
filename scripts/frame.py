@@ -1,4 +1,4 @@
-"""How deploy shows a question on the terminal, so that it is seen.
+"""How nol shows a question on the terminal, so that it is seen.
 
 Python 3 standard library only.
 """
@@ -7,13 +7,18 @@ import os
 import sys
 
 WIDTH = 72
-BOLD, RED, CYAN = "1", "31", "36"
+BOLD, DIM, REVERSED, RED, GREEN, YELLOW, CYAN = "1", "2", "7", "31", "32", "33", "36"
 
 
-def style(text, *codes):
-    if not sys.stdin.isatty() or os.environ.get("NO_COLOR"):
+def style(text, *codes, stream=sys.stdin):
+    if not codes or not stream.isatty() or os.environ.get("NO_COLOR"):
         return text
     return "\033[%sm%s\033[0m" % (";".join(codes), text)
+
+
+def output_style(text, *codes):
+    """The same, for what is only shown: it can go to a file."""
+    return style(text, *codes, stream=sys.stdout)
 
 
 def frame(color, title, lines):

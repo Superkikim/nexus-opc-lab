@@ -12,7 +12,7 @@ A private cloud gives people computers, networks and disks on request, on hardwa
 
 | Word | What it is |
 |---|---|
-| **Your computer** | The one where you run `./deploy`, the command that installs the lab |
+| **Your computer** | The one where you run `./nol`, the command that installs and drives the lab |
 | **Lab host** | The physical computer that becomes the lab |
 | **Virtual machine** | A computer made by software, inside the lab host. It has its own system, and a share of the processor, memory and disks |
 | **Instance** | A virtual machine too, but one that the cloud makes on request |
@@ -72,7 +72,7 @@ The lab host is dedicated to the lab. You can find its requirements in the [“T
 |---|---|
 | Processor | The virtual machines share its cores |
 | Memory | Each virtual machine has its own part. `compute`, which runs the instances, takes what is left |
-| SSDs | Two of them hold the system and the fast parts of the storage. Ceph can use additional ones: `./deploy` asks you |
+| SSDs | Two of them hold the system and the fast parts of the storage. Ceph can use additional ones: `./nol` asks you |
 | Hard disks (HDDs) | They hold the data of Ceph. Each one makes a Ceph node, with 4 GB of memory, or 6 if it also has an SSD disk. You can find how many are used in the [“How many HDDs” section](#how-many-hdds) |
 | Network card | One is used |
 
@@ -111,13 +111,13 @@ The size of partition 2 follows the number of HDDs: each one adds its node's sys
 
 Each HDD needs room on the mirrored SSDs, for the system disk of its Ceph node and for its journal. So the size of the system SSDs limits the number of HDDs: six with SSDs of 500 GB, more with larger ones.
 
-With more HDDs than that, `./deploy` uses the biggest, then the least worn, and says which ones it leaves. It does not erase them, and the lab ignores them.
+With more HDDs than that, `./nol` uses the biggest, then the least worn, and says which ones it leaves. It does not erase them, and the lab ignores them.
 
 ### Which SSDs
 
 Only SSDs of 500 GB or more count. The lab takes two of them as system SSDs: NVMe first, then the smallest. A mirror is as large as its smaller disk, so the larger ones stay free for Ceph.
 
-The others are additional SSDs. `./deploy` offers them for the `fast` class: one per Ceph node that has no SSD disk yet, so at most the number of HDDs minus two. Each one needs about 2 GB more memory.
+The others are additional SSDs. `./nol` offers them for the `fast` class: one per Ceph node that has no SSD disk yet, so at most the number of HDDs minus two. Each one needs about 2 GB more memory.
 
 - **Accepted,** an SSD is erased, and given whole to a Ceph node, as an HDD is: it is not partitioned.
 - **Declined,** it is not touched, and the lab ignores it.

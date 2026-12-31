@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""Turn a computer on through the network: send its network card a magic packet, the
+message it listens for while the rest is off (Wake on LAN).
+
+Usage: magic-packet MAC ADDRESS
+
+MAC is the address of the network card, and ADDRESS the one the computer has once it
+is on: the packet leaves through the network that leads there. It is a broadcast, which
+does not cross a router. Python 3 standard library only.
+"""
+
+import socket
+import sys
+
+# The port that is used by habit: the card only looks for the content.
+PORT = 9
+
+
+def main():
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    mac, address = sys.argv[1:]
+    packet = b"\xff" * 6 + bytes.fromhex(mac.replace(":", "")) * 16
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as way:
+            # Nothing is sent: it tells which address of this computer leads there.
+            way.connect((address, PORT))
+            own = way.getsockname()[0]
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as out:
+            out.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+            out.bind((own, 0))
+            out.sendto(packet, ("255.255.255.255", PORT))
+    except OSError as error:
+        sys.exit("The magic packet cannot be sent: %s" % error)
+
+
+if __name__ == "__main__":
+    main()

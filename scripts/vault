@@ -14,7 +14,7 @@ made, and the addresses of its web pages.
 
 The vault is DATA_DIR/vault.kdbx. DATA_DIR/secrets.json holds its password, until
 you change it in KeePassXC: this program then asks for it. PASSWORD_FILE keeps it
-as long as deploy runs. All these files are private.
+as long as nol runs. All these files are private.
 
 You may use the vault during a run. It is read again before each change, and
 written at once: what you add stays.
@@ -43,7 +43,7 @@ VAULT = "vault.kdbx"
 # Where the password of the vault is kept, until you change it, and its name there.
 PASSWORD_STORE = "secrets.json"
 VAULT_PASSWORD = "vault_password"
-# The web pages of the lab, and the steps installed, as deploy saves them.
+# The web pages of the lab, and the steps installed, as nol saves them.
 SERVICES = "services.json"
 INSTALLED = "steps.json"
 # The entries of this program carry this property. It leaves the others alone.
@@ -63,7 +63,7 @@ READ_PAUSE = 1
 def die(message):
     """Stop, and tell why in the final report too."""
     record("error", message=message)
-    sys.exit("deploy: error: " + message)
+    sys.exit("nol: error: " + message)
 
 
 def write_private(path, text):
@@ -138,7 +138,7 @@ class Vault:
         kept, or asked."""
         if not self.path.exists():
             die("%s is missing, and with it the passwords of this lab. Restore it, "
-                "or run ./deploy again and choose to redeploy from scratch." % self.path)
+                "or erase the lab and install a new one: ./nol reinstall." % self.path)
         kept = read_json(self.store).get(VAULT_PASSWORD)
         used = self.password_file.read_text() if self.password_file.exists() else None
         for password in filter(None, [used, kept]):
@@ -173,12 +173,12 @@ class Vault:
         during a run. Returns it, with what it opens."""
         if not sys.stdin.isatty():
             die("the password of the vault %s, and there is no terminal to ask for it. "
-                "Run ./deploy again in a terminal." % why)
+                "Run ./nol deploy in a terminal." % why)
         record("ask", message="The password of the vault %s: type %s in the terminal"
                % (why, "the new one" if why == "changed" else "it"))
         question = frame(CYAN, "❓ THE PASSWORD OF THE VAULT %s" % why.upper(),
                          ["Type the one you chose for %s." % self.path.name,
-                          "deploy forgets it at the end of this run."]) + "\n"
+                          "nol forgets it at the end of this run."]) + "\n"
         for _ in range(ASKED):
             password = getpass.getpass(question + prompt(CYAN, "Password of the vault"))
             opened = self.try_password(password)
@@ -186,7 +186,7 @@ class Vault:
                 record("answer", message="Password typed")
                 return password, opened
             question = " Wrong password.\n"
-        die("cannot open the vault: %d wrong passwords. Run ./deploy again to type it." % ASKED)
+        die("cannot open the vault: %d wrong passwords. Run ./nol deploy to type it." % ASKED)
 
 
 def entries(vault):
@@ -308,7 +308,7 @@ if __name__ == "__main__":
     try:
         main()
     except KeyboardInterrupt:
-        # Ends by its signal, so that deploy stops too.
+        # Ends by its signal, so that nol stops too.
         signal.signal(signal.SIGINT, signal.SIG_DFL)
         os.kill(os.getpid(), signal.SIGINT)
     except EOFError:

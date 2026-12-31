@@ -1,7 +1,7 @@
 """Find, in what a failed command says, the services of the Internet that did not
 answer as they should: their name, and how.
 
-Usage, from the scripts of deploy:
+Usage, from the scripts of nol:
     python3 outage.py <TEXT
 
 During a run, each service found is added to its events, for the report and the

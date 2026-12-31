@@ -63,7 +63,7 @@ If Keycloak is down, every service keeps its own account. Their passwords are in
 | Grafana | Its login form, user `opc` |
 | Kubernetes | Its administrator's file, `kubeconfig`. You can find how to use it in the [“The administrator without single sign-on” section of Kubernetes](../7-kubernetes/README.md#the-administrator-without-single-sign-on) |
 | OpenStack | **Keystone Credentials**, user `admin` |
-| Ceph | Its form is off with single sign-on. Turn it back on, then use `opc`: `ssh -F deploy_data/lab/ssh/config ceph1 sudo ceph dashboard sso disable`. The next `./deploy` turns single sign-on on again. |
+| Ceph | Its form is off with single sign-on. Turn it back on, then use `opc`: `ssh -F deploy_data/lab/ssh/config ceph1 sudo ceph dashboard sso disable`. The next `./nol deploy` turns single sign-on on again. |
 | Proxmox VE | Realm **Linux PAM**, user `opc` |
 
 ## How it works
@@ -95,12 +95,12 @@ Keycloak answers each with the addresses it can reach: this is its setting `host
 - **Ceph** needs no direct call: its sign-in goes through your browser only.
 - **Proxmox VE**, which runs on the lab host, accepts one address only, so the lab host passes its own address on to Keycloak.
 
-If you change the lab host's address with `--ip`, run `./deploy`: certificates are made again, and the services follow.
+To change the lab host's address, run `./nol deploy --ip <new address>`: certificates are made again, and the services follow.
 
 ### Good to know
 
 - The password of `labadmin` is set once: once the lab is deployed, change it in Keycloak if you wish, then change it in the vault too.
-- `./deploy` sets the clients again at each run, with their secrets, addresses and *mappers*, which choose what a service learns about a person. What you change in the client of a service of the lab is lost: use a client of your own.
+- `./nol deploy` sets the clients again at each run, with their secrets, addresses and *mappers*, which choose what a service learns about a person. What you change in the client of a service of the lab is lost: use a client of your own.
 - Keycloak gives its metrics, and counts the logins and their failures, on port 9000 of its virtual machine, which only the monitoring can read.
 
 ---

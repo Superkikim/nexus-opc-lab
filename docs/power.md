@@ -1,38 +1,59 @@
 # Power off and on
 
-One button turns the whole lab off, or on. Each part waits for what it needs.
+One command, or one button, turns the whole lab off, or on. Each part waits for what it needs.
 
 ## Turn it off
 
-Press the lab host's power button, **once**. Or, in the Proxmox VE web interface, choose *Shutdown* on the node.
+On your computer:
 
-It takes a few minutes. The lab host turns off by itself. A screen plugged into it shows what is being stopped.
+```sh
+./nol shutdown
+```
+
+It stops everything in order, turns the lab host off, and waits until it no longer answers on the network. It cannot see the power itself: the lab host turns off within seconds after that. It is refused while a deployment runs.
+
+You can also press the lab host's power button, **once**. Or, in the Proxmox VE web interface, choose *Shutdown* on the node. A screen plugged into the lab host shows what is being stopped.
+
+It takes a few minutes.
 
 **Do not hold the button:** that cuts the power, and nothing shuts down properly.
 
 ## Turn it on
 
-Press the power button. Everything starts by itself. Allow about ten minutes before using OpenStack.
-
-### From another computer
-
-A computer on the same network can also do both. `ssh` turns the lab off:
+On your computer:
 
 ```sh
-ssh -F deploy_data/lab/ssh/config <lab host address> sudo systemctl poweroff
+./nol wake
 ```
 
-To turn it on, the lab host needs *Wake on LAN*: its network card stays awake while the rest is off, and starts the computer when it receives a special message, the *magic packet*. Turn this on in its firmware.
+It turns the lab host on through the network, then follows the start until the virtual machines run, the web pages answer and the alerts of the start are gone. You can also press the power button. Either way, everything starts by itself. Allow about ten minutes before using OpenStack.
 
-The message carries the MAC address of the network card, the number that identifies it. Take the card that has the cable, while the lab host is on: `ssh -F deploy_data/lab/ssh/config <lab host address> ip -br link`. For example, with the address `aa:bb:cc:dd:ee:ff`, written without its colons:
+`./nol wake` uses *Wake on LAN*: the network card stays awake while the rest is off, and starts the computer when it receives a special message, the *magic packet*.
+
+- **Turn Wake on LAN on in the lab host's firmware.** You do this once. The installation sets up the Linux side.
+- Your computer must be on the same network as the lab host: the message does not cross a router.
+
+If the lab host stays off, press its power button: `./nol wake` keeps waiting, and follows the start.
+
+## Restart it
 
 ```sh
-python3 -c 'import socket as s; m=bytes.fromhex("aabbccddeeff"); k=s.socket(s.AF_INET, s.SOCK_DGRAM); k.setsockopt(s.SOL_SOCKET, s.SO_BROADCAST, 1); k.sendto(b"\xff"*6 + m*16, ("255.255.255.255", 9))'
+./nol restart
 ```
 
-The lab host answers `ping` after about a minute, and the lab starts as above. The packet is a broadcast: it does not cross a router. To turn the lab on from elsewhere, send it from a computer that stays on, inside the network.
+It stops everything in order, restarts the lab host, and follows the start.
 
-Redeploying from scratch still needs someone at the lab host, to type the code on its screen. The lab host can restart on the USB key by itself. You can find how in the [“Run it again” section of Workflow](workflow.md#run-it-again).
+## See how it is
+
+```sh
+./nol status
+```
+
+It shows whether the lab is on, its installed steps, its versions and its alerts.
+
+## Reinstall it
+
+To [reinstall the lab](workflow.md#reinstall-the-lab), someone has to be at the lab host, to type the code on its screen.
 
 ## The order
 
@@ -67,7 +88,7 @@ The waits of OpenStack's containers are `openstack_start`, in [`steps/6-openstac
 
 ## How the signal travels
 
-1. **The button** asks Debian, on the lab host, to shut down.
+1. **`./nol shutdown`, or the button,** asks Debian, on the lab host, to shut down.
 2. **Proxmox VE** asks the virtual machines to shut down, group by group, and waits for each group.
 3. **`compute`** first shuts down the instances, and waits for them.
 4. **In each virtual machine**, systemd, which manages the services of Linux, stops the containers: OpenStack's, in the reverse order of its start, Ceph's, or those of monitoring and Keycloak.

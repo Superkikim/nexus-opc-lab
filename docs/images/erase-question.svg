@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="636" height="279" viewBox="0 0 636 279" role="img" aria-label="The question before the disks are erased">
-<rect width="636" height="279" rx="8" fill="#161b22"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="636" height="317" viewBox="0 0 636 317" role="img" aria-label="The question before the disks are erased">
+<rect width="636" height="317" rx="8" fill="#161b22"/>
 <g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" font-size="14" fill="#d7dde5" xml:space="preserve">
 <text x="16.0" y="30" fill="#ff6b6b" font-weight="bold" textLength="604.8" lengthAdjust="spacingAndGlyphs">━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</text>
 <text x="24.4" y="49" fill="#ff6b6b" font-weight="bold">⚠️</text>
@@ -29,11 +29,12 @@
 <text x="200.8" y="182" textLength="126.0" lengthAdjust="spacingAndGlyphs">Example HDD 4TB</text>
 <text x="478.0" y="182" textLength="92.4" lengthAdjust="spacingAndGlyphs">EXAMPLE0007</text>
 <text x="24.4" y="220" textLength="193.2" lengthAdjust="spacingAndGlyphs">Left untouched: nvme2n1</text>
-<text x="16.0" y="239" fill="#ff6b6b" font-weight="bold" textLength="604.8" lengthAdjust="spacingAndGlyphs">━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</text>
-<text x="24.4" y="258" textLength="33.6" lengthAdjust="spacingAndGlyphs">Type</text>
-<text x="66.4" y="258" fill="#ff6b6b" font-weight="bold" textLength="42.0" lengthAdjust="spacingAndGlyphs">ERASE</text>
-<text x="116.8" y="258" textLength="92.4" lengthAdjust="spacingAndGlyphs">to continue</text>
-<text x="217.6" y="258" fill="#ff6b6b" font-weight="bold" textLength="8.4" lengthAdjust="spacingAndGlyphs">&gt;</text>
-<text x="234.4" y="258" textLength="42.0" lengthAdjust="spacingAndGlyphs">ERASE</text>
+<text x="24.4" y="258" textLength="394.8" lengthAdjust="spacingAndGlyphs">Read the report of the lab host above first.</text>
+<text x="16.0" y="277" fill="#ff6b6b" font-weight="bold" textLength="604.8" lengthAdjust="spacingAndGlyphs">━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</text>
+<text x="24.4" y="296" textLength="33.6" lengthAdjust="spacingAndGlyphs">Type</text>
+<text x="66.4" y="296" fill="#ff6b6b" font-weight="bold" textLength="42.0" lengthAdjust="spacingAndGlyphs">ERASE</text>
+<text x="116.8" y="296" textLength="92.4" lengthAdjust="spacingAndGlyphs">to continue</text>
+<text x="217.6" y="296" fill="#ff6b6b" font-weight="bold" textLength="8.4" lengthAdjust="spacingAndGlyphs">&gt;</text>
+<text x="234.4" y="296" textLength="42.0" lengthAdjust="spacingAndGlyphs">ERASE</text>
 </g>
 </svg>

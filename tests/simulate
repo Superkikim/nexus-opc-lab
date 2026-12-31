@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Run the real deploy without a lab, through the scenarios of scenarios.json.
+"""Run the real nol without a lab, through the scenarios of scenarios.json.
 
 Usage: simulate [-v] [WORD...]
 
-deploy runs in a temporary copy of the repository, on a pseudo-terminal which
+nol runs in a temporary copy of the repository, on a pseudo-terminal which
 answers its questions. Ansible, OpenTofu, ssh, nexus-seed and the browser are
 stubs: see stubs/sim.py. WORD runs only the scenarios whose name has it. -v shows what
-deploy says.
+nol says.
 """
 
 import json
@@ -27,19 +27,22 @@ import lib  # noqa: E402
 
 lib.use_venv()
 TESTS = Path(__file__).resolve().parent
-# Also pykeepass opens the vaults as the simulated deploy does: see stubs/argon2.py.
+# Also pykeepass opens the vaults as the simulated nol does: see stubs/argon2.py.
 sys.path.insert(0, str(TESTS / "stubs"))
 import testvault  # noqa: E402
 
 # How the name of the folder of a run ends.
 RESULTS = ("_SUCCESS", "_FAILED", "_INTERRUPTED")
-# The questions asked before the page that follows the run opens in the browser.
-FIRST = ("continue", "reinstall", "new key", "restart", "Ctrl-C")
-# Seconds one run of deploy may take.
+# The commands that install, and have a run of their own in the logs.
+INSTALL = ("deploy", "reinstall")
+# The choices in the menu, before the page that follows the run opens in the browser. They
+# are not questions of the run.
+MENU = "menu: "
+# Seconds one run of nol may take.
 LIMIT = 120
 # Seconds for the live page to catch up with a run that waits.
 CATCH_UP = 2.5
-# The programs deploy must not reach for, or only as a stub.
+# The programs nol must not reach for, or only as a stub.
 STUBS = ["ssh", "ssh-keygen", "ping", "mktemp", "open", "xdg-open", "osascript", "browser", "curl", "scp", "pip", "ansible"]
 
 
@@ -65,7 +68,7 @@ def prepare(sim):
     tools = repo / "deploy_data" / "tools"
     script(tools / "venv" / "bin" / "python", 'exec "%s" "$@"' % python)
     script(tools / "venv" / "bin" / "ansible-playbook", stub % "ansible-playbook")
-    # What deploy takes as installed, so that nothing is downloaded.
+    # What nol takes as installed, so that nothing is downloaded.
     requirements = next(p for p in tree.files if p.name == "requirements.txt" and "ansible-core" in p.read_text())
     shutil.copy(requirements, tools / "venv" / "requirements.txt")
     version = re.search(r"^version=(\S+)", (repo / "scripts" / "get-opentofu").read_text(), re.M)[1]
@@ -79,12 +82,16 @@ def prepare(sim):
     return repo
 
 
-def deploy(sim, repo, run, answers):
-    """Run deploy on a pseudo-terminal. Returns its status, what it said, and its
+def command_of(run):
+    return run.get("command", ["deploy"])
+
+
+def play(sim, repo, run, answers):
+    """Run nol on a pseudo-terminal. Returns its status, what it said, and its
     process group."""
     env = {"SIM": str(sim), "HOME": str(sim / "home"), "PATH": "%s:/usr/bin:/bin:/usr/sbin:/sbin" % (sim / "bin"),
            "PYTHONPATH": str(TESTS / "stubs"), "PYTHONDONTWRITEBYTECODE": "1", "NO_COLOR": "1", "LANG": "en_US.UTF-8",
-           "BROWSER": str(sim / "bin" / "browser") + " %s", "TERM": "dumb"}
+           "BROWSER": str(sim / "bin" / "browser") + " %s", "TERM": "xterm" if run.get("command") == [] else "dumb"}
     (sim / "plan.json").write_text(json.dumps(run))
     other_versions(repo, run.get("version", {}))
     for name in ("interrupt-now", "kill-now", "peek.js"):
@@ -95,9 +102,11 @@ def deploy(sim, repo, run, answers):
     if pid == 0:
         try:
             os.chdir(repo)
+            # A shell makes what it starts in the background ignore Ctrl-C.
+            signal.signal(signal.SIGINT, signal.SIG_DFL)
             if not run.get("terminal", True):
                 os.dup2(os.open(os.devnull, os.O_RDONLY), 0)
-            os.execve("/bin/bash", ["bash", "./deploy"], env)
+            os.execve("/bin/bash", ["bash", "./nol", *command_of(run)], env)
         finally:
             os._exit(127)
     output, asked, interrupted, killed, early = b"", 0, False, False, None
@@ -127,7 +136,7 @@ def deploy(sim, repo, run, answers):
                     shutil.copy(repo / "deploy_data" / "lab" / "logs" / "live.js", sim / "peek.js")
                 # The browser would take the keyboard away from this question.
                 record = sim / "record.jsonl"
-                if name in FIRST and record.exists() and '"browser"' in record.read_text():
+                if name.startswith(MENU) and record.exists() and '"browser"' in record.read_text():
                     early = name
                 os.write(terminal, (answer + "\n").encode())
         if not interrupted and (sim / "interrupt-now").exists():
@@ -135,7 +144,7 @@ def deploy(sim, repo, run, answers):
             os.killpg(pid, signal.SIGINT)
         if not killed and (sim / "kill-now").exists():
             killed = True
-            os.kill(pid, signal.SIGKILL)    # deploy only: its programs live on
+            os.kill(pid, signal.SIGKILL)    # nol only: its programs live on
         done, code = os.waitpid(pid, os.WNOHANG)
         if done:
             status = os.waitstatus_to_exitcode(code)
@@ -191,18 +200,18 @@ def leftovers(group, sim):
 
 def check_events(events, run):
     """What is wrong in the events: each step is done before the next one starts,
-    and each question is answered, unless it stopped deploy."""
+    and each question is answered, unless it stopped nol."""
     started = [event["number"] for event in events if event["kind"] == "step"]
     done = [event["number"] for event in events if event["kind"] == "done"]
     if done != (started if run["result"] == "SUCCESS" else started[:-1]):
         yield "the steps %s started, and %s are done" % (started, done)
     talk = [event["kind"] for event in events if event["kind"] in ("ask", "answer")]
     # A wrong password is not an answer: the same question goes on.
-    given = [name for name in run["answers"] if name != "wrong password"]
+    given = [name for name in run["answers"] if name != "wrong password" and not name.startswith(MENU)]
     unanswered = run["result"] == "FAILED" and talk[-1:] == ["ask"]
     if unanswered:
         talk.pop()
-    if talk != ["ask", "answer"] * (len(talk) // 2) or len(talk) < 2 * len(given) or unanswered != (given[-1:] != run["answers"][-1:]):
+    if talk != ["ask", "answer"] * (len(talk) // 2) or len(talk) < 2 * len(given) or unanswered != (run["answers"][-1:] == ["wrong password"]):
         yield "the questions and answers are %s, for %s" % (talk, run["answers"])
     stages = [event["title"] for event in events if event["kind"] == "wait"]
     if stages != run.get("stages", stages):
@@ -256,7 +265,7 @@ def check_vault(sim, data, run, lab, folder):
     if testvault.is_changed(sim) and "vault password" in run["answers"] and kept:
         yield "secrets.json still has %s" % sorted(kept)
     passwords = {name: entry.password for name, entry in entries.items() if entry.password}
-    new = any(name in run["answers"] for name in ("reinstall", "new key"))
+    new = run.get("new_lab", command_of(run)[:1] == ["reinstall"])
     for name, value in lab.get("passwords", {}).items():
         if (passwords.get(name) == value) == new:
             yield "the password %s is %s" % (name, "the one of the lab before" if new else "not the same as in the run before")
@@ -353,7 +362,7 @@ def check_peek(sim, run):
 
 
 def check_killed(sim, repo, run, data, status, group, kept_lab):
-    """What is wrong after deploy was killed: the page's program ends with it.
+    """What is wrong after nol was killed: the page's program ends with it.
     kept_lab is what the runs before left."""
     found = records(sim)
     yield from check_steps([item for item in found if item["kind"] == "playbook"], data, kept_lab)
@@ -361,14 +370,55 @@ def check_killed(sim, repo, run, data, status, group, kept_lab):
         yield "exit status %s, not %s" % (status, run["status"])
     left = leftovers(group, sim)
     if any("--live" in command for command in left):
-        yield "the program of the live page outlives deploy"
+        yield "the program of the live page outlives nol"
     state = state_of(repo / "deploy_data" / "lab" / "logs" / "live.js")
     if state["result"] is not None:
-        yield "live.js ends with %s, when deploy said nothing" % state["result"]
-    # Killed, deploy could not remove its temporary folder.
+        yield "live.js ends with %s, when nol said nothing" % state["result"]
+    # Killed, nol could not remove its temporary folder.
     for item in found:
         if item["kind"] == "mktemp":
             shutil.rmtree(item["path"], ignore_errors=True)
+
+
+def check_left(sim, repo, run, found, output, group):
+    """What is wrong in what any command says and leaves."""
+    if run.get("says", "") not in output:
+        yield "nol did not say: %s" % run["says"]
+    for item in found:
+        if item["kind"] == "unexpected":
+            yield "it ran %s" % item["name"]
+    for left in leftovers(group, sim):
+        yield "a process is left: %s" % left
+    for item in found:
+        if item["kind"] == "mktemp" and os.path.exists(item["path"]):
+            yield "%s is left" % item["path"]
+            shutil.rmtree(item["path"], ignore_errors=True)
+    if (repo / "deploy_data" / "lab" / "running").exists():
+        yield "the lock is left"
+    # What was tried in another terminal meanwhile.
+    if "meanwhile" in run:
+        tried = [item for item in found if item["kind"] == "meanwhile"]
+        if len(tried) != 1 or tried[0]["status"] == 0 or run["meanwhile"]["says"] not in tried[0]["said"]:
+            yield "meanwhile, another command had: %s" % tried
+
+
+def check_other(sim, repo, run, data, status, output, group, kept_lab):
+    """What is wrong after a command that installs nothing, or one refused at once."""
+    found = records(sim)
+    if status != run["status"]:
+        yield "exit status %s, not %s" % (status, run["status"])
+    yield from check_left(sim, repo, run, found, output, group)
+    if any(item["kind"] == "playbook" for item in found):
+        yield "it ran a playbook"
+    power = [item["action"] for item in found if item["kind"] == "power"]
+    if power != run.get("power", []):
+        yield "the lab host was asked %s, not %s" % (power, run.get("power", []))
+    opened = [item["arguments"][-1].rsplit("/", 1)[-1] for item in found if item["kind"] == "browser"]
+    if opened != run.get("browser", []):
+        yield "the browser opened %s, not %s" % (opened, run.get("browser", []))
+    logs = repo / "deploy_data" / "lab" / "logs"
+    if logs.is_dir() and any((folder / "events.jsonl").is_file() and not folder.name.endswith(RESULTS) for folder in logs.iterdir() if not folder.is_symlink()):
+        yield "it left the folder of a run"
 
 
 def check(sim, repo, run, data, status, output, group, kept_lab):
@@ -384,15 +434,7 @@ def check(sim, repo, run, data, status, output, group, kept_lab):
     if played != expected:
         yield "playbooks run:\n  %s\nnot:\n  %s" % (" ".join(played), " ".join(expected))
     yield from check_steps(playbooks, data, kept_lab)
-    for item in found:
-        if item["kind"] == "unexpected":
-            yield "it ran %s" % item["name"]
-    for left in leftovers(group, sim):
-        yield "a process is left: %s" % left
-    for item in found:
-        if item["kind"] == "mktemp" and os.path.exists(item["path"]):
-            yield "%s is left" % item["path"]
-            shutil.rmtree(item["path"], ignore_errors=True)
+    yield from check_left(sim, repo, run, found, output, group)
 
     lab = repo / "deploy_data" / "lab"
     logs = lab / "logs"
@@ -402,8 +444,6 @@ def check(sim, repo, run, data, status, output, group, kept_lab):
         yield "the page says of the Internet: %s, not %s, or the report does not" % (lines, run.get("outage"))
     yield from check_peek(sim, run)
     # The steps installed: all of them after a success.
-    if run.get("says", "") not in output:
-        yield "deploy did not say: %s" % run["says"]
     numbers = sorted(int(path.name.split("-")[0]) for path in (repo / "steps").iterdir())
     done = [number for number in numbers if number <= run.get("done", numbers[-1])]
     path = lab / "steps.json"
@@ -411,7 +451,8 @@ def check(sim, repo, run, data, status, output, group, kept_lab):
     if kept != done:
         yield "steps.json has the steps %s, not %s" % (kept, done)
     kept_lab["done"] = max(done, default=-1)
-    yield from check_live(sim, logs, run, found, done, "install" in run["answers"])
+    shown = [number for number in done if number <= run.get("shown", done[-1])]
+    yield from check_live(sim, logs, run, found, shown, "erase" in run["answers"])
     if run["result"] is None:
         # Nothing was installed: its folder is not kept.
         for folder in logs.iterdir():
@@ -441,15 +482,16 @@ def scenario(spec, data, verbose):
             # The folder of a run is named after its second.
             if number > 1:
                 time.sleep(1)
-            status, output, group = deploy(sim, repo, run, data["answers"])
-            checked = check_killed if "kill" in run else check
+            status, output, group = play(sim, repo, run, data["answers"])
+            other = run.get("refused") or (command_of(run) or ["menu"])[0] not in INSTALL and "playbooks" not in run
+            checked = check_killed if "kill" in run else check_other if other else check
             said = [] if "kill" in run else [" ".join(output.split())]
             problems = list(checked(sim, repo, run, data, status, *said, group, lab))
             if verbose:
                 print(output)
             if problems:
                 tail = "\n".join(output.replace("\r", "").split("\n")[-25:])
-                return ["run %d: %s" % (number, problem) for problem in problems] + ["deploy said, at the end:\n" + tail]
+                return ["run %d: %s" % (number, problem) for problem in problems] + ["nol said, at the end:\n" + tail]
     return []
 
 

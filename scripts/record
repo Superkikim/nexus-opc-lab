@@ -20,7 +20,7 @@ LONGEST = 16
 def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
-    # Ctrl-C stops deploy, which then ends its output: this must reach the file.
+    # Ctrl-C stops nol, which then ends its output: this must reach the file.
     signal.signal(signal.SIGINT, signal.SIG_IGN)
     held = b""
     with open(sys.argv[1], "ab") as log:

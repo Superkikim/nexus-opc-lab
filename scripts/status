@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Show how the lab is: whether it is on, its installed steps, its versions and its
+alerts. Nothing is changed.
+
+Usage: status
+
+Python 3 standard library only, and what lab.py needs.
+"""
+
+import signal
+
+from frame import BOLD, GREEN, RED, YELLOW, output_style as style
+from lab import Lab, count, scalar, step_folders, when
+
+STATES = {
+    "empty": ("not installed. Install it with ./nol deploy.", None),
+    "key": ("runs from the USB key, ready to be installed. Continue with ./nol deploy.", YELLOW),
+    "stopped": ("on", GREEN),
+    "installed": ("on", GREEN),
+    "off_stopped": ("does not answer. Turn it on with ./nol wake.", YELLOW),
+    "off": ("does not answer. Turn it on with ./nol wake.", YELLOW),
+}
+
+
+def show(title, *lines):
+    """A title, and its lines beside it."""
+    for number, line in enumerate(lines):
+        print("  %-10s%s" % ("" if number else title, line))
+
+
+def versions(lab):
+    """The versions that the lab keeps, with the step of each one."""
+    for number, folder in step_folders().items():
+        names = [name for name in lab.versions if name in scalar(folder / "step.yml", "versions")]
+        for name in names:
+            # "ceph_version" of the step Ceph says no more than Ceph.
+            what = name.rpartition("_")[0].capitalize()
+            step = lab.steps[number]
+            yield "%-24s%s" % (step if what.lower() == step.lower() else "%s, %s" % (step, what), lab.versions[name])
+
+
+def main():
+    # Ctrl-C stops it without a word.
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
+    lab = Lab()
+    running, lab.holder = lab.holder and lab.running(), None
+    state = lab.state()
+    text, color = STATES[state]
+    on = state in ("installed", "stopped")
+    print()
+    if running:
+        show("Running", style(running, YELLOW))
+    where = " at %s" % lab.address if lab.address and state != "key" else ""
+    show("Lab host", style(text + where if on else text, *filter(None, [color, BOLD if on else None])))
+    if lab.done:
+        print()
+        show("Steps", *("%s %d. %s" % (style("✓", GREEN) if number in lab.done else "·", number, name) for number, name in lab.steps.items()))
+        if not lab.complete:
+            show("", "%s Continue with ./nol deploy." % lab.installed())
+    if lab.versions:
+        print()
+        show("Versions", *versions(lab))
+    for run in lab.runs()[:1]:
+        print()
+        show("Last run", "%s, %s" % when(run))
+    if on and lab.watched():
+        print()
+        alerts = lab.alerts()
+        good = alerts == []
+        show("Alerts", style(count(alerts), GREEN if good else YELLOW if alerts is None else RED), *("- " + alert for alert in alerts or []))
+    print()
+
+
+if __name__ == "__main__":
+    main()

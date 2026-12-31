@@ -26,7 +26,7 @@ playbook_as() {
         file="$step_folder/$file"
     fi
     variables="$(python3 -c 'import json, sys; print(json.dumps(dict(zip(sys.argv[1::2], sys.argv[2::2]))))' \
-        log "$LOG" ip "$ip" lab_host_name "${name:-$DEFAULT_NAME}" address_file "$address_file" \
+        log "$LOG" ip "$ip" lab_host_name "${name:-$DEFAULT_NAME}" address_file "$address_file" mac_file "$mac_file" \
         ssh_public_key_file "$ssh_key.pub" known_hosts_file "$known_hosts" host_key_alias "$host_key_alias" \
         description_file "$description" token_file "$token_file" vms_file "$vms_file" \
         openstack_dir "$openstack_dir" services_file "$services_file" vault_file "$vault_file" confirmed_file "$confirmed_file" survey_file "$survey_file" \

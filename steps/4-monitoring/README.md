@@ -21,7 +21,7 @@ This step runs automatically, after step 3 succeeds.
 
 ## Check
 
-`./deploy` shows Grafana's address when it ends: `https://<lab host address>:7140`. Open it in a browser, and accept its certificate.
+`./nol deploy` shows Grafana's address when it ends: `https://<lab host address>:7140`. Open it in a browser, and accept its certificate.
 
 Click **Sign in with single sign-on**, as [`labadmin`](../3-single-sign-on/README.md). If Keycloak is down, Grafana's own account still works: the user is `opc`, and its password is the entry **Grafana** of [the vault](../../docs/workflow.md#passwords-and-keys).
 
@@ -42,7 +42,7 @@ The first page is the **Lab** dashboard. If no dot on it is orange or red, every
 | **Monitoring** (folder) | This step | Which pages and APIs answer and when their certificates expire; how Prometheus, Loki and Grafana are doing |
 | *Drilldown > Logs* | This step | The logs of all the servers, in one place |
 
-The **Lab** dashboard is the plan of the lab at this moment, and nothing else: it has no period to choose. It shows what `./deploy` creates, and leads to the other dashboards, which show the past, the details and anything else.
+The **Lab** dashboard is the plan of the lab at this moment, and nothing else: it has no period to choose. It shows what `./nol` creates, and leads to the other dashboards, which show the past, the details and anything else.
 
 ### The plan
 
@@ -126,11 +126,11 @@ ssh -F deploy_data/lab/ssh/config <lab host address> sudo smartctl -a /dev/sda
 
 ### The virtual machines
 
-The **Virtual machines** dashboard shows every virtual machine that Proxmox VE runs, five in a row: those of `./deploy` first, then any other. Each card has the curves of its processor and memory, on a scale from 0 to 100 % so that they compare, over the period chosen at the top right (the last hour, at first). Point at a curve to read a value. Then come its disks, how full they are, and links to Proxmox VE, its metrics and its logs. A virtual machine that `./deploy` did not create has no agent inside: it shows what Proxmox VE sees of it.
+The **Virtual machines** dashboard shows every virtual machine that Proxmox VE runs, five in a row: those of `./nol` first, then any other. Each card has the curves of its processor and memory, on a scale from 0 to 100 % so that they compare, over the period chosen at the top right (the last hour, at first). Point at a curve to read a value. Then come its disks, how full they are, and links to Proxmox VE, its metrics and its logs. A virtual machine that `./nol` did not create has no agent inside: it shows what Proxmox VE sees of it.
 
 The plan leads there from **+N other VMs**, under *Virtual machines*, when there are some, and from that title's menu.
 
-The plan and this page are drawn by [`lab-panel.js`](files/lab-panel.js) and [`vms-panel.js`](files/vms-panel.js), with what they share in [`panel-common.js`](files/panel-common.js), in Grafana's [Business Text](https://grafana.com/grafana/plugins/marcusolsson-dynamictext-panel/) plugin, which `./deploy` installs. Grafana's own panels cannot draw it.
+The plan and this page are drawn by [`lab-panel.js`](files/lab-panel.js) and [`vms-panel.js`](files/vms-panel.js), with what they share in [`panel-common.js`](files/panel-common.js), in Grafana's [Business Text](https://grafana.com/grafana/plugins/marcusolsson-dynamictext-panel/) plugin, which `./nol` installs. Grafana's own panels cannot draw it.
 
 ### The updates
 

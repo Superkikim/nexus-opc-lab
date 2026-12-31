@@ -33,6 +33,12 @@ on_lab_host() {
     ssh -n -F "$config" -l "$user" -o BatchMode=yes -o ConnectTimeout=5 "$address" "$@"
 }
 
+# What tells one start of the installed lab host from another: nothing if it does
+# not answer.
+boot_id() {
+    on_lab_host "$lab_ssh" "$ADMIN_USER" cat /proc/sys/kernel/random/boot_id 2>/dev/null || true
+}
+
 # Where the start of the lab host stands: the first of these stages that is not
 # passed, then why, one per line.
 # Arguments: SSH configuration, user, command.
@@ -82,6 +88,10 @@ wait_for_lab_host() {
         fi
         if [ "$stage" = 5 ]; then
             return 0
+        fi
+        # Again and again: the card does not listen while the lab host still turns off.
+        if [ "$stage" = 1 ] && [ -n "$waking" ]; then
+            scripts/magic-packet "$waking" "$address" || waking=""
         fi
         if [ $((SECONDS - started)) -ge "$timeout" ]; then
             case $stage in

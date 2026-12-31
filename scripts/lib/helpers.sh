@@ -1,15 +1,15 @@
-# What every part of deploy uses.
+# What every part of nol uses.
 #
 # shellcheck shell=bash disable=SC2034,SC2154 # variables shared with the other files
 
-# Stop deploy. Argument: why, also for the final report.
+# Stop nol. Argument: why, also for the final report.
 die() {
-    printf 'deploy: error: %s\n' "$*" >&2
+    printf 'nol: error: %s\n' "$*" >&2
     event error message "$*"
     exit 1
 }
 
-# Ask a question, or stop deploy if it has no answer. Ctrl-C ends the question with
+# Ask a question, or stop nol if it has no answer. Ctrl-C ends the question with
 # the status 130, sometimes before bash sees it too: it is not a failure.
 # Arguments: what to say without an answer, then those of scripts/ask.
 ask() {
@@ -52,7 +52,7 @@ retry() {
     done
 }
 
-# The programs that run in the background, stopped when deploy ends.
+# The programs that run in the background, stopped when nol ends.
 progress=""       # scripts/progress, during a playbook
 boot_follower=""  # what follows the start of the lab host, during the first step
 stop_progress() {

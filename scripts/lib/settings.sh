@@ -1,4 +1,4 @@
-# The settings of deploy. The versions and the settings of the services are in
+# The settings of nol. The versions and the settings of the services are in
 # common/vars.yml, and in the vars.yml of each step.
 #
 # shellcheck shell=bash disable=SC2034,SC2154 # variables shared with the other files
@@ -7,6 +7,11 @@
 # a restart.
 readonly SSH_TIMEOUT=60
 readonly RESTART_TIMEOUT=600
+
+# How long the lab may take to stop, and each stage of its start, in seconds: more
+# than the waits of power_order, in common/vars.yml, all together.
+readonly STOP_TIMEOUT=1200
+readonly START_TIMEOUT=1200
 
 # Downloads, here and on the lab: how many tries, and the pause between two, in
 # seconds. A mirror or a registry can fail for a moment. What OpenTofu creates is

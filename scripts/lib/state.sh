@@ -21,11 +21,13 @@ remember() {
 }
 
 # Forget the lab installed before, once its erasure is confirmed. What stays: the
-# USB key, which the lab host runs on at that moment, the options and the logs.
+# USB key, which the lab host runs on at that moment, the options, its network card and
+# the logs.
 forget_lab() {
     rm -rf "$address_file" "$steps_file" "$ssh_dir" "$tofu_dir" "$openstack_dir" "$kubernetes_dir" \
         "$services_file" "$vault_file" "$vault_store"
     prepare_ssh
+    say_how_to_go_on
 }
 
 # Where the lab host stands. Sets state: installed, booted (on the USB key) or
@@ -56,51 +58,55 @@ check_versions() {
     local changed
     if [ "$state" = installed ] &&
         ! changed="$("$venv/bin/python" scripts/versions "$steps_file" check "${step_folders[@]}")"; then
-        die "deploy does not upgrade an installed lab. This one has: ${changed:-versions that cannot be read}. Nothing was changed. Use the code that installed it again, or redeploy from scratch: see \"Update the lab\" in docs/workflow.md."
+        die "nol does not upgrade an installed lab. This one has: ${changed:-versions that cannot be read}. Nothing was changed. Use the code that installed it again, or erase it with ./nol reinstall: see \"Update the lab\" in docs/workflow.md."
     fi
 }
 
-# Ask what to do with the lab already installed, if there is one. Sets state:
-# installed to continue, anything else to install the lab host.
-# Never install again by surprise: a lab that is installed is only erased if you
-# choose it. Without a terminal, deploy continues.
-choose_what_to_do() {
-    local choice file keys
-    # Set to restart the installed lab host on the USB key, to redeploy it.
+# Before anything starts: stop if there is no lab to erase, or nobody to confirm it.
+# A key can be lost before the end of the first installation: a new one is then made.
+check_reinstall() {
+    if [ ! -f "$address_file" ] && { [ -z "$new_seed" ] || ! ls "$usb_keys_dir"/*.json >/dev/null 2>&1; }; then
+        die "no lab is installed. Install it with ./nol deploy."
+    fi
+    [ -t 0 ] || die "reinstall needs a terminal: you confirm there that the disks are erased."
+}
+
+# Find the lab to work on. Sets state: installed to go on with the installed lab,
+# anything else to install the lab host; and installed_address, set to restart an
+# installed lab host on the USB key.
+# deploy never installs again by surprise: a lab that is installed is only erased if
+# you asked to reinstall it, and typed ERASE.
+find_lab() {
     installed_address=""
-    while true; do
-        find_state
-        if [ "$state" = booted ] || [ ! -f "$address_file" ]; then
-            break
+    find_state
+    if [ "$command" = reinstall ]; then
+        [ "$state" != installed ] || installed_address="$address"
+        if [ -n "$new_seed" ]; then
+            revoke_keys
+            state=""
+        elif [ "$state" != booted ]; then
+            state=""
         fi
-        choice="continue"
-        if [ -t 0 ]; then
-            # The names of the USB keys, as your authenticator app shows them.
-            keys="$(for file in "$usb_keys_dir"/*.json; do [ ! -f "$file" ] || basename "$file" .json; done)"
-            # shellcheck disable=SC2086 # one argument for each key
-            ask "no choice made." lab "$(cat "$address_file")" "${state:-unreachable}" "$work_dir/choice" $keys
-            choice="$(cat "$work_dir/choice")"
+    elif [ -f "$address_file" ]; then
+        if [ -z "$state" ]; then
+            address="$(cat "$address_file")"
+            wake_lab_host
+            find_state
         fi
-        case "$choice" in
-            continue)
-                if [ "$state" = installed ]; then
-                    if [ -n "$name" ] && [ "$name" != "$current" ]; then
-                        die "the lab host is already installed as $current: --name only works with a new installation."
-                    fi
-                    break
-                elif [ ! -t 0 ]; then
-                    die "the lab host installed at $(cat "$address_file") does not answer. Check that it is on, then run ./deploy again."
-                fi
-                ;;
-            reinstall | new-key)
-                [ "$state" != installed ] || installed_address="$(cat "$address_file")"
-                if [ "$choice" = new-key ]; then
-                    # The USB keys made before are no longer accepted.
-                    rm -rf "$DATA_DIR/receiver" "$DATA_DIR/controller" "$DATA_DIR/checksums"
-                fi
-                state=""
-                break
-                ;;
-        esac
+        [ -n "$state" ] || die "the lab host at $address does not answer."
+        if [ "$state" = installed ] && [ -n "$name" ] && [ "$name" != "$current" ]; then
+            die "the lab host is already installed as $current: --name only works with a new installation."
+        fi
+    fi
+}
+
+# The USB keys made before are no longer accepted.
+revoke_keys() {
+    local file
+    for file in "$usb_keys_dir"/*.json; do
+        if [ -f "$file" ]; then
+            printf '\nThe current USB key stops working: remove "nexus-seed: %s" from your\nauthenticator app.\n' "$(basename "$file" .json)"
+        fi
     done
+    rm -rf "$DATA_DIR/receiver" "$DATA_DIR/controller" "$DATA_DIR/checksums"
 }

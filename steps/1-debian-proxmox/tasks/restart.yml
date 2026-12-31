@@ -1,4 +1,4 @@
-# Restart the lab host. The mark disappears with the restart: deploy waits until
+# Restart the lab host. The mark disappears with the restart: nol waits until
 # it is gone.
 #
 # Variables:

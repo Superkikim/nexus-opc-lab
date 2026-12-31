@@ -8,9 +8,9 @@ terraform {
     }
   }
 
-  # The state goes into the data directory: deploy gives its path.
+  # The state goes into the data directory: nol gives its path.
   backend "local" {}
 }
 
-# deploy gives the address of Proxmox VE and the token, as environment variables.
+# nol gives the address of Proxmox VE and the token, as environment variables.
 provider "proxmox" {}

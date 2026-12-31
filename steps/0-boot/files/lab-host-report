@@ -8,7 +8,7 @@ nexus-seed live system. Nothing is written to its disks.
 REPORT: where the report is saved, in Markdown. It is also shown, laid out for a
 terminal, in colors unless NO_COLOR is set. Its verdict and requirements are an
 event of the run, for the page: see scripts/lablog.py.
-SSD_GB, MIN_SSD_GB, MIN_HDDS: the disks the lab needs, given by deploy: the
+SSD_GB, MIN_SSD_GB, MIN_HDDS: the disks the lab needs, given by nol: the
 installation checks them too.
 Python 3 standard library only.
 """

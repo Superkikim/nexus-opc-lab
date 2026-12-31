@@ -1,10 +1,11 @@
-# Made-up values to render the templates and the variables: what deploy gives
+# Made-up values to render the templates and the variables: what nol gives
 # Ansible, and what the playbooks read or register. @DATA@ is the folder of the
 # files below.
 log: /var/log/lab-install.log
 ip: ""
 lab_host_name: lab-fixture
 address_file: "@DATA@/address"
+mac_file: "@DATA@/mac"
 ssh_public_key_file: "@DATA@/id.pub"
 known_hosts_file: "@DATA@/known_hosts"
 host_key_alias: lab
@@ -109,7 +110,7 @@ compose_dir: /opt/fixture
 sso_document: https://10.77.0.14/realms/lab
 sso_ca: "" 
 
-# The hosts of each playbook, as deploy gives them, by its file's name. "lab" is
+# The hosts of each playbook, as nol gives them, by its file's name. "lab" is
 # the lab host, where the others run; one not listed runs with every host.
 playbook_hosts:
   admin.yml: [lab]

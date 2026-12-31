@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Make the pages of the runs of deploy: their lab, their report and their log.
+"""Make the pages of the runs of nol: their lab, their report and their log.
 
 Usage: page LOGS_DIR [--run NAME] [--open] [--choose]
        page LOGS_DIR --start RUN_DIR VAULT PASSWORD_STORE SERVICES_FILE
             STEPS_FILE SSO_USER STEP_FOLDER...
        page LOGS_DIR --show [--open]
-       page LOGS_DIR --live RUN_DIR DEPLOY_PID
+       page LOGS_DIR --live RUN_DIR NOL_PID
        page LOGS_DIR --end RUN_DIR RESULT
 
 LOGS_DIR holds one folder for each run. Both kinds of page come from
@@ -23,9 +23,9 @@ again every few seconds, and the log from live-log/ when it is shown:
 
   --start      Make the page as the run starts. It keeps in the folder of the run
                what the pages need to know of the steps. It needs PyYAML, which the
-               venv of deploy has
+               venv of nol has
   --show       Say where the page is, and with --open open it in the browser
-  --live       Keep live.js up to date, as long as deploy lives
+  --live       Keep live.js up to date, as long as nol lives
   --end        Write how the run ended. RESULT: SUCCESS, FAILED or INTERRUPTED
 
 Python 3 standard library only, except --start.
@@ -40,7 +40,7 @@ import sys
 import time
 import webbrowser
 
-from lablog import annotated, by_tool, date, duration, events, ongoing, outage_lines, steps
+from lablog import annotated, by_tool, date, duration, events, how_to_go_on, ongoing, outage_lines, steps
 
 RESULTS = ("SUCCESS", "FAILED", "INTERRUPTED")
 TEMPLATE = pathlib.Path(__file__).with_name("page.html")
@@ -55,7 +55,7 @@ STAMP = len("2026-01-15_18-30-00")
 
 TURN = 1        # seconds between two looks at the run
 BEAT = 5        # seconds: live.js is written at least this often
-SILENCE = 30    # seconds without a beat: the page says deploy is not heard from
+SILENCE = 30    # seconds without a beat: the page says nol is not heard from
 # The log is in parts, so that only what is new is read again.
 PARTS = "live-log"      # their folder, in the logs
 PART_EVENTS = 200
@@ -146,7 +146,7 @@ def steps_of(found, declared, installed, result):
                  "failures": [], "warnings": [], "outages": {}}
         this = by_number.get(number)
         if this:
-            # deploy only goes to a step once the one before is finished.
+            # nol only goes to a step once the one before is finished.
             if number != last or number in done or result == "SUCCESS":
                 entry["status"] = "done"
             else:
@@ -245,6 +245,7 @@ def data_of(run, result):
         "waiting": waiting if result is None else None,
         "follows": follows if result is None and waiting else None,
         "answers": answers,
+        "again": how_to_go_on(found),
         "lab_host": lab_host,
         "errors": stopped["failures"] if stopped else errors if result not in (None, "SUCCESS") else [],
         "outages": outage_lines(stopped["outages"]) if stopped else [],
@@ -303,7 +304,7 @@ class Live:
         return found
 
     def publish(self, result=None):
-        """Write what changed, or a beat: deploy is still there."""
+        """Write what changed, or a beat: nol is still there."""
         seen, now = self.files(), time.time()
         if seen[0] is None:     # the folder of the run is being renamed
             return
@@ -353,7 +354,7 @@ def start(logs, arguments):
 
 
 def open_apart(page):
-    """Open a page in the browser, from a program of its own: deploy must not wait
+    """Open a page in the browser, from a program of its own: nol must not wait
     for a browser, and Ctrl-C must not close it."""
     # Without a screen, the browser would be one that takes over the terminal.
     if sys.platform.startswith("linux") and not any(os.environ.get(name) for name in ("DISPLAY", "WAYLAND_DISPLAY", "BROWSER")):
@@ -375,16 +376,16 @@ def alive(process):
     return True
 
 
-def follow(logs, run, deploy):
-    """Keep the page up to date as long as deploy lives. deploy stops it; if
-    deploy dies without a word, it ends by itself and the page tells."""
-    # Ctrl-C and a closed terminal stop deploy, which then says how the run ended.
+def follow(logs, run, nol):
+    """Keep the page up to date as long as nol lives. nol stops it; if
+    nol dies without a word, it ends by itself and the page tells."""
+    # Ctrl-C and a closed terminal stop nol, which then says how the run ended.
     signal.signal(signal.SIGINT, signal.SIG_IGN)
     signal.signal(signal.SIGHUP, signal.SIG_IGN)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit())
     parent = os.getppid()
     live = Live(logs, run)
-    while os.getppid() == parent and alive(deploy):
+    while os.getppid() == parent and alive(nol):
         try:
             live.publish()
         except Exception:   # a full disk, a file half written: the next turn tries again
@@ -430,7 +431,7 @@ def main():
         try:
             start(logs, options[1:])
         except Exception as error:
-            sys.exit("The page of this run could not be made, and deploy goes on without it: %s" % error)
+            sys.exit("The page of this run could not be made, and nol goes on without it: %s" % error)
         return
     if options[:1] == ["--show"]:
         page = pathlib.Path(logs) / LIVE

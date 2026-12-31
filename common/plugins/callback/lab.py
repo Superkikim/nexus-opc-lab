@@ -3,7 +3,7 @@ titles start with "ANSIBLE" and are underlined, and the results are indented
 under each task. Only what
 changed, failed or warns is shown: with LAB_VERBOSE set, everything is.
 
-For deploy's log and report, it also writes each event as one line of JSON in
+For nol's log and report, it also writes each event as one line of JSON in
 the file named by LAB_EVENTS: nothing is left out of it, shown or not.
 """
 

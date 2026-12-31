@@ -54,7 +54,7 @@ Two tools share the work. OpenTofu creates what is described in its files, and r
 
 The hardware is read once, the first time: if a disk fails later, the virtual machines stay as they are.
 
-OpenTofu never erases a virtual machine. To rebuild one, remove it in Proxmox VE, then run `./deploy`. This does not work for the Ceph virtual machines: they hold data.
+OpenTofu never erases a virtual machine. To rebuild one, remove it in Proxmox VE, then run `./nol deploy`. This does not work for the Ceph virtual machines: they hold data.
 
 ---
 

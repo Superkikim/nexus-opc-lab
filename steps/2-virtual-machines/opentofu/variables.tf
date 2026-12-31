@@ -86,7 +86,7 @@ variable "dns_domain" {
   type        = string
 }
 
-# Given by deploy.
+# Given by nol.
 
 variable "admin_user" {
   description = "The account that administers the virtual machines"

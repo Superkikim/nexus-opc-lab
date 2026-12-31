@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The versions that an installed lab has, and that deploy cannot change.
+"""The versions that an installed lab has, and that nol cannot change.
 
 Usage: versions STEPS_FILE keep STEP_FOLDER
        versions STEPS_FILE check STEP_FOLDER...

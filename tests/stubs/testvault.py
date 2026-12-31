@@ -1,5 +1,5 @@
 """The vault of a simulated lab: what is in it, and what its owner does with it
-in KeePassXC while deploy runs."""
+in KeePassXC while nol runs."""
 
 import json
 import os
@@ -7,7 +7,7 @@ from pathlib import Path
 
 from pykeepass import PyKeePass
 
-# The property of the entries of deploy: see scripts/vault.
+# The property of the entries of nol: see scripts/vault.
 MARK = "lab"
 CHOSEN = "the password its owner chose"
 OWN = "An entry of its owner"
@@ -25,7 +25,7 @@ def open_vault(lab, sim):
 
 
 def entries(vault):
-    """The entries of deploy, by their mark."""
+    """The entries of nol, by their mark."""
     return {entry.get_custom_property(MARK): entry for entry in vault.entries if entry.get_custom_property(MARK)}
 
 
@@ -40,7 +40,7 @@ def use(lab, sim, actions):
     vault, _ = open_vault(lab, sim)
     if "entry" in actions:
         entry = vault.add_entry(vault.root_group, OWN, "owner", "a password of its owner")
-        # One is the same file as deploy's, which the next run replaces: KeePass
+        # One is the same file as nol's, which the next run replaces: KeePass
         # keeps it once for both.
         shared = entries(vault)["files: OpenTofu's access to Proxmox VE"].attachments[0]
         entry.add_attachment(shared.id, "copy")

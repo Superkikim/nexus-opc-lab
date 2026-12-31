@@ -348,9 +348,13 @@ They do two different jobs:
 
 ### Why one command?
 
-`./deploy` runs all the steps in order. You make the key, start the lab host, approve it, and confirm. The rest is automatic. If something fails, you run the same command again, and it continues. It never erases an installed lab unless you ask.
+`./nol deploy` runs all the steps in order. You make the key, start the lab host, approve it, and confirm. The rest is automatic. If something fails, you run the same command again, and it continues. It never erases an installed lab: only `./nol reinstall` does. The same program turns the lab off and on, so you have one thing to learn.
 
 You can find what a run does in the [“What a run does” section of Workflow](workflow.md#what-a-run-does).
+
+### Why so few questions?
+
+A question with only one sensible answer teaches you to press Enter without reading. Then the one that matters goes by too. So `./nol` only asks for a real choice, such as the use of additional SSDs, or to protect you from a loss that cannot be undone, such as erased disks. The rest comes from the command you type.
 
 ### Why is nothing about your lab in the repository?
 
@@ -360,25 +364,25 @@ Each copy of the repository manages one lab, on one lab host. There is nothing t
 
 ### Why rebuild rather than repair?
 
-You can break the lab to learn. The code describes all of it, so `./deploy` can erase it and install a new one, with new passwords and keys. You always come back to a state you know. You can find how in the [“Run it again” section of Workflow](workflow.md#run-it-again).
+You can break the lab to learn. The code describes all of it, so `./nol reinstall` can erase it and install a new one, with new passwords and keys. You always come back to a state you know. You can find how in the [“Reinstall the lab” section of Workflow](workflow.md#reinstall-the-lab).
 
 ### Why does an installed lab keep its versions?
 
-Ceph, OpenStack and Kubernetes each have their own way to go from one version to the next: in a given order, one server after the other, with checks in between. `./deploy` installs them, and does not know these ways. Putting another version on all the servers at once would stop the service, or damage it.
+Ceph, OpenStack and Kubernetes each have their own way to go from one version to the next: in a given order, one server after the other, with checks in between. `./nol` installs them, and does not know these ways. Putting another version on all the servers at once would stop the service, or damage it.
 
-So `./deploy` remembers the versions it installed, and refuses to change them on an installed lab. The rest follows the code: Grafana or Keycloak, for example, are replaced in place.
+So `./nol` remembers the versions it installed, and refuses to change them on an installed lab. The rest follows the code: Grafana or Keycloak, for example, are replaced in place.
 
 ### Why is a new server updated and restarted at once?
 
 The image a server starts from is weeks old. It gets the latest updates before anything runs on it, and restarts, because a new kernel only runs after a restart. At that moment, nobody uses the server.
 
-After that, `./deploy` never updates nor restarts it: running `./deploy` again must not stop a lab that works.
+After that, `./nol` never updates nor restarts it: running `./nol deploy` again must not stop a lab that works.
 
 ## Power
 
 ### Why one button for the whole lab?
 
-The layers need each other, so they must stop in order, from the top down. You have nothing to remember: press the lab host's power button once. Each level passes the order on with its own tools: Proxmox VE to the virtual machines, then systemd, which manages the services of Linux, to the containers.
+The layers need each other, so they must stop in order, from the top down. You have nothing to remember: type `./nol shutdown`, or press the lab host's power button once. Each level passes the order on with its own tools: Proxmox VE to the virtual machines, then systemd, which manages the services of Linux, to the containers.
 
 ### Why fixed waits between the starts?
 
@@ -388,7 +392,7 @@ You can find the details on the [Power off and on page](power.md).
 
 ## Making it easy to follow
 
-This part is for people who change the lab. A step that fails must say where and why, without anyone having to search. These are the rules for every wait of `./deploy`:
+This part is for people who change the lab. A step that fails must say where and why, without anyone having to search. These are the rules for every wait of `./nol`:
 
 - **A wait follows the stages of what it waits for.** The message then says where to look, not only that time ran out.
 - **Each stage has its own proof and its own diagnosis.** The proof checks that the stage is reached, instead of guessing it from the final result. If it is not, the diagnosis shows what concerns that stage only: state, logs, settings.

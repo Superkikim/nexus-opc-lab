@@ -23,11 +23,11 @@ This system accepts orders only once you approve the lab host, on its own keyboa
 1. On your computer, in the `nexus-opc-lab` folder:
 
    ```sh
-   ./deploy
+   ./nol deploy
    ```
 
 2. Follow the instructions to create the USB key and scan the QR code.
-3. Boot the lab host on the USB key. `./deploy` waits for it: `WAITING for a machine to boot on the USB key...`
+3. Boot the lab host on the USB key. `./nol` waits for it: `WAITING for a machine to boot on the USB key...`
 4. When it says `BOOTED`, type the code from your app on the lab host. The page in your browser follows this too.
 5. Read the lab host report, then answer the questions. You can find them in the [“Confirm the installation” section](#confirm-the-installation) below.
 
@@ -52,11 +52,11 @@ The lab host keeps the address it receives from DHCP: reserve it on your DHCP se
 
 ### If it does not start on the USB key
 
-To install a lab again, `./deploy` can restart the lab host on the key. The lab host first stops its virtual machines, which takes a few minutes. Leave the key in it.
+To [reinstall the lab](../../docs/workflow.md#reinstall-the-lab), `./nol` restarts the lab host on the key. The lab host first stops its virtual machines, which takes a few minutes. Leave the key in it.
 
-If it starts on its installed system instead, `./deploy` says so, and why:
+If it starts on its installed system instead, `./nol` says so, and why:
 
-| What `./deploy` says | What to do |
+| What `./nol` says | What to do |
 |---|---|
 | The lab host does not see the key | Unplug the key and plug it in again, in another port if you can. The lab host then restarts on it by itself |
 | The key is in the lab host, but its firmware did not start on it | Restart the lab host, and choose the key in the firmware's boot menu |
@@ -65,28 +65,16 @@ Nothing is erased meanwhile.
 
 ## Confirm the installation
 
-After the report, `./deploy` asks up to three questions:
+After the report, `./nol` asks one or two questions:
 
-1. Press Enter to install Debian, or Ctrl-C to stop.
-2. Only if the lab host has additional SSDs: whether Ceph should use them.
-3. Only if the disks to use hold data: it lists them, then you type `ERASE`.
+1. Only if the lab host has additional SSDs: whether Ceph should use them.
+2. It lists the disks to use. If they hold data, you type `ERASE`. If they hold none, you press Enter.
 
-After that, nothing is asked until the end.
-
-The first question:
-
-```
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
- ❓ THE MACHINE IS READY. INSTALL DEBIAN?
-
- Read the report above first.
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
- Enter to continue, Ctrl-C to stop >
-```
+Read the report before you answer: the installation erases the disks. Ctrl-C stops. After that, nothing is asked until the end.
 
 ### Additional SSDs
 
-The system takes two SSDs. Any other SSD of 500 GB or more is an *additional* one: Ceph can use it for its `fast` storage. `./deploy` then asks, here for an example machine:
+The system takes two SSDs. Any other SSD of 500 GB or more is an *additional* one: Ceph can use it for its `fast` storage. `./nol` then asks, here for an example machine:
 
 ```
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -106,19 +94,38 @@ The system takes two SSDs. Any other SSD of 500 GB or more is an *additional* on
 
 - One answer is for all the SSDs listed.
 - Each one goes to a Ceph virtual machine that has no SSD yet. So the list holds at most the number of hard disks minus two: one SSD with three hard disks.
-- `./deploy` only asks while it installs the lab. To change your answer later, you redeploy from scratch.
+- `./nol` only asks while it installs the lab. To change your answer later, [reinstall the lab](../../docs/workflow.md#reinstall-the-lab).
 
 A third SSD for `fast` lets Ceph repair that storage by itself. You can find why in the [“When does Ceph repair itself?” section of Decisions](../../docs/decisions.md#when-does-ceph-repair-itself).
 
 ### More hard disks than the lab can take
 
-The system SSDs limit the number of HDDs: you can find why in the [“How many HDDs” section of Architecture](../../docs/architecture.md#how-many-hdds). With more, the lab host report shows how many are used, and `./deploy` names the others before it erases anything. They are not erased.
+The system SSDs limit the number of HDDs: you can find why in the [“How many HDDs” section of Architecture](../../docs/architecture.md#how-many-hdds). With more, the lab host report shows how many are used, and `./nol` names the others before it erases anything. They are not erased.
 
-### Disks that hold data
+### The disks to use
 
-The last question, here for an example machine:
+If they hold data, here for an example machine:
 
 ![The question before the disks are erased: a red frame lists each disk with its size, model and serial number, and waits for ERASE](../../docs/images/erase-question.svg)
+
+When you reinstall a lab, the frame also says that the passwords and keys of the previous lab are erased.
+
+If they hold no data:
+
+```
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ ❓ INSTALL DEBIAN ON THESE DISKS?
+
+   nvme0n1   1000 GB  Example NVMe 1TB                 EXAMPLE0001
+   nvme1n1   1000 GB  Example NVMe 1TB                 EXAMPLE0002
+   sda       4000 GB  Example HDD 4TB                  EXAMPLE0004
+   sdb       4000 GB  Example HDD 4TB                  EXAMPLE0005
+   sdc       4000 GB  Example HDD 4TB                  EXAMPLE0006
+
+ They hold no data. Read the report of the lab host above first.
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ Enter to install, Ctrl-C to stop >
+```
 
 ## Options
 
@@ -127,19 +134,19 @@ The last question, here for an example machine:
 | The lab host's address: a free one that your DHCP server does not assign | `--ip 192.168.1.50` | The one received from DHCP |
 | Its name | `--name my-lab` | `nexus-opc-lab` |
 
-`./deploy` remembers them: give them only once.
+Add them to `./nol deploy` or `./nol reinstall`. `./nol` remembers them: give them only once.
 
-`--name` only works before Debian is installed, or when you choose to [redeploy from scratch](../../docs/workflow.md#run-it-again).
+`--name` only works when the lab host is installed: the first time, or when you [reinstall the lab](../../docs/workflow.md#reinstall-the-lab).
 
 ## How it works
 
-When the lab host starts on the key, it says so to nexus-seed, which waits on your computer and writes `receiver/booted.json`: `./deploy` then knows that only your code is missing. Meanwhile, it asks the installed system, if there is one, for the identifier Linux gives to each start: a new one means that the lab host did not start on the key.
+When the lab host starts on the key, it says so to nexus-seed, which waits on your computer and writes `receiver/booted.json`: `./nol` then knows that only your code is missing. Meanwhile, it asks the installed system, if there is one, for the identifier Linux gives to each start: a new one means that the lab host did not start on the key.
 
 Once the lab host is approved, nexus-seed saves the lab host's description (address, disks, network cards) as `receiver/approved.json` in the [data directory](../../docs/workflow.md#where-your-data-goes), then stops. The rest of the installation reads that file.
 
 Ansible then looks at the disks, and `scripts/ask` asks you the questions: your answers are written in the log. With fewer than two SSDs of 500 GB or more, it stops and says why.
 
-Once the disks are confirmed, `./deploy` makes the lab's vault, which will hold its passwords, and puts the files of the USB key in it. You can find how it fills in the [“Passwords and keys” section of Workflow](../../docs/workflow.md#passwords-and-keys).
+Once the disks are confirmed, `./nol` makes the lab's vault, which will hold its passwords, and puts the files of the USB key in it. You can find how it fills in the [“Passwords and keys” section of Workflow](../../docs/workflow.md#passwords-and-keys).
 
 ---
 

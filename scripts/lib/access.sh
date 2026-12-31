@@ -5,10 +5,10 @@
 # Passwords are named, never shown.
 access() {
     local vault_key="Its password is vault_password in $vault_store. You can
-  change it in KeePassXC, according to your security needs: deploy then asks
+  change it in KeePassXC, according to your security needs: nol then asks
   for it."
     if ! grep -q vault_password "$vault_store"; then
-        vault_key="Its password is the one you chose. deploy does not keep it: it asks for it."
+        vault_key="Its password is the one you chose. nol does not keep it: it asks for it."
     fi
     scripts/report --services "$services_file"
     cat <<EOF
@@ -32,6 +32,6 @@ access() {
   Kubernetes' nodes: ${nodes//,/, }
 EOF
     if [ -z "$ip" ]; then
-        printf '  Reserve the address %s on your DHCP server, or use --ip.\n' "$address"
+        printf '  Reserve the address %s on your DHCP server, or give it a fixed one with\n  ./nol deploy --ip.\n' "$address"
     fi
 }
