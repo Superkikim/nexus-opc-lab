@@ -209,6 +209,8 @@ def data_of(run, result):
             waiting, follows = event["message"], None
         elif kind == "wait" and waiting:
             follows = {"you": bool(event["you"]), "title": event["title"], "message": event["message"], "since": event["time"]}
+        elif kind == "choice":
+            answers.append({"time": event["time"], "message": event["message"]})
         elif kind == "answer":
             waiting = None
             answers.append({"time": event["time"], "message": event["message"]})

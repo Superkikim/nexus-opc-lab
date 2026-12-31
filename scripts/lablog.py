@@ -14,6 +14,7 @@ since 1970) and its "kind":
                                 skipped, ignored, failed or unreachable. With tool
                                 "OpenTofu": a resource it changed, as task
     done     number             a step is finished, and checked
+    choice   message            the command that was chosen in the menu, or typed
     ask      message            nol waits for an answer on the terminal: which one
     wait     you, title, message
                                 where the wait of the last "ask" stands, and what

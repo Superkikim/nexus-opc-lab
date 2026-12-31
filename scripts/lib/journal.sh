@@ -22,6 +22,7 @@ start_run() {
     trap 'exit 130' INT
     mkdir -p "$run_dir"
     : >"$LAB_EVENTS"
+    event choice message "$your_choice"
     say_how_to_go_on
 }
 

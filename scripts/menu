@@ -4,7 +4,7 @@
 Usage: menu CHOICE_FILE
 
 Writes in CHOICE_FILE the arguments of nol that do what was chosen, one per line, or
-nothing to quit. The texts of the commands are in commands.json. Ctrl-C ends it with
+nothing to quit, and in CHOICE_FILE.title the line that was chosen. The texts of the commands are in commands.json. Ctrl-C ends it with
 the status 130. Python 3 standard library only, and what lab.py needs.
 """
 
@@ -318,6 +318,7 @@ def main():
         signal.signal(signal.SIGINT, signal.SIG_DFL)
         os._exit(130)
     Path(sys.argv[1]).write_text("".join(argument + "\n" for argument in chosen or []))
+    Path(sys.argv[1] + ".title").write_text(menu.title(chosen[0]) if chosen else "")
     # What was asked about the alerts may still wait for an answer.
     sys.stdout.flush()
     os._exit(0)

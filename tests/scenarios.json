@@ -66,7 +66,8 @@
      "runs": [
        {"answers": ["erase"], "interrupt": "openstack.yml", "status": 130, "result": "INTERRUPTED",
         "playbooks": "install", "until": "openstack.yml", "done": 5},
-       {"answers": [], "status": 0, "result": "SUCCESS", "playbooks": "continue"}]},
+       {"answers": [], "status": 0, "result": "SUCCESS", "playbooks": "continue",
+        "says": ["The lab is on and matches the last deployment.", "The installation stopped at step 6 of 7: OpenStack. Continuing."]}]},
     {"name": "the vault used during a run, its password changed, then no terminal to ask for it",
      "runs": [
        {"answers": ["erase", "wrong password", "vault password"], "owner": {"during": "ceph.yml", "does": ["entry", "password"]},
@@ -136,7 +137,7 @@
     {"name": "every answer given by an option, without a terminal",
      "runs": [
        {"command": ["deploy", "--erase", "--extra-ssds", "yes"], "extra_ssd": true, "answers": [], "terminal": false, "status": 0, "result": "SUCCESS",
-        "playbooks": "install", "says": ["No lab is installed: nol installs one.", "--extra-ssds yes: The additional SSDs nvme2n1 are added.",
+        "playbooks": "install", "says": ["Installing the lab.", "--extra-ssds yes: The additional SSDs nvme2n1 are added.",
           "--erase: THESE DISKS ARE ERASED", "nvme2n1"]},
        {"command": ["reinstall"], "answers": [], "terminal": false, "refused": true, "status": 1, "says": "without a terminal to confirm, reinstall needs --erase"},
        {"command": ["reinstall", "--erase"], "empty_disks": true, "answers": [], "terminal": false, "status": 0, "result": "SUCCESS", "playbooks": "install",
@@ -189,18 +190,18 @@
        {"answers": ["erase"], "status": 0, "result": "SUCCESS", "playbooks": "install"},
        {"command": ["shutdown"], "answers": [], "status": 0, "power": ["poweroff"]},
        {"answers": [], "status": 0, "result": "SUCCESS", "playbooks": "continue",
-        "says": ["Looking for the lab host at 192.0.2.10...", "It does not answer.", "The lab is installed: nol applies your changes to it. Nothing is erased.",
-          "Turning the lab host on", "Waiting for the lab host at 192.0.2.10, 10 min at most", "7 of 7 virtual machines run",
-          "6 of 6 web pages answer", "no alert", "STEP 1/7", "Connecting to Proxmox VE", "Preparing OpenTofu"]},
+        "says": ["Looking for the lab host at 192.0.2.10...", "It does not answer.", "Turning it on, through the network.",
+          "Waiting for the lab host to answer, 10 min at most.", "The lab has booted and matches the last deployment.", "Waiting for all services.",
+          "7 of 7 virtual machines run", "6 of 6 web pages answer", "no alert", "Applying changes.", "STEP 1/7", "Connecting to Proxmox VE", "Preparing OpenTofu"]},
        {"command": ["shutdown"], "answers": [], "status": 0, "power": ["poweroff"]},
        {"answers": [], "vm_down": "compute", "status": 0, "result": "SUCCESS", "playbooks": "continue",
-        "says": ["6 of 7 virtual machines run, not compute", "nol goes on all the same", "STEP 1/7"]}]},
+        "says": ["6 of 7 virtual machines run, not compute", "Not everything started. Continuing", "STEP 1/7"]}]},
     {"name": "Ctrl-C while the lab host starts, and at the question of report",
      "runs": [
        {"answers": ["erase"], "status": 0, "result": "SUCCESS", "playbooks": "install"},
        {"command": ["report"], "answers": ["Ctrl-C at the report"], "status": -2},
        {"command": ["shutdown"], "answers": [], "status": 0, "power": ["poweroff"]},
-       {"command": ["wake"], "answers": [], "interrupt": "ping", "status": -2, "says": "Turning the lab host on"},
+       {"command": ["wake"], "answers": [], "interrupt": "ping", "status": -2, "says": "Turning it on, through the network."},
        {"command": ["wake"], "answers": [], "status": 0, "says": "The lab is on, at 192.0.2.10."}]},
     {"name": "a second command while a deployment runs",
      "runs": [

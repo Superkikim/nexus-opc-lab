@@ -39,9 +39,9 @@ def services(path):
 
 
 def answers(path):
-    """What was answered, with its time."""
+    """What was chosen and answered, with its time."""
     for event in events(path):
-        if event["kind"] == "answer":
+        if event["kind"] in ("choice", "answer"):
             print("%s  %s" % (time.strftime("%H:%M:%S", time.localtime(event["time"])), event["message"]), flush=True)
 
 

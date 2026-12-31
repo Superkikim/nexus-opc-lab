@@ -83,8 +83,7 @@ except subprocess.TimeoutExpired:
 wait_for_lab_host() {
     local config="$1" user="$2" timeout="$3" started=$SECONDS now stage previous="" shown=0
     shift 3
-    printf 'Waiting for the lab host at %s, %s min at most: its network, its SSH server, the\nlogin, then the end of its start.\n' \
-        "$address" "$((timeout / 60))"
+    printf 'Waiting for the lab host to answer, %s min at most.\n' "$((timeout / 60))"
     event task name "Wait for the lab host to answer"
     while true; do
         now="$(lab_host_stage "$config" "$user" "$@")"

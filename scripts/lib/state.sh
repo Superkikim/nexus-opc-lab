@@ -41,19 +41,17 @@ find_state() {
         if current="$(on_lab_host "$lab_ssh" "$ADMIN_USER" hostname 2>/dev/null ||
             on_lab_host "$lab_ssh" root hostname 2>/dev/null)"; then
             state=installed
-            printf 'It is on.\n'
+            printf 'The lab is on and matches the last deployment.\n'
             return 0
         fi
         printf 'It does not answer.\n'
     fi
     if [ -f "$approved_file" ]; then
         address="$(approved_address)"
-        printf '\nLooking for a lab host booted on the USB key, at %s...\n' "$address"
+        [ -f "$address_file" ] || say_looking
         if on_lab_host "$seed_ssh" "$SEED_USER" sudo -n true 2>/dev/null; then
             state=booted
-            printf 'The lab host is already booted on the USB key.\n'
-        else
-            printf 'There is none.\n'
+            printf 'The lab host is booted on the USB key.\n'
         fi
     fi
 }
@@ -78,18 +76,20 @@ check_reinstall() {
     [ -t 0 ] || [ -z "$new_seed" ] || die "--new-seed needs a terminal, to choose the USB key and show its QR code."
 }
 
-# Say what deploy is about to do, from what it found.
+# Say what this run does, once the lab is found: a few words.
 say_plan() {
     local stopped
-    if [ "$state" = booted ]; then
-        printf '\nnol installs the lab on it.\n'
-    elif [ ! -f "$address_file" ]; then
-        printf '\nNo lab is installed: nol installs one.\n'
+    if [ "$command" = reinstall ]; then
+        printf '\nReinstalling the lab.\n'
+    elif [ "$state" != installed ]; then
+        printf '\nInstalling the lab.\n'
     else
         stopped="$(python3 scripts/lab.py stopped)"
-        printf '\n%s\n' "${stopped:-The lab is installed: nol applies your changes to it. Nothing is erased.}"
-        [ -z "$stopped" ] || printf 'nol goes on from there.\n'
-        [ -n "$state" ] || printf 'First, it turns the lab host on, and waits until everything is ready.\n'
+        if [ -n "$stopped" ]; then
+            printf '\n%s Continuing.\n' "$stopped"
+        else
+            printf '\nApplying changes.\n'
+        fi
     fi
 }
 
@@ -109,10 +109,7 @@ find_lab() {
         elif [ "$state" != booted ]; then
             state=""
         fi
-        return 0
-    fi
-    say_plan
-    if [ -f "$address_file" ]; then
+    elif [ -f "$address_file" ]; then
         if [ -z "$state" ]; then
             address="$(cat "$address_file")"
             wake_lab_host

@@ -44,6 +44,7 @@ install_lab() {
     prepare_ansible
     find_lab
     check_versions
+    say_plan
     ip="$(remember ip "$ip")"
     name="$(remember name "$name")"
     # Before an installation, step 0 shows the page: it may ask something first.
@@ -60,6 +61,13 @@ install_lab() {
     succeeded=1
     access | report SUCCESS
 }
+
+# What you chose, for the page and the log: in the menu, or typed.
+your_choice="Typed: ./nol $*"
+if [ -n "${LAB_MENU_CHOICE:-}" ]; then
+    your_choice="$LAB_MENU_CHOICE, in the menu: ./nol $*"
+fi
+unset LAB_MENU_CHOICE
 
 # What was asked: the command, and its options.
 command=""

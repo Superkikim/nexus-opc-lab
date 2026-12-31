@@ -317,6 +317,10 @@ def check_live(sim, logs, run, found, done, answered):
         yield "the browser opened %s, not %s" % (opened, expected)
     if run.get("no_live_page"):
         return
+    typed = " ".join(["./nol", *command_of(run)])
+    first = (state_of(logs / "live.js")["answers"] or [{"message": ""}])[0]["message"]
+    if (first != "Typed: " + typed) if command_of(run) else ", in the menu: ./nol " not in first:
+        yield "live.js does not start with the command that was chosen, but with: %s" % first
     if not (logs / "live.html").is_file():
         yield "no live.html"
     elif '<script id="data" type="application/json">null</script>' not in (logs / "live.html").read_text():

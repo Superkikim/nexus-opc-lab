@@ -94,7 +94,7 @@ class Lab:
     def installed(self):
         """What is installed, in a few words."""
         if self.complete:
-            return "Installed: %d steps of %d." % (len(self.done), len(self.steps))
+            return "Last deployment: %d steps of %d." % (len(self.done), len(self.steps))
         number = min(set(self.steps) - set(self.done))
         return "The installation stopped at step %d of %d: %s." % (number, max(self.steps), self.steps[number])
 

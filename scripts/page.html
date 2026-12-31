@@ -408,7 +408,7 @@ function labReport(step) {
 }
 function answers(step) {
   if (!data.answers.length) return null;
-  return detail(step, "Your answers (" + data.answers.length + ")",
+  return detail(step, "Your choices (" + data.answers.length + ")",
     el("ul", "", "", ...data.answers.map((answer) => el("li", "", clock(answer.time) + "  " + answer.message))));
 }
 // A part that folds: open while its step goes on.

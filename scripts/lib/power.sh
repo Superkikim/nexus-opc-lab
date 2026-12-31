@@ -35,21 +35,22 @@ wake_lab_host() {
     local user="$ADMIN_USER"
     if [ -s "$mac_file" ]; then
         waking="$(cat "$mac_file")"
-        printf '\nTurning the lab host on, through the network. If it stays off, press its power\nbutton: Wake on LAN may be off in its firmware.\n'
+        printf 'Turning it on, through the network. If it stays off, press its power button.\n'
     else
-        printf '\nThe lab host is off, and its network card is not known yet: press its power button.\n'
+        printf 'Press its power button: nol does not know its network card yet.\n'
     fi
     if ! grep -q '"done": \[0, 1' "$steps_file" 2>/dev/null; then
         user=root
     fi
     wait_for_lab_host "$lab_ssh" "$user" "$RESTART_TIMEOUT" true
     waking=""
+    printf 'The lab has booted and matches the last deployment.\n'
 }
 
 # Once the lab host answers, follow the rest of the lab.
 follow_start() {
     remember_mac
-    printf '\nThe lab host answers. What runs on it starts: allow about ten minutes.\n'
+    printf 'Waiting for all services.\n'
     scripts/follow start "$START_TIMEOUT" || exit $?
 }
 
@@ -60,18 +61,19 @@ wait_for_lab() {
     local uptime status=0
     uptime="$(on_lab_host "$lab_ssh" "$ADMIN_USER" cut -d . -f 1 /proc/uptime 2>/dev/null)" || return 0
     if [ "${uptime:-0}" -lt "$START_LASTS" ] && [ -f "$vms_file" ]; then
-        printf '\nThe lab host started %s min ago. What runs on it may still be starting: nol waits\nuntil it is ready, before it changes anything.\n' "$((uptime / 60))"
-        scripts/follow start "$START_TIMEOUT" || status=$?
+        printf 'Waiting for all services.\n'
+        scripts/follow start "$START_TIMEOUT" quiet || status=$?
         [ "$status" -lt 128 ] || exit "$status"
-        [ "$status" = 0 ] || printf '\nnol goes on all the same: it may repair what did not start.\n'
+        [ "$status" = 0 ] || printf 'Not everything started. Continuing: this may repair it.\n'
     fi
 }
 
 wake_lab() {
     need_lab
     if lab_host_answers; then
-        printf 'It is already on.\n'
+        printf 'The lab is on and matches the last deployment.\n'
     else
+        printf 'It does not answer.\n'
         wake_lab_host
     fi
     follow_start

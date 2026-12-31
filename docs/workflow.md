@@ -31,7 +31,7 @@ The menu shows where the lab stands, and only offers what this state allows. For
 ```
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
  nexus-opc-lab                                ● ON   <lab host address>
- Installed: 8 steps of 8. No alert.
+ Last deployment: 8 steps of 8. No alert.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
  ❯ Apply changes  Bring the lab up to your code. Nothing is erased
@@ -156,7 +156,7 @@ It shows:
 | On top | Where the run stands: the step being installed, **Your turn** when the terminal asks a question, what failed, or that nothing was heard from `./nol` for a while |
 | **Start here** | Once [the vault](#passwords-and-keys) is made: where it is, and where its password is |
 | **The lab's pages** | A card for each web page of the lab, with its address and the account to sign in with. A card opens once its step is ready |
-| **Steps** | All of them: to come, in progress with the task running now, ready, failed, or installed before. The first one holds the report of the lab host and your answers |
+| **Steps** | All of them: to come, in progress with the task running now, ready, failed, or installed before. The first one holds **Your choices**: the command, chosen in the menu or typed, and your answers. After an installation, it also holds the report of the lab host |
 
 While it runs, you can open each web page as soon as its card is ready, and watch Grafana fill. **Look, but change nothing before the end:** no password, no setting.
 
@@ -267,7 +267,7 @@ The report page is one file: it has its data inside, needs no server, and works 
 
 None of these files holds a password, but they hold your network's addresses: they stay in the data directory, which Git ignores.
 
-What step 0 shows is not in `console.log`, as it has a QR code: the log starts with your answers, then step 1. A run that stops before step 1 installed nothing, and leaves no folder: only `live.html` shows how it ended.
+What step 0 shows is not in `console.log`, as it has a QR code: the log starts with your choices, then step 1. A run that stops before step 1 installed nothing, and leaves no folder: only `live.html` shows how it ended.
 
 ## If it stops
 
@@ -304,8 +304,6 @@ It does what the lab needs, and never erases an installed lab:
 | Its installation stopped | Continues where it stopped |
 | Installed | Applies your changes, to the Ansible files for example. It asks nothing |
 | Off | Turns it on, waits until everything is ready, then does the same |
-
-It first says what it found, and what it does.
 
 To turn the lab host on, it uses [Wake on LAN](power.md#turn-it-on). If the lab host started less than 15 minutes ago, it also waits for the virtual machines, the web pages and the alerts of the start, as `./nol wake` does. What still does not start does not stop it: running it again may repair that.
 

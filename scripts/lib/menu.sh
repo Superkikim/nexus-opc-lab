@@ -4,7 +4,7 @@
 
 # Open the menu, and do what is chosen. What only shows something comes back to it.
 open_menu() {
-    local file argument chosen
+    local file argument chosen title
     make_work_dir
     trap 'rm -rf "$work_dir"' EXIT
     file="$work_dir/choice"
@@ -20,6 +20,7 @@ open_menu() {
             *) break ;;
         esac
     done
+    title="$(cat "$file.title")"
     rm -rf "$work_dir"
-    exec ./nol "${chosen[@]}"
+    LAB_MENU_CHOICE="$title" exec ./nol "${chosen[@]}"
 }
