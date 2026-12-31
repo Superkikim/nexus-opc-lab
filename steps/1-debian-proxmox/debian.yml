@@ -40,6 +40,7 @@
       - chrony
       - dbus
       - efibootmgr
+      - ethtool
       - grub-efi-amd64
       - ifupdown2
       - intel-microcode
@@ -67,7 +68,7 @@
     - name: Read the network configuration
       ansible.builtin.include_tasks: "{{ common }}/tasks/read-network.yml"
 
-    # The question was asked before, by confirm.yml: see deploy.
+    # The question was asked before, by confirm.yml: see nol.
 
     # --- The disks ---------------------------------------------------------
 
@@ -226,8 +227,9 @@
             Suites: {{ debian_release }}
             Components: pve-no-subscription
             Signed-By: {{ proxmox_key }}
-        # The network card gets a fixed name, whatever the kernel.
-        - path: etc/systemd/network/50-{{ lan_card }}.link
+        # The network card gets a fixed name, whatever the kernel. network.yml adds that
+        # it can turn the lab host on.
+        - path: "{{ lan_card_file | relpath('/') }}"
           content: |
             [Match]
             PermanentMACAddress={{ net.mac }}

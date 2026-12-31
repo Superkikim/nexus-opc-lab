@@ -1,5 +1,5 @@
 # Configure the network of the lab host, once Debian is installed: the bridge,
-# and the address given with --ip, if any. The lab host restarts if needed.
+# the address given with --ip, if any, and Wake on LAN. The lab host restarts if needed.
 #
 # Variables:
 #   ip            address of the lab host (default: the one received from DHCP)
@@ -34,6 +34,35 @@
 
     - name: Remember the address
       ansible.builtin.include_tasks: tasks/save-address.yml
+
+    # The card then turns the lab host on when it receives a magic packet: see
+    # docs/power.md. Linux sets it at each start, from this file.
+    - name: Let the network card turn the lab host on
+      ansible.builtin.lineinfile:
+        path: "{{ lan_card_file }}"
+        insertafter: ^Name=
+        regexp: ^WakeOnLan=
+        line: WakeOnLan=magic
+
+    - name: Install the tool that sets up the network card
+      ansible.builtin.apt:
+        name: ethtool
+        update_cache: true
+        cache_valid_time: "{{ apt_cache_time }}"
+        lock_timeout: "{{ apt_lock_timeout }}"
+      register: download
+      until: download is succeeded
+      retries: "{{ download_retries }}"
+      delay: "{{ download_pause }}"
+
+    # Without waiting for the next start. Some cards cannot: the lab works without it.
+    - name: Turn it on now
+      ansible.builtin.shell: |
+        ethtool {{ lan_card }} | grep -qE '^\s*Wake-on: g' && exit 0
+        ethtool -s {{ lan_card }} wol g && echo changed
+      register: wake_on_lan
+      changed_when: "'changed' in wake_on_lan.stdout_lines"
+      failed_when: false
 
     - name: Restart the lab host, if its network changed
       ansible.builtin.include_tasks: tasks/restart.yml
