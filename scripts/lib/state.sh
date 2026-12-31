@@ -36,18 +36,24 @@ find_state() {
     state=""
     if [ -f "$address_file" ]; then
         address="$(cat "$address_file")"
+        say_looking
         # If Debian was just installed, only root can connect.
         if current="$(on_lab_host "$lab_ssh" "$ADMIN_USER" hostname 2>/dev/null ||
             on_lab_host "$lab_ssh" root hostname 2>/dev/null)"; then
             state=installed
+            printf 'It is on.\n'
             return 0
         fi
+        printf 'It does not answer.\n'
     fi
     if [ -f "$approved_file" ]; then
         address="$(approved_address)"
+        printf '\nLooking for a lab host booted on the USB key, at %s...\n' "$address"
         if on_lab_host "$seed_ssh" "$SEED_USER" sudo -n true 2>/dev/null; then
             state=booted
             printf 'The lab host is already booted on the USB key.\n'
+        else
+            printf 'There is none.\n'
         fi
     fi
 }
@@ -91,7 +97,8 @@ find_lab() {
         if [ -z "$state" ]; then
             address="$(cat "$address_file")"
             wake_lab_host
-            find_state
+            # It was just waited for: nothing more to say.
+            find_state >/dev/null
         fi
         [ -n "$state" ] || die "the lab host at $address does not answer."
         if [ "$state" = installed ] && [ -n "$name" ] && [ "$name" != "$current" ]; then

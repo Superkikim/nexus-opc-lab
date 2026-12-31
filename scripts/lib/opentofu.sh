@@ -12,6 +12,7 @@ tofu() {
 prepare_tofu() {
     export TF_DATA_DIR="$PWD/$tofu_home/data-${step_folder##*/}"
     export TF_IN_AUTOMATION=1
+    printf 'Preparing OpenTofu: the first time, it downloads what it needs...\n'
     retry tofu init -input=false -reconfigure -backend-config="path=$1/terraform.tfstate" >/dev/null ||
         die "cannot prepare OpenTofu."
 }

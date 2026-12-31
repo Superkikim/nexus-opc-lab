@@ -33,7 +33,8 @@ NAMED = 4
 
 class Stages:
     def __init__(self, limit, *stages):
-        """Each stage: what looks at it, and what to do if it never ends."""
+        """Each stage: what is waited for, what looks at it, and what to do if it never
+        ends."""
         self.limit, self.stages = limit, stages
         self.started = time.monotonic()
 
@@ -41,15 +42,20 @@ class Stages:
         for number, stage in enumerate(self.stages, 1):
             self.wait(number, *stage)
 
-    def wait(self, number, look, stuck):
+    def say(self, number, text):
+        print("    %d s, stage %d/%d: %s" % (time.monotonic() - self.started, number, len(self.stages), text), flush=True)
+
+    def wait(self, number, what, look, stuck):
         """Look until it is there. look returns whether it is, and where it stands."""
         begun = shown = time.monotonic()
         previous = None
+        # The first look may take a while.
+        self.say(number, "waiting for %s, %d min at most" % (what, self.limit // 60))
         while True:
             there, stands = look()
             now = time.monotonic()
             if stands != previous or now - shown >= REPEAT:
-                print("    %d s, stage %d/%d: %s" % (now - self.started, number, len(self.stages), stands), flush=True)
+                self.say(number, stands)
                 previous, shown = stands, now
             if there:
                 return
@@ -95,11 +101,11 @@ def start(limit):
     # Only what is installed: the installation may have stopped before the end.
     stages = []
     if lab.vms:
-        stages.append((machines, "Look at them in Proxmox VE."))
+        stages.append(("the virtual machines to run", machines, "Look at them in Proxmox VE."))
     if lab.pages():
-        stages.append((pages, "You can find how the parts of the lab start in docs/power.md."))
+        stages.append(("the web pages to answer", pages, "You can find how the parts of the lab start in docs/power.md."))
     if lab.watched():
-        stages.append((alerts, "Look at the monitoring virtual machine in Proxmox VE."))
+        stages.append(("the alerts of the start to go", alerts, "Look at the monitoring virtual machine in Proxmox VE."))
     Stages(limit, *stages).follow()
     left = same["alerts"]
     print("\nThe lab is on, at %s.%s" % (lab.address, " It has alerts: see ./nol status." if left else ""))
@@ -124,7 +130,7 @@ def stop(limit, boot_id):
             return True, "the lab host no longer answers"
         return False, "it stops, %d of %d web pages are still there" % (open_, total) if total else "it stops"
 
-    Stages(limit, (host, "Look at the screen of the lab host: it shows what it waits for.")).follow()
+    Stages(limit, ("the lab host to stop", host, "Look at the screen of the lab host: it shows what it waits for.")).follow()
 
 
 def main():

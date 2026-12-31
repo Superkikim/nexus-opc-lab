@@ -10,6 +10,7 @@ if [ "$state" != installed ]; then
 fi
 
 # From now on, the administration account runs everything.
+printf '\nChecking whether %s can already log in to the lab host...\n' "$ADMIN_USER"
 if ! on_lab_host "$lab_ssh" "$ADMIN_USER" sudo -n true 2>/dev/null; then
     playbook_as "$lab_ssh" root admin.yml
     on_lab_host "$lab_ssh" "$ADMIN_USER" sudo -n true || die "$ADMIN_USER cannot connect to $address."

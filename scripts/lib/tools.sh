@@ -6,6 +6,7 @@
 install_tools() {
     # nexus-seed is a Git submodule: a clone does not always include it.
     if [ ! -x nexus-seed/nexus-seed ]; then
+        printf 'Downloading nexus-seed...\n'
         retry git submodule update --init nexus-seed || die "cannot download nexus-seed."
     fi
     if ! cmp -s common/requirements.txt "$venv/requirements.txt"; then

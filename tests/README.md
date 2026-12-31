@@ -37,11 +37,11 @@ and what each step brings to the vault are data, in
 | Key | What |
 |---|---|
 | `command` | What follows `./nol`: `deploy` if it is not given, and an empty list for the menu |
-| `answers` | The questions, in order: their prompts and what is typed are in `answers`, above the scenarios. Those of the menu start with `menu:` |
+| `answers` | The questions, in order: their prompts and what is typed are in `answers`, above the scenarios. Those of the menu start with `menu:`. `menu: quit` waits for a menu that opens: it hides the cursor |
 | `done` | The last step that is installed after the run: all of them if it is not given |
 | `shown` | The last step that the page shows as installed, if it differs |
 | `result` | How the run ends. `null`: it stopped before step 1, and `live` says how the page shows its end |
-| `says` | What `./nol` must say |
+| `says` | What `./nol` must say: a text, or a list of them |
 | `interrupt` | The playbook during which Ctrl-C is pressed, or `ping`: while the lab host is waited for |
 | `status` | The exit status. Below 0: the signal that ended it, -2 for Ctrl-C |
 | `refused` | An installation refused before it starts |

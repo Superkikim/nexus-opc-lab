@@ -11,6 +11,7 @@ need_lab() {
 }
 
 lab_host_answers() {
+    say_looking
     on_lab_host "$lab_ssh" "$ADMIN_USER" true 2>/dev/null
 }
 
@@ -55,7 +56,7 @@ follow_start() {
 wake_lab() {
     need_lab
     if lab_host_answers; then
-        printf '\nThe lab host is already on.\n'
+        printf 'It is already on.\n'
     else
         wake_lab_host
     fi

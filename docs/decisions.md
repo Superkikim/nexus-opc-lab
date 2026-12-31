@@ -395,6 +395,7 @@ You can find the details on the [Power off and on page](power.md).
 This part is for people who change the lab. A step that fails must say where and why, without anyone having to search. These are the rules for every wait of `./nol`:
 
 - **A wait follows the stages of what it waits for.** The message then says where to look, not only that time ran out.
+- **A wait first says what it waits for.** Even a check of a few seconds does, such as looking for a lab host that may be off: without a word, `./nol` seems stuck.
 - **Each stage has its own proof and its own diagnosis.** The proof checks that the stage is reached, instead of guessing it from the final result. If it is not, the diagnosis shows what concerns that stage only: state, logs, settings.
 - **The limit is on the lack of progress.** A slow step that moves on is not stopped, and a stuck one is not waited for until the end. A total limit remains, as a safety net.
 - **Waiting stops once it is useless.** A service that failed, or a container that restarts again and again, will not recover by waiting.

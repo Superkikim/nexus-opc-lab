@@ -33,6 +33,11 @@ on_lab_host() {
     ssh -n -F "$config" -l "$user" -o BatchMode=yes -o ConnectTimeout=5 "$address" "$@"
 }
 
+# Say what is looked for, before a check that takes seconds if the lab host is off.
+say_looking() {
+    printf '\nLooking for the lab host at %s...\n' "$address"
+}
+
 # What tells one start of the installed lab host from another: nothing if it does
 # not answer.
 boot_id() {
@@ -78,7 +83,8 @@ except subprocess.TimeoutExpired:
 wait_for_lab_host() {
     local config="$1" user="$2" timeout="$3" started=$SECONDS now stage previous="" shown=0
     shift 3
-    printf 'Waiting for the lab host at %s\n' "$address"
+    printf 'Waiting for the lab host at %s, %s min at most: its network, its SSH server, the\nlogin, then the end of its start.\n' \
+        "$address" "$((timeout / 60))"
     event task name "Wait for the lab host to answer"
     while true; do
         now="$(lab_host_stage "$config" "$user" "$@")"
@@ -117,6 +123,7 @@ free_port() {
 open_tunnel() {
     local target="$1"
     shift
+    printf '\nConnecting to %s, through the lab host...\n' "$target"
     ssh -f -N -M -S "$tunnel" -F "$lab_ssh" -o BatchMode=yes -o ExitOnForwardFailure=yes \
         "$@" "$address" || die "cannot reach $target through SSH."
 }

@@ -117,6 +117,7 @@ if [ "$state" != booted ]; then
     fi
     installed_boot=""
     if [ -n "$installed_address" ]; then
+        printf '\nLooking for the USB key in the lab host at %s...\n' "$installed_address"
         installed_boot="$(installed_boot_id)"
         restart_on_key
     fi

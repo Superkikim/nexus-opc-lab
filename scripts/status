@@ -44,6 +44,8 @@ def main():
     signal.signal(signal.SIGINT, signal.SIG_DFL)
     lab = Lab()
     running, lab.holder = lab.holder and lab.running(), None
+    if lab.address and not running:
+        print("\n%s" % lab.looking(), flush=True)
     state = lab.state()
     text, color = STATES[state]
     on = state in ("installed", "stopped")
@@ -64,7 +66,7 @@ def main():
         print()
         show("Last run", "%s, %s" % when(run))
     if on and lab.watched():
-        print()
+        print("\nAsking the monitoring for its alerts...", flush=True)
         alerts = lab.alerts()
         good = alerts == []
         show("Alerts", style(count(alerts), GREEN if good else YELLOW if alerts is None else RED), *("- " + alert for alert in alerts or []))

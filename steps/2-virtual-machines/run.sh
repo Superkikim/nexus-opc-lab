@@ -14,8 +14,8 @@ export PROXMOX_VE_INSECURE=true
 PROXMOX_VE_API_TOKEN="$(cat "$token_file")"
 export PROXMOX_VE_API_TOKEN
 
-printf '\nCreating the virtual machines (a few minutes)...\n'
 prepare_tofu "$tofu_dir"
+printf '\nCreating the virtual machines (a few minutes)...\n'
 create_vms() {
     tofu_apply "Virtual machines" -parallelism=4 -var-file="$description" \
         -var "ssh_public_key=$(cat "$ssh_key.pub")" -var "admin_user=$ADMIN_USER" -var "min_hdds=$MIN_HDDS" \

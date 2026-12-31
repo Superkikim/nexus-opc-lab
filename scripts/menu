@@ -123,8 +123,8 @@ def row(chosen, title, text, *codes):
 class Menu:
     def __init__(self, terminal):
         self.terminal = terminal
-        terminal.draw([[("Looking for the lab...", DIM)]])
         self.lab = Lab()
+        terminal.draw([[(self.lab.looking(), DIM)]])
         self.state = self.lab.state()
         self.pool = concurrent.futures.ThreadPoolExecutor(1)
         # Longer to know: the menu does not wait for it.

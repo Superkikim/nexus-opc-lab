@@ -121,6 +121,10 @@ class Lab:
             return None
         return done.stdout if done.returncode == 0 else None
 
+    def looking(self):
+        """What to say before "state", which takes seconds if the lab host is off."""
+        return "Looking for the lab host%s..." % (" at " + self.address if self.address else "")
+
     def on(self):
         """Whether the installed lab host answers. If Debian was just installed, only
         root can connect."""

@@ -382,8 +382,10 @@ def check_killed(sim, repo, run, data, status, group, kept_lab):
 
 def check_left(sim, repo, run, found, output, group):
     """What is wrong in what any command says and leaves."""
-    if run.get("says", "") not in output:
-        yield "nol did not say: %s" % run["says"]
+    says = run.get("says", [])
+    for text in [says] if isinstance(says, str) else says:
+        if text not in output:
+            yield "nol did not say: %s" % text
     if "Traceback" in output:
         yield "a Python program ended with a traceback"
     for item in found:
