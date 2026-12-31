@@ -293,7 +293,7 @@ def nexus_seed(arguments):
     disks = [{"name": name, "size_bytes": size * 10 ** 9, "usb": False, "model": "Disk", "serial": "S-" + name}
              for name, size, _ in DISKS]
     write(data / "receiver" / "approved.json",
-          {"address": ADDRESS, "machine": {"cpu": {"cores": 16}, "memory_bytes": 128 * 1024 ** 3, "disks": disks}})
+          {"seed_id": "SIMKEY", "address": ADDRESS, "machine": {"cpu": {"cores": 16}, "memory_bytes": 128 * 1024 ** 3, "disks": disks}})
     write(data / "receiver" / "keys" / "SIMKEY.json", {"name": "SIMKEY"})
     write(data / "controller" / "ssh_config", "# simulated\n")
     for name in ("controller/id_ed25519", "controller/id_ed25519.pub", "receiver/cert.pem", "receiver/key.pem"):

@@ -45,7 +45,7 @@ In the Proxmox VE web interface, choose *Reboot* on the node, after a new kernel
 ./nol status
 ```
 
-It shows whether the lab is on, its installed steps, its versions and its alerts.
+It shows whether the lab is on, the ID of its seed, its installed steps, its versions and its alerts. The seed is the USB key that the lab host was installed with. Your authenticator app shows the same ID: `nexus-seed: <ID>`.
 
 ## Reinstall it
 

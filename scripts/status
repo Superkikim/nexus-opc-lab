@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Show how the lab is: whether it is on, its installed steps, its versions and its
-alerts. Nothing is changed.
+"""Show how the lab is: whether it is on, the ID of its seed, its installed steps, its
+versions and its alerts. Nothing is changed.
 
 Usage: status
 
@@ -54,6 +54,8 @@ def main():
         show("Running", style(running, YELLOW))
     where = " at %s" % lab.address if lab.address and state != "key" else ""
     show("Lab host", style(text + where if on else text, *filter(None, [color, BOLD if on else None])))
+    if lab.seed:
+        show("Seed ID", lab.seed)
     if lab.done:
         print()
         show("Steps", *("%s %d. %s" % (style("✓", GREEN) if number in lab.done else "·", number, name) for number, name in lab.steps.items()))

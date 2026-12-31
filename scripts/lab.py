@@ -69,6 +69,8 @@ class Lab:
         self.admin = where["LAB_ADMIN_USER"]
         self.monitoring = where["LAB_MONITORING_VM"]
         self.keys = sorted(path.stem for path in Path(where["LAB_KEYS_DIR"]).glob("*.json"))
+        # The USB key that the lab host started on: its name in the authenticator app.
+        self.seed = read_json(where["LAB_APPROVED_FILE"], {}).get("seed_id", "")
         self.logs = Path(where["LAB_LOGS_DIR"])
         self.steps = {number: scalar(folder / "step.yml", "name") for number, folder in step_folders().items()}
         kept = read_json(where["LAB_STEPS_FILE"], {})
