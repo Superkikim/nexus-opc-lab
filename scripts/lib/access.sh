@@ -2,36 +2,41 @@
 #
 # shellcheck shell=bash disable=SC2034,SC2154 # variables shared with the other files
 
-# Passwords are named, never shown.
+# A path to copy into a command, from any folder. Argument: the path, absolute.
+to_copy() {
+    case "$1" in
+        *[[:space:]]*) printf '"%s"' "$1" ;;
+        *) printf '%s' "$1" ;;
+    esac
+}
+
+# Passwords are named, never shown. The advice is in docs/getting-started.md.
 access() {
-    local vault_key="Its password is vault_password in $vault_store. You can
-  change it in KeePassXC, according to your security needs: nol then asks
-  for it."
+    local vault_key
+    vault_key="vault_password, in $(to_copy "$vault_store")"
     if ! grep -q vault_password "$vault_store"; then
-        vault_key="Its password is the one you chose. nol does not keep it: it asks for it."
+        vault_key="the one you chose"
     fi
+    printf '\n  Web pages\n'
     scripts/report --services "$services_file"
     cat <<EOF
 
-  Passwords and keys are in the lab's vault, a KeePass database:
-    $vault_file
-  Open it with KeePassXC: https://keepassxc.org/download/
-  $vault_key
-  The lab is deployed: you may also change the passwords of its accounts, in each
-  service first, then in the vault.
-  Every page also takes $SSO_USER, through single sign-on: it is the first
-  entry of the vault. It manages the other accounts, in Keycloak. The accounts
-  above stay, for the day single sign-on is down.
-  On Proxmox VE, the realm is "sso" for $SSO_USER, "Linux PAM" for $ADMIN_USER.
-  The browser warns about the certificates: they are the lab's own, accept them.
+  Sign in
+    User         $SSO_USER, with single sign-on (Proxmox VE: realm "sso")
+    Password     first entry of the vault
 
-  SSH to the lab host, or to a virtual machine:
-    ssh -F "$lab_ssh" $address
-    ssh -F "$lab_ssh" ${vms%%,*}
-  Virtual machines: ${vms//,/, }
-  Kubernetes' nodes: ${nodes//,/, }
+  Vault, to open with KeePassXC
+    File         $(to_copy "$vault_file")
+    Password     $vault_key
+
+  SSH
+    Command      ssh -F $(to_copy "$lab_ssh") <server>
+    Servers      $address (lab host)
+                 ${vms//,/, }
+                 ${nodes//,/, }
 EOF
     if [ -z "$ip" ]; then
-        printf '  Reserve the address %s on your DHCP server, or give it a fixed one with\n  ./nol deploy --ip.\n' "$address"
+        printf '\n  Address\n    %s comes from your DHCP server: reserve it there, or run\n    ./nol deploy --rerun --ip <ADDRESS>\n' "$address"
     fi
+    printf '\n  More: %s\n' "$(to_copy "$PWD/docs/getting-started.md")"
 }

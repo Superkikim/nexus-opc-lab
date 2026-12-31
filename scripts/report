@@ -27,15 +27,11 @@ WIDTH = 78
 
 
 def services(path):
-    """The web pages of the lab: where to open them, and with which account."""
+    """The web pages of the lab: where to open them."""
     with open(path) as file:
         saved = json.load(file)
-    rows = [("Page", "Address", "User", "Password: entry of the vault")]
     for page in saved["pages"]:
-        rows.append((page["title"], "https://%s:%s%s" % (saved["lab_host"], page["lan_port"], page.get("path", "")), page["user"], page.get("entry", page["password"])))
-    widths = [max(len(row[column]) for row in rows) for column in range(4)]
-    for row in rows:
-        print("  " + "  ".join(cell.ljust(width) for cell, width in zip(row, widths)).rstrip(), flush=True)
+        print("    %-12s https://%s:%s%s" % (page["title"], saved["lab_host"], page["lan_port"], page.get("path", "")), flush=True)
 
 
 def answers(path):

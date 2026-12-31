@@ -199,7 +199,7 @@ When a run ends, `./nol` shows a report:
 - when it started and ended, and how long each step took
 - the number of errors and of warnings, and the warnings themselves
 - where the log and the report page of the run are
-- after a success, the lab's web pages, and how to reach the lab host
+- after a success, the lab's web pages, how to sign in, where the vault is, and how to connect with SSH
 
 For example, its beginning:
 
