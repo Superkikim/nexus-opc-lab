@@ -93,6 +93,12 @@ def in_menu(run):
     return command_of(run) == [] or any(name.startswith(MENU) for name in run["answers"])
 
 
+def menu_titles():
+    """What the menu may offer for deploy, in its words."""
+    options = json.loads((TESTS.parent / "scripts" / "commands.json").read_text())["groups"][0]["options"]
+    return {title for option in options.values() for title in option["menu"].values()}
+
+
 def play(sim, repo, run, answers):
     """Run nol on a pseudo-terminal. Returns its status, what it said, and its
     process group."""
@@ -322,10 +328,10 @@ def check_live(sim, logs, run, found, done, answered):
         yield "the browser opened %s, not %s" % (opened, expected)
     if run.get("no_live_page"):
         return
-    typed = "./nol " + " ".join(command_of(run))
-    first = (state_of(logs / "live.js")["answers"] or [{"message": ""}])[0]["message"]
-    if ", in the menu: " + typed not in first if in_menu(run) else first != "Typed: " + typed:
-        yield "live.js does not start with the command that was chosen, but with: %s" % first
+    typed = " ".join(["./nol", *command_of(run)])
+    said = [answer["message"] for answer in state_of(logs / "live.js")["answers"]]
+    if said[:1] != [typed] or any(message in menu_titles() for message in said[1:2]) != in_menu(run):
+        yield "live.js does not start with %s%s, but with: %s" % (typed, ", then the choice in the menu" * in_menu(run), said[:2])
     if not (logs / "live.html").is_file():
         yield "no live.html"
     elif '<script id="data" type="application/json">null</script>' not in (logs / "live.html").read_text():

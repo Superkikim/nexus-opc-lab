@@ -26,7 +26,7 @@ choose_what() {
     { read -r command_chosen && read -r option; } <"$file"
     title="$(cat "$file.title")"
     rm -rf "$work_dir"
-    LAB_MENU_CHOICE="$title" exec ./nol "$@" "$option"
+    LAB_TYPED="$typed" LAB_MENU_CHOICE="$title" exec ./nol "$@" "$option"
 }
 
 # Open the menu, and do what is chosen. What only shows something comes back to it.
@@ -49,5 +49,5 @@ open_menu() {
     done
     title="$(cat "$file.title")"
     rm -rf "$work_dir"
-    LAB_MENU_CHOICE="$title" exec ./nol "${chosen[@]}"
+    LAB_TYPED="$typed" LAB_MENU_CHOICE="$title" exec ./nol "${chosen[@]}"
 }

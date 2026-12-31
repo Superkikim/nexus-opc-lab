@@ -171,7 +171,7 @@ It shows:
 | On top | Where the run stands: the step being installed, **Your turn** when the terminal asks a question, what failed, or that nothing was heard from `./nol` for a while |
 | **Start here** | Once [the vault](#passwords-and-keys) is made: where it is, and where its password is |
 | **The lab's pages** | A card for each web page of the lab, with its address and the account to sign in with. A card opens once its step is ready |
-| **Steps** | All of them: to come, in progress with the task running now, ready, failed, or installed before. The first one holds **Your choices**: the command, chosen in the menu or typed, and your answers. After an installation, it also holds the report of the lab host |
+| **Steps** | All of them: to come, in progress with the task running now, ready, failed, or installed before. The first one holds **Your choices**: the command you typed, what you chose in the menu, and your answers. After an installation, it also holds the report of the lab host |
 
 While it runs, you can open each web page as soon as its card is ready, and watch Grafana fill. **Look, but change nothing before the end:** no password, no setting.
 

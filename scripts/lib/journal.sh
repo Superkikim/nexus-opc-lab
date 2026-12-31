@@ -22,7 +22,8 @@ start_run() {
     trap 'exit 130' INT
     mkdir -p "$run_dir"
     : >"$LAB_EVENTS"
-    event choice message "$your_choice"
+    event choice message "$typed"
+    [ -z "$menu_choice" ] || event choice message "$menu_choice"
     say_how_to_go_on
 }
 
@@ -55,7 +56,7 @@ start_recording() {
     if [ -n "$(git status --porcelain 2>/dev/null)" ]; then
         commit="$commit, with changes not committed"
     fi
-    printf 'Log of %s, commit %s. The USB key is not in it.\n' "$typed" "$commit"
+    printf 'Log of %s, commit %s. The USB key is not in it.\n' "$this_command" "$commit"
     scripts/report --answers "$LAB_EVENTS"
 }
 

@@ -62,13 +62,12 @@ install_lab() {
     access | report SUCCESS
 }
 
-# What you chose, for the page and the log: in the menu, or typed.
-typed="./nol $*"
-your_choice="Typed: $typed"
-if [ -n "${LAB_MENU_CHOICE:-}" ]; then
-    your_choice="$LAB_MENU_CHOICE, in the menu: $typed"
-fi
-unset LAB_MENU_CHOICE
+# For the page and the log: this command, the one you typed, and what you chose in the
+# menu, which starts nol again with the options of your choice.
+this_command="./nol${*:+ $*}"
+typed="${LAB_TYPED:-$this_command}"
+menu_choice="${LAB_MENU_CHOICE:-}"
+unset LAB_TYPED LAB_MENU_CHOICE
 
 # What was asked: the command, and its options.
 command=""
