@@ -2,13 +2,12 @@
 """Follow the lab while it starts, once the lab host answers, or while it stops.
 
 Usage: follow start LIMIT [quiet]
-       follow stop LIMIT [BOOT_ID]
+       follow stop LIMIT
 
 start  waits until the virtual machines run, the web pages answer, then until the
        alerts that a start raises are gone. What is left of them is shown: a lab can
        have one from before. quiet: it does not say at the end that the lab is on
-stop   waits until the lab host no longer answers. With BOOT_ID, which tells one start
-       from another, also ends once the lab host has started again
+stop   waits until the lab host no longer answers
 
 LIMIT is how long one stage may take, in seconds. A line says where it stands when that
 changes, and every minute. Exit status 1: a stage did not end.
@@ -112,17 +111,13 @@ def start(limit, quiet):
         print("\nThe lab is on, at %s.%s" % (lab.address, " It has alerts: see ./nol status." if left else ""))
 
 
-def stop(limit, boot_id):
+def stop(limit):
     lab = Lab()
     total = len(lab.pages())
     silent = 0
 
     def host():
         nonlocal silent
-        if boot_id:
-            now = lab.ssh("cat", "/proc/sys/kernel/random/boot_id")
-            if now and now.strip() != boot_id:
-                return True, "the lab host has started again"
         # While it stops, it refuses the logins: its pages, on its own address, disappear
         # with the virtual machine that has each one.
         open_ = len(lab.reachable())
@@ -139,8 +134,8 @@ def main():
     signal.signal(signal.SIGINT, signal.SIG_DFL)
     if sys.argv[1:2] == ["start"] and (len(sys.argv) == 3 or sys.argv[3:] == ["quiet"]):
         start(int(sys.argv[2]), len(sys.argv) == 4)
-    elif len(sys.argv) in (3, 4) and sys.argv[1] == "stop":
-        stop(int(sys.argv[2]), sys.argv[3] if len(sys.argv) == 4 else "")
+    elif len(sys.argv) == 3 and sys.argv[1] == "stop":
+        stop(int(sys.argv[2]))
     else:
         sys.exit(__doc__)
 

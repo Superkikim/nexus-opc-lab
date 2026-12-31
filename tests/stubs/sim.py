@@ -235,10 +235,7 @@ def ssh(arguments):
             print("%d %s %s 4096 16.00 1" % (number, name, "stopped" if name == plan().get("vm_down") else "running"))
     elif command.startswith("sudo -n systemctl "):
         record("power", action=rest[-2])
-        if "poweroff" in command:
-            set_state(off=True)
-        else:
-            set_state(starts=now.get("starts", 1) + 1)
+        set_state(off=True)
     elif command.endswith("/api/v1/alerts"):
         print(json.dumps({"data": {"alerts": [{"state": "firing", "labels": {"alertname": name, "where": "ceph1"}} for name in plan().get("alerts", [])]}}))
     elif command.startswith("lsblk "):

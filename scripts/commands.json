@@ -44,16 +44,6 @@
       }
     },
     {
-      "name": "restart",
-      "help": "Restart the lab host, and follow its start until everything is ready. Refused while a deployment runs.",
-      "menu": "Restart the lab host, and follow it until all is ready",
-      "confirm": {
-        "title": "RESTART THE LAB?",
-        "lines": ["Everything stops in order, then starts again.", "It takes about a quarter of an hour."],
-        "yes": "to restart it"
-      }
-    },
-    {
       "name": "status",
       "help": "Show whether the lab is on, its installed steps, its versions and its alerts. It changes nothing.",
       "menu": "See the steps, the versions and the alerts"

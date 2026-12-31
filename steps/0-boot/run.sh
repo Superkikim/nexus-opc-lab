@@ -13,10 +13,11 @@ boot_stage() {
 waits_for_boot="Waiting for the lab host to start on the USB key"
 boot_menu="choose the USB key in the boot menu of the lab host"
 
-# The start of the installed lab host: see boot_id.
+# What tells one start of the installed lab host from another: nothing if it does
+# not answer.
 installed_boot_id() {
     local address="$installed_address"
-    boot_id
+    on_lab_host "$lab_ssh" "$ADMIN_USER" cat /proc/sys/kernel/random/boot_id 2>/dev/null || true
 }
 
 find_key() {
@@ -48,7 +49,7 @@ restart_lab_host() {
 # Follow the lab host until it has started on the USB key: nexus-seed writes it in
 # $booted_file. Restart it when the key is put in, if put_key is set. If it starts
 # on its installed system instead, say so and what to do.
-# Argument: the boot_id of its installed system before that, if it has one.
+# Argument: the installed_boot_id of its installed system before that, if it has one.
 follow_boot() {
     local known="$1" making="" now found
     [ "$command" != create ] || making=1

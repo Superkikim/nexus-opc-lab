@@ -1,4 +1,4 @@
-# Turn the lab on, off, or both. See docs/power.md.
+# Turn the lab on, or off. See docs/power.md.
 #
 # shellcheck shell=bash disable=SC2034,SC2154 # variables shared with the other files
 
@@ -79,35 +79,14 @@ wake_lab() {
     follow_start
 }
 
-# Before the lab host stops: nothing else works on the lab, and it answers.
-prepare_stop() {
+shut_lab_down() {
     need_lab
     take_lock
     lab_host_answers ||
         die "the lab host at $address does not answer: it is off already, or this computer does not reach it."
     remember_mac
-}
-
-# Ask the lab host to stop or to restart. Argument: poweroff or reboot.
-ask_systemd() {
-    on_lab_host "$lab_ssh" "$ADMIN_USER" sudo -n systemctl "$1" --no-block || die "the lab host refuses to stop."
-}
-
-shut_lab_down() {
-    prepare_stop
     printf '\nThe lab stops: the instances, the virtual machines, then the lab host.\n'
-    ask_systemd poweroff
+    on_lab_host "$lab_ssh" "$ADMIN_USER" sudo -n systemctl poweroff --no-block || die "the lab host refuses to stop."
     scripts/follow stop "$STOP_TIMEOUT" || exit $?
     printf '\nThe lab host has left the network: it turns off within seconds.\nTurn it on again with ./nol wake.\n'
-}
-
-restart_lab() {
-    local before
-    prepare_stop
-    before="$(boot_id)"
-    printf '\nThe lab stops, then the lab host restarts.\n'
-    ask_systemd reboot
-    scripts/follow stop "$STOP_TIMEOUT" "$before" || exit $?
-    wait_for_lab_host "$lab_ssh" "$ADMIN_USER" "$RESTART_TIMEOUT" true
-    follow_start
 }

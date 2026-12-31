@@ -38,12 +38,6 @@ say_looking() {
     printf '\nLooking for the lab host at %s...\n' "$address"
 }
 
-# What tells one start of the installed lab host from another: nothing if it does
-# not answer.
-boot_id() {
-    on_lab_host "$lab_ssh" "$ADMIN_USER" cat /proc/sys/kernel/random/boot_id 2>/dev/null || true
-}
-
 # Where the start of the lab host stands: the first of these stages that is not
 # passed, then why, one per line. Ctrl-C stops its Python programs without a word.
 # Arguments: SSH configuration, user, command.

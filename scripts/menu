@@ -33,7 +33,7 @@ STATES = {
     "running": ("◐", "AT WORK", CYAN),
 }
 # The commands that each state allows, in groups: the first one is the most useful.
-ON = [["deploy", "status", "report"], ["restart", "shutdown"], ["reinstall"]]
+ON = [["deploy", "status", "report"], ["shutdown"], ["reinstall"]]
 OFF = [["wake", "deploy", "status", "report"], ["reinstall"]]
 ALLOWED = {
     "empty": [["deploy", "report"]],

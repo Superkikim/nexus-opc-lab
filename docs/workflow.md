@@ -38,7 +38,6 @@ The menu shows where the lab stands, and only offers what this state allows. For
    Status         See the steps, the versions and the alerts
    Report         Open the report of a run in the browser
 
-   Restart        Restart the lab host, and follow it until all is ready
    Shutdown       Stop everything in order, and turn the lab host off
 
    Reinstall      ERASE the lab, and install a new one
@@ -55,7 +54,7 @@ The menu shows where the lab stands, and only offers what this state allows. For
 - `q` leaves the menu.
 - The last line shows the command that does the same.
 
-**Shutdown** and **Restart** ask you to confirm in the menu. Typed as commands, they do not ask, so they work in a scheduled task. Without a terminal, `./nol` alone shows the help. A command can also run without a question: see [Answer in advance](#answer-in-advance).
+**Shutdown** asks you to confirm in the menu. Typed as a command, it does not ask, so it works in a scheduled task. Without a terminal, `./nol` alone shows the help. A command can also run without a question: see [Answer in advance](#answer-in-advance).
 
 | Command | What it does |
 |---|---|
@@ -63,7 +62,6 @@ The menu shows where the lab stands, and only offers what this state allows. For
 | `./nol reinstall` | Erase the lab, and install a new one, with the same USB key. You type ERASE before the disks are erased, unless you give --erase. |
 | `./nol wake` | Turn the lab host on through the network, and follow its start until everything is ready. |
 | `./nol shutdown` | Stop everything in order, turn the lab host off, and wait until it no longer answers. Refused while a deployment runs. |
-| `./nol restart` | Restart the lab host, and follow its start until everything is ready. Refused while a deployment runs. |
 | `./nol status` | Show whether the lab is on, its installed steps, its versions and its alerts. It changes nothing. |
 | `./nol report` | Ask which run, then open its report in the browser. |
 | `./nol help` | Show this help. --help does the same, also after a command. |
@@ -79,7 +77,7 @@ The menu shows where the lab stands, and only offers what this state allows. For
 | `--vault-password-file FILE` | `deploy`, `reinstall` | File whose first line is the password of the vault, if you changed it. Otherwise, it is asked. |
 | `--last` | `report` | Open the report of the last run, without asking which one. |
 
-Only one of `deploy`, `reinstall`, `shutdown` and `restart` works at a time. A second one is refused, and names the first. `wake`, `shutdown` and `restart` are explained on the [Power off and on page](power.md).
+Only one of `deploy`, `reinstall` and `shutdown` works at a time. A second one is refused, and names the first. `wake` and `shutdown` are explained on the [Power off and on page](power.md).
 
 ## What a run does
 

@@ -36,7 +36,7 @@
     "menu: quit": ["\u001b[?25l", "q"],
     "menu: shutdown": ["Same as: ./nol deploy", "ss"],
     "menu: turn off": ["to turn it off, Enter to go back", "y"],
-    "menu: reinstall": ["Same as: ./nol deploy", "rrr"],
+    "menu: reinstall": ["Same as: ./nol deploy", "rr"],
     "menu: same key": ["Same as: ./nol reinstall", ""],
     "menu: Ctrl-C": ["Same as: ./nol deploy", "\u0003"],
     "Ctrl-C at the report": ["Which run? [1]", "\u0003"]
@@ -176,15 +176,14 @@
        {"command": ["deploy", "--help"], "answers": [], "refused": true, "status": 0, "says": "Usage: ./nol"},
        {"command": ["wake", "--ip", "192.0.2.10"], "answers": [], "status": 2, "says": "wake has no option '--ip'"},
        {"command": ["update"], "answers": [], "status": 2, "says": "unknown command 'update'"}]},
-    {"name": "a lab turned off, then on, then restarted",
+    {"name": "a lab turned off, then on",
      "runs": [
        {"answers": ["erase"], "status": 0, "result": "SUCCESS", "playbooks": "install"},
        {"command": ["shutdown"], "answers": [], "terminal": false, "status": 0, "power": ["poweroff"], "says": ["Looking for the lab host at 192.0.2.10...", "waiting for the lab host to stop, 20 min at most", "The lab host has left the network"]},
        {"command": ["status"], "answers": [], "status": 0, "says": ["Looking for the lab host at 192.0.2.10...", "does not answer. Turn it on with ./nol wake."]},
-       {"command": ["restart"], "answers": [], "status": 1, "says": "does not answer: it is off already"},
+       {"command": ["shutdown"], "answers": [], "status": 1, "says": "does not answer: it is off already"},
        {"command": ["wake"], "answers": [], "status": 0, "says": "The lab is on, at 192.0.2.10."},
-       {"command": ["status"], "answers": [], "status": 0, "alerts": ["Server down"], "says": ["Asking the monitoring for its alerts...", "1 alert. - Server down: ceph1"]},
-       {"command": ["restart"], "answers": [], "status": 0, "power": ["reboot"], "says": "The lab is on, at 192.0.2.10."}]},
+       {"command": ["status"], "answers": [], "status": 0, "alerts": ["Server down"], "says": ["Asking the monitoring for its alerts...", "1 alert. - Server down: ceph1"]}]},
     {"name": "a lab that is off, turned on by deploy",
      "runs": [
        {"answers": ["erase"], "status": 0, "result": "SUCCESS", "playbooks": "install"},

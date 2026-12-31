@@ -37,11 +37,7 @@ If the lab host stays off, press its power button: `./nol wake` keeps waiting, a
 
 ## Restart it
 
-```sh
-./nol restart
-```
-
-It stops everything in order, restarts the lab host, and follows the start.
+In the Proxmox VE web interface, choose *Reboot* on the node, after a new kernel for example. Everything stops in order, then starts again. To follow the start, run `./nol wake` once the lab host is back.
 
 ## See how it is
 

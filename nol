@@ -102,7 +102,6 @@ case "$command" in
         ;;
     wake) wake_lab ;;
     shutdown) shut_lab_down ;;
-    restart) restart_lab ;;
     reinstall)
         check_reinstall
         install_lab
