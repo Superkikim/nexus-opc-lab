@@ -9,6 +9,7 @@
 
 set -euo pipefail
 
+called_from="$PWD"
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
 # The functions of nol, by subject.
@@ -31,6 +32,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 
 # Install the lab, or go on with it: the commands deploy and reinstall.
 install_lab() {
+    find_vault_password_file
     make_data_dir
     take_lock
     install_tools
@@ -65,6 +67,10 @@ ip=""
 name=""
 verbose=""
 new_seed=""
+erase=""
+extra_ssds=""
+vault_password_file=""
+last=""
 asked="$(python3 scripts/commands.py parse "$@")" || exit $?
 while IFS='=' read -r key value; do
     printf -v "$key" '%s' "$value"
@@ -81,7 +87,11 @@ case "$command" in
         ;;
     help) python3 scripts/commands.py help ;;
     status) scripts/status ;;
-    report) scripts/page "$logs_dir" --choose ;;
+    report)
+        choice=--choose
+        [ -z "$last" ] || choice=--open
+        scripts/page "$logs_dir" "$choice"
+        ;;
     wake) wake_lab ;;
     shutdown) shut_lab_down ;;
     restart) restart_lab ;;

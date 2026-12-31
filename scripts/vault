@@ -13,8 +13,9 @@ they were installed already. "end", after the step, adds the keys and files it
 made, and the addresses of its web pages.
 
 The vault is DATA_DIR/vault.kdbx. DATA_DIR/secrets.json holds its password, until
-you change it in KeePassXC: this program then asks for it. PASSWORD_FILE keeps it
-as long as nol runs. All these files are private.
+you change it in KeePassXC: this program then reads it in the file that
+$LAB_VAULT_PASSWORD_FILE names, or asks for it. PASSWORD_FILE keeps it as long as nol
+runs. All these files are private.
 
 You may use the vault during a run. It is read again before each change, and
 written at once: what you add stays.
@@ -147,7 +148,7 @@ class Vault:
                 if password != used:
                     write_private(self.password_file, password)
                 return opened
-        password, opened = self.ask("changed" if used or kept else "is needed")
+        password, opened = self.given() or self.ask("changed" if used or kept else "is needed")
         write_private(self.password_file, password)
         # The password you chose is not kept anywhere after the run.
         if kept:
@@ -168,12 +169,27 @@ class Vault:
                 time.sleep(READ_PAUSE)
         die("cannot read %s: is it damaged? (%s)" % (self.path, type(problem).__name__))
 
+    def given(self):
+        """The password of the file you gave, with what it opens. None without one, or if
+        it is wrong."""
+        path = os.environ.get("LAB_VAULT_PASSWORD_FILE")
+        if not path:
+            return None
+        try:
+            password = (Path(path).read_text().splitlines() or [""])[0]
+        except (OSError, UnicodeDecodeError):
+            password = ""
+        opened = self.try_password(password) if password else None
+        if not opened:
+            print("The file given with --vault-password-file does not open the vault.", file=sys.stderr)
+        return opened and (password, opened)
+
     def ask(self, why):
         """Ask for the password on the terminal, which is not where the output goes
         during a run. Returns it, with what it opens."""
         if not sys.stdin.isatty():
             die("the password of the vault %s, and there is no terminal to ask for it. "
-                "Run ./nol deploy in a terminal." % why)
+                "Run ./nol deploy in a terminal, or with --vault-password-file." % why)
         record("ask", message="The password of the vault %s: type %s in the terminal"
                % (why, "the new one" if why == "changed" else "it"))
         question = frame(CYAN, "❓ THE PASSWORD OF THE VAULT %s" % why.upper(),

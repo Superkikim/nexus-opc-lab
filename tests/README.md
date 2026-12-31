@@ -41,7 +41,10 @@ and what each step brings to the vault are data, in
 | `done` | The last step that is installed after the run: all of them if it is not given |
 | `shown` | The last step that the page shows as installed, if it differs |
 | `result` | How the run ends. `null`: it stopped before step 1, and `live` says how the page shows its end |
-| `says` | What `./nol` must say: a text, or a list of them |
+| `says` | What `./nol` must say: a text, or a list of them, in order |
+| `files` | Files put in the folder of `./nol` before the run |
+| `vm_down` | A virtual machine that does not start |
+| `extra_ssd` | The lab host has an additional SSD |
 | `interrupt` | The playbook during which Ctrl-C is pressed, or `ping`: while the lab host is waited for |
 | `status` | The exit status. Below 0: the signal that ended it, -2 for Ctrl-C |
 | `refused` | An installation refused before it starts |

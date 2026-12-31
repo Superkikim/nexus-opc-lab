@@ -148,8 +148,7 @@ if [ -f "$address_file" ]; then
     previous_lab=previous-lab
 fi
 # The last chance to read the report: installing Debian erases the disks.
-# shellcheck disable=SC2086 # no argument if it is empty
-ask "not confirmed." disks "$survey_file" "$confirmed_file" $previous_lab
+ask "not confirmed." disks "$survey_file" "$confirmed_file" "$previous_lab" "$erase" "$extra_ssds"
 # If the lab host was on the USB key from the start, nothing showed it before.
 show_live_page
 if [ -n "$previous_lab" ]; then

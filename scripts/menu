@@ -117,7 +117,7 @@ def typed_as(arguments):
 
 def row(chosen, title, text, *codes):
     """A line to choose."""
-    return [(" ❯ " if chosen else "   ", BOLD, CYAN), ("%-14s" % title, BOLD if chosen else None, *codes), (text, *codes)]
+    return [(" ❯ " if chosen else "   ", BOLD, CYAN), ("%-15s" % title, BOLD if chosen else None, *codes), (text, *codes)]
 
 
 class Menu:
@@ -149,6 +149,10 @@ class Menu:
                               DIM if not known else GREEN if found == [] else YELLOW if found is None else RED)]
         return [*lines, said, RULE, BLANK]
 
+    def title(self, name):
+        titles = COMMANDS.get(name, {}).get("title")
+        return titles[self.state] if titles else name.capitalize()
+
     def text(self, name):
         text = COMMANDS[name]["menu"]
         return text if isinstance(text, str) else text[self.state]
@@ -177,7 +181,7 @@ class Menu:
         if not self.lab.runs():
             groups = [[name for name in group if name != "report"] for group in groups]
         names = [name for group in groups for name in group]
-        items = [(name, name.capitalize()) for name in names]
+        items = [(name, self.title(name)) for name in names]
         position = 0
 
         def lines(position):
@@ -185,7 +189,7 @@ class Menu:
             for group in groups:
                 for name in group:
                     text = "Leave the menu" if name == QUIT else self.text(name)
-                    shown.append(row(names[position] == name, name.capitalize(), text, RED if name == "reinstall" else None))
+                    shown.append(row(names[position] == name, self.title(name), text, RED if name == "reinstall" else None))
                 shown.append(BLANK)
             here = names[position]
             more = "→ for options, " if here == "deploy" else ""
@@ -243,7 +247,7 @@ class Menu:
 
         def lines(position, editing=None):
             here = items[position][0]
-            title = "REINSTALL: the lab and its passwords are ERASED" if erases else "DEPLOY"
+            title = "REINSTALL: the lab and its passwords are ERASED" if erases else self.title(name).upper()
             shown = [RULE, [(" " + title, BOLD, RED if erases else CYAN)], RULE, BLANK]
             shown += [row(here == key, label, text) for key, label, text in starts]
             shown.append(BLANK)

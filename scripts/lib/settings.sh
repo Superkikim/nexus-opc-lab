@@ -13,6 +13,9 @@ readonly RESTART_TIMEOUT=600
 readonly STOP_TIMEOUT=1200
 readonly START_TIMEOUT=1200
 
+# How long after the lab host started the rest may still be starting, in seconds.
+readonly START_LASTS=900
+
 # Downloads, here and on the lab: how many tries, and the pause between two, in
 # seconds. A mirror or a registry can fail for a moment. What OpenTofu creates is
 # tried again only once: a failure there is seldom a moment's.

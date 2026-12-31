@@ -74,7 +74,23 @@ check_reinstall() {
     if [ ! -f "$address_file" ] && { [ -z "$new_seed" ] || ! ls "$usb_keys_dir"/*.json >/dev/null 2>&1; }; then
         die "no lab is installed. Install it with ./nol deploy."
     fi
-    [ -t 0 ] || die "reinstall needs a terminal: you confirm there that the disks are erased."
+    [ -t 0 ] || [ -n "$erase" ] || die "without a terminal to confirm, reinstall needs --erase: the disks are erased."
+    [ -t 0 ] || [ -z "$new_seed" ] || die "--new-seed needs a terminal, to choose the USB key and show its QR code."
+}
+
+# Say what deploy is about to do, from what it found.
+say_plan() {
+    local stopped
+    if [ "$state" = booted ]; then
+        printf '\nnol installs the lab on it.\n'
+    elif [ ! -f "$address_file" ]; then
+        printf '\nNo lab is installed: nol installs one.\n'
+    else
+        stopped="$(python3 scripts/lab.py stopped)"
+        printf '\n%s\n' "${stopped:-The lab is installed: nol applies your changes to it. Nothing is erased.}"
+        [ -z "$stopped" ] || printf 'nol goes on from there.\n'
+        [ -n "$state" ] || printf 'First, it turns the lab host on, and waits until everything is ready.\n'
+    fi
 }
 
 # Find the lab to work on. Sets state: installed to go on with the installed lab,
@@ -93,7 +109,10 @@ find_lab() {
         elif [ "$state" != booted ]; then
             state=""
         fi
-    elif [ -f "$address_file" ]; then
+        return 0
+    fi
+    say_plan
+    if [ -f "$address_file" ]; then
         if [ -z "$state" ]; then
             address="$(cat "$address_file")"
             wake_lab_host
@@ -104,6 +123,7 @@ find_lab() {
         if [ "$state" = installed ] && [ -n "$name" ] && [ "$name" != "$current" ]; then
             die "the lab host is already installed as $current: --name only works with a new installation."
         fi
+        [ "$state" != installed ] || wait_for_lab
     fi
 }
 

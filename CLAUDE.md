@@ -47,4 +47,4 @@ A wait lists the stages of what it waits for, each with its proof and its diagno
 - Each value is defined once: in the `vars.yml` of the step that brings it, or in `common/vars.yml` when a step before it reads it too, or no step in particular brings it. Versions are pinned. A version that cannot be installed over another one is in `versions`, in the `step.yml` of its step: `./nol` then refuses to change it on an installed lab.
 - A change of the code updates the documentation with it.
 - The texts of the commands of `./nol` are in [`scripts/commands.json`](scripts/commands.json), which the menu and the help read. [docs/workflow.md](docs/workflow.md) repeats them: `tests/run` checks it.
-- Every new question to the user is a real choice, or protects from a loss that cannot be undone.
+- Every new question to the user is a real choice, or protects from a loss that cannot be undone. An option of the command answers it too, and then it is not asked.

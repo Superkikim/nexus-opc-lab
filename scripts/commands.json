@@ -3,21 +3,29 @@
   "commands": [
     {
       "name": "deploy",
-      "options": ["--ip", "--name", "--verbose"],
-      "help": "Install the lab, continue an installation that stopped, or apply your changes to an installed lab, which it does not erase. If the lab is off, it turns it on first.",
+      "options": ["--ip", "--name", "--verbose", "--erase", "--extra-ssds", "--vault-password-file"],
+      "help": "Install the lab, continue an installation that stopped, or apply your changes to an installed lab, which it does not erase. If the lab is off, it turns it on first, and waits until everything is ready.",
+      "title": {
+        "empty": "Install",
+        "key": "Install",
+        "stopped": "Continue",
+        "installed": "Apply changes",
+        "off_stopped": "Continue",
+        "off": "Apply changes"
+      },
       "menu": {
         "empty": "Install the lab. You confirm before any disk is erased",
-        "key": "Continue the installation. You confirm before any disk is erased",
-        "stopped": "Continue where it stopped",
-        "installed": "Apply your changes. Nothing is erased",
-        "off_stopped": "Turn the lab on, then continue where it stopped",
-        "off": "Turn the lab on, then apply your changes"
+        "key": "Install the lab. You confirm before any disk is erased",
+        "stopped": "Go on where the installation stopped",
+        "installed": "Bring the lab up to your code. Nothing is erased",
+        "off_stopped": "Turn the lab on, then go on where it stopped",
+        "off": "Turn the lab on, then bring it up to your code"
       }
     },
     {
       "name": "reinstall",
-      "options": ["--new-seed", "--ip", "--name", "--verbose"],
-      "help": "Erase the lab, and install a new one, with the same USB key. You type ERASE before the disks are erased.",
+      "options": ["--new-seed", "--ip", "--name", "--verbose", "--erase", "--extra-ssds", "--vault-password-file"],
+      "help": "Erase the lab, and install a new one, with the same USB key. You type ERASE before the disks are erased, unless you give --erase.",
       "menu": "ERASE the lab, and install a new one"
     },
     {
@@ -52,6 +60,7 @@
     },
     {
       "name": "report",
+      "options": ["--last"],
       "help": "Ask which run, then open its report in the browser.",
       "menu": "Open the report of a run in the browser"
     },
@@ -79,6 +88,24 @@
     },
     "--new-seed": {
       "help": "Make a new USB key, with a new code to scan. The current key stops working."
+    },
+    "--erase": {
+      "help": "Erase the disks to use without asking. They are still listed."
+    },
+    "--extra-ssds": {
+      "value": "ANSWER",
+      "pattern": "yes|no",
+      "needs": "yes or no",
+      "help": "yes or no: whether Ceph uses the additional SSDs, which are then erased. Otherwise, it is asked."
+    },
+    "--vault-password-file": {
+      "value": "FILE",
+      "pattern": ".+",
+      "needs": "a file",
+      "help": "File whose first line is the password of the vault, if you changed it. Otherwise, it is asked."
+    },
+    "--last": {
+      "help": "Open the report of the last run, without asking which one."
     }
   }
 }

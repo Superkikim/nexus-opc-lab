@@ -1,6 +1,10 @@
 """The lab, as this computer sees it: what is installed, whether it is on, its web
 pages and its alerts. Shared by menu, status and follow.
 
+Usage: python3 lab.py stopped
+
+stopped  prints where the installation stopped, or nothing if it is complete
+
 It reads where things are in the environment, which scripts/lib/paths.sh sets.
 Nothing is changed. Python 3 standard library only.
 """
@@ -9,9 +13,11 @@ import concurrent.futures
 import json
 import os
 import re
+import signal
 import socket
 import ssl
 import subprocess
+import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -224,3 +230,13 @@ def when(run):
     """When a run started, and how it ended, from the name of its folder."""
     stamp, _, result = run.name.partition("_")[2].partition("_")
     return "%s %s" % (run.name.partition("_")[0], stamp.replace("-", ":")[:5]), result or "not finished"
+
+
+if __name__ == "__main__":
+    # Ctrl-C stops it without a word.
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
+    if sys.argv[1:] != ["stopped"]:
+        sys.exit(__doc__)
+    here = Lab()
+    if not here.complete:
+        print(here.installed())

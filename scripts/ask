@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Ask what nol needs to know before installing, so that a question is seen.
 
-Usage: ask disks SURVEY ANSWERS [previous-lab]
+Usage: ask disks SURVEY ANSWERS PREVIOUS_LAB ERASE EXTRA_SSDS
 
 Asks whether to use the additional SSDs, then to type ERASE, or only to press Enter if
 the disks hold no data. SURVEY is the file confirm.yml wrote about the disks. ANSWERS
-is written for the installation. With previous-lab, it says that the passwords and
-keys of the lab installed before are erased too. Nothing is erased here.
+is written for the installation. The others can be empty. PREVIOUS_LAB: it says that the
+passwords and keys of the lab installed before are erased too. ERASE and EXTRA_SSDS, yes
+or no, are the options of nol that answer: then it does not ask. Nothing is erased here.
 Each question and its answer are also events of the run: see lablog.py.
 Ctrl-C stops. Exit status 1: not confirmed.
 Python 3 standard library only.
@@ -23,9 +24,10 @@ from frame import BOLD, CYAN, RED, frame, prompt, style
 from lablog import record
 
 
-def ask(color, title, lines, expected, summary):
+def ask(color, title, lines, expected, summary, option):
     """Show a question in its frame, and return what is typed after '>'. The
-    summary says in a few words what is asked, for who does not see the terminal."""
+    summary says in a few words what is asked, for who does not see the terminal. The
+    option of nol answers it too."""
     print(frame(color, title, lines))
     record("ask", message=summary)
     # What was typed before the question does not answer it.
@@ -34,7 +36,7 @@ def ask(color, title, lines, expected, summary):
     try:
         return input(prompt(color, expected))
     except EOFError:
-        sys.exit("\nNot confirmed. Nothing was erased.")
+        sys.exit("\nNot confirmed. Nothing was erased. Without a terminal, answer with %s." % option)
 
 
 def listed(disks):
@@ -43,19 +45,24 @@ def listed(disks):
             for d in disks]
 
 
-def about_disks(survey, previous_lab):
-    """Ask about the disks of the survey, and return the answers."""
+def about_disks(survey, previous_lab, erase, extra_ssds):
+    """Ask about the disks of the survey what the options do not answer, and return the
+    answers."""
     by_name = {disk["name"]: disk for disk in survey["disks"]}
     offered, extra = survey["offered"], []
     if offered:
         lines = listed(by_name[name] for name in offered)
         lines += ["", style("Added, they are ERASED. Otherwise they are left untouched.", BOLD, RED)]
-        answer = ask(CYAN, "❓ ADD THE ADDITIONAL SSDs TO CEPH'S FAST STORAGE?", lines,
-                     "%s to add them, Enter to leave them" % style("y", BOLD),
-                     "Add the additional SSDs to Ceph's fast storage?")
+        answer = extra_ssds or ask(CYAN, "❓ ADD THE ADDITIONAL SSDs TO CEPH'S FAST STORAGE?", lines,
+                                   "%s to add them, Enter to leave them" % style("y", BOLD),
+                                   "Add the additional SSDs to Ceph's fast storage?", "--extra-ssds yes or no")
         if answer.strip().lower() in ("y", "yes"):
             extra = offered
-        record("answer", message="The additional SSDs %s are %s." % (", ".join(offered), "added" if extra else "left untouched"))
+        said = "The additional SSDs %s are %s." % (", ".join(offered), "added" if extra else "left untouched")
+        if extra_ssds:
+            said = "--extra-ssds %s: %s" % (extra_ssds, said)
+            print("\n%s" % said)
+        record("answer", message=said)
     used = [disk for disk in survey["disks"] if disk["name"] in survey["required"] + extra]
     untouched = [disk["name"] for disk in survey["disks"] if disk not in used]
     left = survey.get("left_hdds") or []
@@ -71,16 +78,23 @@ def about_disks(survey, previous_lab):
     if any(disk["data"] for disk in used):
         if previous_lab:
             lines += ["", style("The passwords and keys of the previous lab are erased too.", BOLD, RED)]
+        if erase:
+            print(frame(RED, "⚠️  --erase: THESE DISKS ARE ERASED", lines))
+            record("answer", message="--erase: the disks %s are erased." % names)
+            return {"disks": [disk["name"] for disk in used], "extra": extra}
         lines += ["", "Read the report of the lab host above first."]
         answer = ask(RED, "⚠️  THESE DISKS ARE ABOUT TO BE ERASED", lines,
-                     "Type %s to continue" % style("ERASE", BOLD, RED), "Erase the disks %s?" % names)
+                     "Type %s to continue" % style("ERASE", BOLD, RED), "Erase the disks %s?" % names, "--erase")
         if answer != "ERASE":
             sys.exit("Not confirmed. Nothing was erased.")
         record("answer", message="ERASE typed: the disks %s are erased." % names)
+    elif erase:
+        print(frame(CYAN, "--erase: DEBIAN IS INSTALLED ON THESE DISKS", lines))
+        record("answer", message="--erase: Debian is installed on the disks %s, which hold no data." % names)
     else:
         lines += ["", "They hold no data. Read the report of the lab host above first."]
         ask(CYAN, "❓ INSTALL DEBIAN ON THESE DISKS?", lines, "%s to install, Ctrl-C to stop" % style("Enter", BOLD),
-            "Install Debian on the disks %s?" % names)
+            "Install Debian on the disks %s?" % names, "--erase")
         record("answer", message="Enter pressed: Debian is installed on the disks %s, which hold no data." % names)
     return {"disks": [disk["name"] for disk in used], "extra": extra}
 
@@ -88,8 +102,8 @@ def about_disks(survey, previous_lab):
 def main():
     # Ctrl-C ends the script by its signal, so that nol stops too.
     signal.signal(signal.SIGINT, signal.SIG_DFL)
-    if sys.argv[1:2] == ["disks"] and (len(sys.argv) == 4 or sys.argv[4:] == ["previous-lab"]):
-        answers = about_disks(json.loads(Path(sys.argv[2]).read_text()), len(sys.argv) == 5)
+    if sys.argv[1:2] == ["disks"] and len(sys.argv) == 7:
+        answers = about_disks(json.loads(Path(sys.argv[2]).read_text()), *sys.argv[4:])
         with open(os.open(sys.argv[3], os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as file:
             json.dump(answers, file)
     else:

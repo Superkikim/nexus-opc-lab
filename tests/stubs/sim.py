@@ -59,10 +59,11 @@ def vms():
 # What each one writes on this computer, from the variables nol gives.
 
 def confirm(given):
-    write(given["survey_file"], {"required": [name for name, _, _ in DISKS], "offered": [],
+    disks = DISKS + [("nvme2n1", 1000, False)] * bool(plan().get("extra_ssd"))
+    write(given["survey_file"], {"required": [name for name, _, _ in DISKS], "offered": [name for name, _, _ in disks[len(DISKS):]],
                                  "disks": [{"name": name, "size": size * 10 ** 9, "model": "Disk", "serial": "S-" + name,
                                             "data": not plan().get("empty_disks")}
-                                           for name, size, _ in DISKS]})
+                                           for name, size, _ in disks]})
 
 
 def debian(given):
@@ -223,12 +224,15 @@ def ssh(arguments):
         print(now["installed"])
     elif command.endswith("/boot_id"):
         print("boot-%d-%d" % (now.get("boots", 1), now.get("starts", 1)))
+    elif command.endswith("/proc/uptime"):
+        # Long ago, unless it was turned on again.
+        print(60 if now.get("starts", 1) > 1 else 90000)
     elif "/sys/class/net/" in command:
         print("02:00:00:00:00:01")
     elif command == "sudo -n qm list":
         print("VMID NAME STATUS MEM(MB) BOOTDISK(GB) PID")
         for number, name in enumerate(VMS, 100):
-            print("%d %s running 4096 16.00 1" % (number, name))
+            print("%d %s %s 4096 16.00 1" % (number, name, "stopped" if name == plan().get("vm_down") else "running"))
     elif command.startswith("sudo -n systemctl "):
         record("power", action=rest[-2])
         if "poweroff" in command:

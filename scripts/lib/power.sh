@@ -53,6 +53,20 @@ follow_start() {
     scripts/follow start "$START_TIMEOUT" || exit $?
 }
 
+# Before deploy changes a lab host that has just started: Proxmox VE is still turning the
+# virtual machines on, in their order, which OpenTofu would not keep. What does not
+# start does not stop deploy, which may repair it.
+wait_for_lab() {
+    local uptime status=0
+    uptime="$(on_lab_host "$lab_ssh" "$ADMIN_USER" cut -d . -f 1 /proc/uptime 2>/dev/null)" || return 0
+    if [ "${uptime:-0}" -lt "$START_LASTS" ] && [ -f "$vms_file" ]; then
+        printf '\nThe lab host started %s min ago. What runs on it may still be starting: nol waits\nuntil it is ready, before it changes anything.\n' "$((uptime / 60))"
+        scripts/follow start "$START_TIMEOUT" || status=$?
+        [ "$status" -lt 128 ] || exit "$status"
+        [ "$status" = 0 ] || printf '\nnol goes on all the same: it may repair what did not start.\n'
+    fi
+}
+
 wake_lab() {
     need_lab
     if lab_host_answers; then

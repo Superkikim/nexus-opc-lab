@@ -2,6 +2,16 @@
 #
 # shellcheck shell=bash disable=SC2034,SC2154 # variables shared with the other files
 
+# The file given with --vault-password-file, from the folder nol was called from.
+# scripts/vault reads it if the vault does not open with the password it knows.
+find_vault_password_file() {
+    if [ -n "$vault_password_file" ]; then
+        [[ "$vault_password_file" == /* ]] || vault_password_file="$called_from/$vault_password_file"
+        [ -f "$vault_password_file" ] && [ -r "$vault_password_file" ] || die "cannot read $vault_password_file, given with --vault-password-file."
+    fi
+    export LAB_VAULT_PASSWORD_FILE="$vault_password_file"
+}
+
 # Before a step: its passwords go into the vault, then Ansible gets those of the
 # steps so far, in a file that only lasts as long as nol.
 # Argument: the number of the step.

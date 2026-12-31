@@ -79,6 +79,8 @@ def prepare(sim):
     # Nothing is downloaded: no need to wait long between two tries.
     settings = repo / "scripts" / "lib" / "settings.sh"
     settings.write_text(re.sub(r"(?<=DOWNLOAD_PAUSE=)\d+", "0", settings.read_text()))
+    # What never starts is given up soon.
+    settings.write_text(re.sub(r"(?<=readonly START_TIMEOUT=)\d+", "15", settings.read_text()))
     return repo
 
 
@@ -94,6 +96,8 @@ def play(sim, repo, run, answers):
            "BROWSER": str(sim / "bin" / "browser") + " %s", "TERM": "xterm" if run.get("command") == [] else "dumb"}
     (sim / "plan.json").write_text(json.dumps(run))
     other_versions(repo, run.get("version", {}))
+    for name, content in run.get("files", {}).items():
+        (repo / name).write_text(content + "\n")
     for name in ("interrupt-now", "kill-now", "peek.js"):
         (sim / name).unlink(missing_ok=True)
     if run.get("no_live_page"):
@@ -205,7 +209,8 @@ def check_events(events, run):
     done = [event["number"] for event in events if event["kind"] == "done"]
     if done != (started if run["result"] == "SUCCESS" else started[:-1]):
         yield "the steps %s started, and %s are done" % (started, done)
-    talk = [event["kind"] for event in events if event["kind"] in ("ask", "answer")]
+    # What an option answers was not asked.
+    talk = [event["kind"] for event in events if event["kind"] in ("ask", "answer") and not event["message"].startswith("--")]
     # A wrong password is not an answer: the same question goes on.
     given = [name for name in run["answers"] if name != "wrong password" and not name.startswith(MENU)]
     unanswered = run["result"] == "FAILED" and talk[-1:] == ["ask"]
@@ -383,9 +388,12 @@ def check_killed(sim, repo, run, data, status, group, kept_lab):
 def check_left(sim, repo, run, found, output, group):
     """What is wrong in what any command says and leaves."""
     says = run.get("says", [])
+    there = 0
     for text in [says] if isinstance(says, str) else says:
-        if text not in output:
-            yield "nol did not say: %s" % text
+        found_at = output.find(text, there)
+        if found_at < 0:
+            yield "nol did not say%s: %s" % (" after the rest" if text in output else "", text)
+        there = max(there, found_at)
     if "Traceback" in output:
         yield "a Python program ended with a traceback"
     for item in found:
