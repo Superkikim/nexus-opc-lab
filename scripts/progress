@@ -7,6 +7,7 @@ Follows a log file of one or several servers over SSH, and shows the latest line
 from time to time. Python 3 standard library only.
 """
 
+import os
 import signal
 import subprocess
 import sys
@@ -45,28 +46,29 @@ def main():
     if len(sys.argv) < 5:
         sys.exit(__doc__)
     config, user, log_file, *servers = sys.argv[1:]
-    # When stopped, stop the SSH connections too.
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit())
     tails = []
-    try:
-        for server in servers:
-            tails.append(subprocess.Popen(
-                ["ssh", "-n", "-F", config, "-l", user, "-o", "BatchMode=yes", server,
-                 ("" if user == "root" else "sudo -n ") + "tail -n 0 -F " + log_file],
-                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL))
-        threading.Thread(target=show, daemon=True).start()
-        followers = [threading.Thread(target=follow, args=(tail,), daemon=True) for tail in tails]
-        for follower in followers:
-            follower.start()
-        for follower in followers:
-            follower.join()
-    finally:
+
+    def stop(*_):
+        """Stop the SSH connections too. At once: an exception could be lost, or shown,
+        according to what Python does at that moment."""
         for tail in tails:
             tail.terminate()
+        os._exit(0)
+
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
+    for server in servers:
+        tails.append(subprocess.Popen(
+            ["ssh", "-n", "-F", config, "-l", user, "-o", "BatchMode=yes", server,
+             ("" if user == "root" else "sudo -n ") + "tail -n 0 -F " + log_file],
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL))
+    threading.Thread(target=show, daemon=True).start()
+    followers = [threading.Thread(target=follow, args=(tail,), daemon=True) for tail in tails]
+    for follower in followers:
+        follower.start()
+    for follower in followers:
+        follower.join()
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    except KeyboardInterrupt:
-        pass
+    main()
