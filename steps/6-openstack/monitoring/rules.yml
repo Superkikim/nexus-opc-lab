@@ -30,7 +30,7 @@ groups:
         annotations:
           summary: "{{ $value | humanizePercentage }} of what this server can give to instances is given. Soon, a new instance will not start: No valid host was found."
           check: "On the OpenStack dashboard, what each instance takes."
-          action: "Delete the instances you no longer need, or choose a smaller flavor. If you need them all, the lab must grow."
+          action: "Delete the instances you no longer need, or choose a smaller flavor. If you need them all, the lab host needs more memory or more cores."
 
       - alert: Floating IPs almost used up
         expr: sum(openstack_neutron_network_ip_availabilities_used{network_name="[[ instances_network ]]"}) / sum(openstack_neutron_network_ip_availabilities_total{network_name="[[ instances_network ]]"}) > 0.9

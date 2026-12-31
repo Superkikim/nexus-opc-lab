@@ -12,6 +12,19 @@ groups:
           check: "On ceph1, the reason in words: sudo ceph health detail."
           action: "If a Ceph virtual machine is off, start it, then wait: Ceph makes the missing copies again by itself."
 
+      # What is stored, on what the class can hold with all its copies. Ceph itself
+      # only warns when a disk is almost full: this leaves the time to act.
+      - alert: Storage class almost full
+        expr: >-
+          max by (name) (ceph_pool_stored / (ceph_pool_stored + ceph_pool_max_avail)
+          * on (pool_id) group_left (name) ceph_pool_metadata{name=~"[[ ceph_classes | join('|') ]]"}) > 0.75
+        for: 15m
+        labels: { severity: warning, where: "Ceph, class {{ $labels.name }}" }
+        annotations:
+          summary: "The storage class {{ $labels.name }} is {{ $value | humanizePercentage }} full. When it is full, whatever writes to it stops: instances, volumes and applications."
+          check: "In Horizon, Admin > Volume > Volumes: the largest ones of this type. The images and the disks of the instances are in Ceph too."
+          action: "Delete the volumes, images and instances you no longer need. If you need them all, the lab needs one more disk of this kind."
+
       - alert: Ceph error
         expr: max(ceph_health_status) == 2
         for: 1m

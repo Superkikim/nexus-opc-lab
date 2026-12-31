@@ -30,6 +30,20 @@ groups:
           check: "On the Kubernetes dashboard, which pods use the most."
           action: "Delete or reduce what uses too much. For the disk, Kubernetes deletes the images that no pod uses by itself."
 
+      # What the pods reserve, not what they use: Kubernetes places a new pod by it. The
+      # control plane takes no application.
+      - alert: Kubernetes almost full
+        expr: >-
+          sum by (resource) (kube_pod_container_resource_requests{resource=~"cpu|memory", node!="[[ kubernetes_control_vm ]]"}
+          and on (namespace, pod) (kube_pod_status_phase{phase="Running"} == 1))
+          / sum by (resource) (kube_node_status_allocatable{resource=~"cpu|memory", node!="[[ kubernetes_control_vm ]]"}) > 0.9
+        for: 15m
+        labels: { severity: warning, where: "Kubernetes, {{ $labels.resource }}", dashboard: "[[ grafana_dashboards.kubernetes_cluster ]]" }
+        annotations:
+          summary: "The pods reserve {{ $value | humanizePercentage }} of the {{ $labels.resource }} of the workers. Soon, a new pod will find no place and stay Pending."
+          check: "On the Kubernetes dashboard, what each node has given. In Headlamp, the requests of the largest applications."
+          action: "Lower the requests that are larger than what is used, or the number of copies. If you need them all, add a worker to kubernetes_nodes, in common/vars.yml, then run ./nol deploy --rerun."
+
       - alert: Pod failing to start
         expr: max by (namespace, pod) (max_over_time(kube_pod_container_status_waiting_reason{reason=~"CrashLoopBackOff|ImagePullBackOff|ErrImagePull|CreateContainerConfigError"}[5m])) == 1
         for: 5m

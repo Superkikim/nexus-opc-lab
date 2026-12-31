@@ -212,6 +212,22 @@ Problems are shown, not sent: the lab sends no mail. They cover the servers, the
 
 Each problem explains itself: what it means, where to look and what to do. `./nol status` shows it. The texts are in the `rules.yml` of its step, next to what sets it off.
 
+### When the lab must grow
+
+Some problems say that nothing is broken, but that room will soon be missing. They are orange, and come early enough to choose what to do: remove what you no longer need, or make the lab grow.
+
+| Problem | What runs out | It appears above |
+|---|---|---|
+| **OpenStack capacity almost full** | The memory or the processors that `compute` can give to instances | 90 %, for 10 minutes |
+| **Kubernetes almost full** | The memory or the processors that the pods can reserve on the workers | 90 %, for 15 minutes |
+| **Storage class almost full** | The room in Ceph, for `fast` or `standard` | 75 %, for 15 minutes |
+| **Virtual machine storage almost full** | The room for the system disks of the virtual machines, on the SSDs | 85 %, for 10 minutes |
+| **Application volume almost full** | The room in the volume of an application | 90 %, for 10 minutes |
+| **Memory almost full** | The memory that a server really uses | 95 %, for 10 minutes |
+| **Processor very busy** | The processor that a server really uses | 90 %, for 30 minutes |
+
+What is *given* and what is *used* differ. An instance of 8 GB takes 8 GB from OpenStack's count even if it does nothing, as a table booked in a restaurant is taken before anyone sits down. So OpenStack or Kubernetes can be full while the server is almost idle.
+
 ---
 
 Next: [Install Ceph](../5-ceph/README.md)
