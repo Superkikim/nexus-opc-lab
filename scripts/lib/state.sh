@@ -62,27 +62,30 @@ check_versions() {
     local changed
     if [ "$state" = installed ] &&
         ! changed="$("$venv/bin/python" scripts/versions "$steps_file" check "${step_folders[@]}")"; then
-        die "nol does not upgrade an installed lab. This one has: ${changed:-versions that cannot be read}. Nothing was changed. Use the code that installed it again, or erase it with ./nol reinstall: see \"Update the lab\" in docs/workflow.md."
+        die "nol does not upgrade an installed lab. This one has: ${changed:-versions that cannot be read}. Nothing was changed. Use the code that installed it again, or reinstall the lab with ./nol deploy --same-seed: see \"Update the lab\" in docs/workflow.md."
     fi
 }
 
-# Before anything starts: stop if there is no lab to erase, or nobody to confirm it.
-# A key can be lost before the end of the first installation: a new one is then made.
-check_reinstall() {
-    if [ ! -f "$address_file" ] && { [ -z "$new_seed" ] || ! ls "$usb_keys_dir"/*.json >/dev/null 2>&1; }; then
-        die "no lab is installed. Install it with ./nol deploy."
+has_usb_key() {
+    ls "$usb_keys_dir"/*.json >/dev/null 2>&1
+}
+
+# Before anything starts: stop if what was asked is not possible.
+check_what() {
+    if [ -n "$rerun" ]; then
+        [ -f "$address_file" ] || has_usb_key || die "no lab is installed. Install it with ./nol deploy."
+        return 0
     fi
-    [ -t 0 ] || [ -n "$erase" ] || die "without a terminal to confirm, reinstall needs --erase: the disks are erased."
+    [ -z "$same_seed" ] || has_usb_key || die "no USB key was made yet: use --new-seed."
     [ -t 0 ] || [ -z "$new_seed" ] || die "--new-seed needs a terminal, to choose the USB key and show its QR code."
+    [ -t 0 ] || [ -n "$erase" ] || die "without a terminal to confirm, add --erase: the disks are erased."
 }
 
 # Say what this run does, once the lab is found: a few words.
 say_plan() {
     local stopped
-    if [ "$command" = reinstall ]; then
-        printf '\nReinstalling the lab.\n'
-    elif [ "$state" != installed ]; then
-        printf '\nInstalling the lab.\n'
+    if [ "$state" != installed ]; then
+        printf '\n%s the lab.\n' "$([ -f "$address_file" ] && echo Reinstalling || echo Installing)"
     else
         stopped="$(python3 scripts/lab.py stopped)"
         if [ -n "$stopped" ]; then
@@ -96,12 +99,12 @@ say_plan() {
 # Find the lab to work on. Sets state: installed to go on with the installed lab,
 # anything else to install the lab host; and installed_address, set to restart an
 # installed lab host on the USB key.
-# deploy never installs again by surprise: a lab that is installed is only erased if
-# you asked to reinstall it, and typed ERASE.
+# --rerun never installs again by surprise: a lab that is installed is only erased if you
+# asked to reinstall it, and confirmed.
 find_lab() {
     installed_address=""
     find_state
-    if [ "$command" = reinstall ]; then
+    if [ -z "$rerun" ]; then
         [ "$state" != installed ] || installed_address="$address"
         if [ -n "$new_seed" ]; then
             revoke_keys

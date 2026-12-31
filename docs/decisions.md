@@ -348,7 +348,7 @@ They do two different jobs:
 
 ### Why one command?
 
-`./nol deploy` runs all the steps in order. You make the key, start the lab host, approve it, and confirm. The rest is automatic. If something fails, you run the same command again, and it continues. It never erases an installed lab: only `./nol reinstall` does. The same program turns the lab off and on, so you have one thing to learn.
+`./nol deploy` runs all the steps in order. You make the key, start the lab host, approve it, and confirm. The rest is automatic. If something fails, you run the same command again, and it continues. It only erases an installed lab if you choose to reinstall it, and confirm. The same program turns the lab off and on, so you have one thing to learn.
 
 You can find what a run does in the [“What a run does” section of Workflow](workflow.md#what-a-run-does).
 
@@ -364,7 +364,7 @@ Each copy of the repository manages one lab, on one lab host. There is nothing t
 
 ### Why rebuild rather than repair?
 
-You can break the lab to learn. The code describes all of it, so `./nol reinstall` can erase it and install a new one, with new passwords and keys. You always come back to a state you know. You can find how in the [“Reinstall the lab” section of Workflow](workflow.md#reinstall-the-lab).
+You can break the lab to learn. The code describes all of it, so `./nol deploy --same-seed` can erase it and install a new one, with new passwords and keys. You always come back to a state you know. You can find how in the [“Reinstall the lab” section of Workflow](workflow.md#reinstall-the-lab).
 
 ### Why does an installed lab keep its versions?
 

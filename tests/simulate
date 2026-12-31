@@ -34,7 +34,7 @@ import testvault  # noqa: E402
 # How the name of the folder of a run ends.
 RESULTS = ("_SUCCESS", "_FAILED", "_INTERRUPTED")
 # The commands that install, and have a run of their own in the logs.
-INSTALL = ("deploy", "reinstall")
+INSTALL = ("deploy",)
 # The choices in the menu, before the page that follows the run opens in the browser. They
 # are not questions of the run.
 MENU = "menu: "
@@ -88,12 +88,17 @@ def command_of(run):
     return run.get("command", ["deploy"])
 
 
+def in_menu(run):
+    """Whether the menu asks something."""
+    return command_of(run) == [] or any(name.startswith(MENU) for name in run["answers"])
+
+
 def play(sim, repo, run, answers):
     """Run nol on a pseudo-terminal. Returns its status, what it said, and its
     process group."""
     env = {"SIM": str(sim), "HOME": str(sim / "home"), "PATH": "%s:/usr/bin:/bin:/usr/sbin:/sbin" % (sim / "bin"),
            "PYTHONPATH": str(TESTS / "stubs"), "PYTHONDONTWRITEBYTECODE": "1", "NO_COLOR": "1", "LANG": "en_US.UTF-8",
-           "BROWSER": str(sim / "bin" / "browser") + " %s", "TERM": "xterm" if run.get("command") == [] else "dumb"}
+           "BROWSER": str(sim / "bin" / "browser") + " %s", "TERM": "xterm" if in_menu(run) else "dumb"}
     (sim / "plan.json").write_text(json.dumps(run))
     other_versions(repo, run.get("version", {}))
     for name, content in run.get("files", {}).items():
@@ -270,7 +275,7 @@ def check_vault(sim, data, run, lab, folder):
     if testvault.is_changed(sim) and "vault password" in run["answers"] and kept:
         yield "secrets.json still has %s" % sorted(kept)
     passwords = {name: entry.password for name, entry in entries.items() if entry.password}
-    new = run.get("new_lab", command_of(run)[:1] == ["reinstall"])
+    new = run.get("new_lab", not {"--same-seed", "--new-seed"}.isdisjoint(command_of(run)))
     for name, value in lab.get("passwords", {}).items():
         if (passwords.get(name) == value) == new:
             yield "the password %s is %s" % (name, "the one of the lab before" if new else "not the same as in the run before")
@@ -317,9 +322,9 @@ def check_live(sim, logs, run, found, done, answered):
         yield "the browser opened %s, not %s" % (opened, expected)
     if run.get("no_live_page"):
         return
-    typed = " ".join(["./nol", *command_of(run)])
+    typed = "./nol " + " ".join(command_of(run))
     first = (state_of(logs / "live.js")["answers"] or [{"message": ""}])[0]["message"]
-    if (first != "Typed: " + typed) if command_of(run) else ", in the menu: ./nol " not in first:
+    if ", in the menu: " + typed not in first if in_menu(run) else first != "Typed: " + typed:
         yield "live.js does not start with the command that was chosen, but with: %s" % first
     if not (logs / "live.html").is_file():
         yield "no live.html"
@@ -495,6 +500,8 @@ def scenario(spec, data, verbose):
         sim = Path(folder).resolve()
         repo, lab = prepare(sim), {}
         for number, run in enumerate(spec["runs"], 1):
+            # The first time, deploy has nothing to ask.
+            run.setdefault("command", ["deploy"] if number == 1 else ["deploy", "--rerun"])
             # The folder of a run is named after its second.
             if number > 1:
                 time.sleep(1)

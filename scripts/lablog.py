@@ -100,7 +100,7 @@ def steps(found):
 
 def how_to_go_on(found):
     """What to do when a run stopped."""
-    command = next((event["command"] for event in reversed(found) if event["kind"] == "again"), "./nol deploy")
+    command = next((event["command"] for event in reversed(found) if event["kind"] == "again"), "./nol deploy --rerun")
     return "Run %s: it continues where it stopped." % command
 
 

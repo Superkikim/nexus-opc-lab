@@ -40,7 +40,7 @@ Ansible does this step. It is a tool that connects to a computer over SSH, and b
 5. Ansible creates the account `opc` and the lab's internal network. Then it installs Proxmox VE, and the lab host restarts, so that Proxmox VE's services start as they will at every boot, among them the one that starts and stops the virtual machines in order.
 6. Ansible secures the lab host.
 
-Ansible also sets up *Wake on LAN* on the network card, so that [`./nol wake`](../../docs/power.md#turn-it-on) can turn the lab host on.
+Ansible also sets up *Wake-on-LAN* on the network card, so that [`./nol wake`](../../docs/power.md#turn-it-on) can turn the lab host on.
 
 Proxmox VE is installed and upgraded only once. Later runs leave its updates to you. You can find how the lab host is protected in the [“Protection of the lab host” section of Security](../../docs/security.md#protection-of-the-lab-host).
 

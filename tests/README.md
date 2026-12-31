@@ -49,7 +49,7 @@ and what each step brings to the vault are data, in
 | `status` | The exit status. Below 0: the signal that ended it, -2 for Ctrl-C |
 | `refused` | An installation refused before it starts |
 | `opens` | False when the run stops before its page opens in the browser |
-| `new_lab` | The passwords must be new, or not. By default, only after `reinstall` |
+| `new_lab` | The passwords must be new, or not. By default, only after a reinstallation |
 | `owner` | What you do in the vault while a playbook runs |
 | `meanwhile` | A command tried in another terminal while a playbook runs, and why it is refused |
 | `power` | What the lab host is asked: to turn off |

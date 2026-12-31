@@ -108,7 +108,7 @@ class Lab:
         """The command that changes the lab at this moment, and its step."""
         said = lock.described(self.holder)
         run = next(iter(self.runs()), None)
-        if self.holder["command"] in ("deploy", "reinstall") and run:
+        if self.holder["command"] == "deploy" and run:
             started = [event for event in events(run / "events.jsonl") if event["kind"] == "step"]
             if started:
                 said += ", step %d of %d: %s" % (started[-1]["number"], max(self.steps), started[-1]["name"])

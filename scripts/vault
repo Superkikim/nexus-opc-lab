@@ -139,7 +139,7 @@ class Vault:
         kept, or asked."""
         if not self.path.exists():
             die("%s is missing, and with it the passwords of this lab. Restore it, "
-                "or erase the lab and install a new one: ./nol reinstall." % self.path)
+                "or reinstall the lab: ./nol deploy --same-seed." % self.path)
         kept = read_json(self.store).get(VAULT_PASSWORD)
         used = self.password_file.read_text() if self.password_file.exists() else None
         for password in filter(None, [used, kept]):
@@ -181,7 +181,7 @@ class Vault:
             password = ""
         opened = self.try_password(password) if password else None
         if not opened:
-            print("The file given with --vault-password-file does not open the vault.", file=sys.stderr)
+            print("The file given with --vault-password does not open the vault.", file=sys.stderr)
         return opened and (password, opened)
 
     def ask(self, why):
@@ -189,7 +189,7 @@ class Vault:
         during a run. Returns it, with what it opens."""
         if not sys.stdin.isatty():
             die("the password of the vault %s, and there is no terminal to ask for it. "
-                "Run ./nol deploy in a terminal, or with --vault-password-file." % why)
+                "Run ./nol deploy in a terminal, or with --vault-password." % why)
         record("ask", message="The password of the vault %s: type %s in the terminal"
                % (why, "the new one" if why == "changed" else "it"))
         question = frame(CYAN, "❓ THE PASSWORD OF THE VAULT %s" % why.upper(),

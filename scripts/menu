@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """The menu of nol: choose what to do with the lab, among what its state allows.
 
-Usage: menu CHOICE_FILE
+Usage: menu CHOICE_FILE [deploy]
 
+With deploy, it only asks what deploy does.
 Writes in CHOICE_FILE the arguments of nol that do what was chosen, one per line, or
 nothing to quit, and in CHOICE_FILE.title the line that was chosen. The texts of the commands are in commands.json. Ctrl-C ends it with
 the status 130. Python 3 standard library only, and what lab.py needs.
@@ -18,7 +19,7 @@ import termios
 import tty
 from pathlib import Path
 
-from commands import COMMANDS, OPTIONS, accepts
+from commands import COMMANDS, GROUPS
 from frame import BOLD, CYAN, DIM, GREEN, RED, WIDTH, YELLOW, output_style as style
 from lab import Lab, count
 
@@ -33,8 +34,8 @@ STATES = {
     "running": ("◐", "AT WORK", CYAN),
 }
 # The commands that each state allows, in groups: the first one is the most useful.
-ON = [["deploy", "status", "report"], ["shutdown"], ["reinstall"]]
-OFF = [["wake", "deploy", "status", "report"], ["reinstall"]]
+ON = [["deploy", "shutdown"], ["status", "report"]]
+OFF = [["wake", "deploy"], ["status", "report"]]
 ALLOWED = {
     "empty": [["deploy", "report"]],
     "key": [["deploy", "report"]],
@@ -44,11 +45,11 @@ ALLOWED = {
     "off": OFF,
     "running": [["status", "report"]],
 }
-# The name of the lab host is only set when it is installed.
-TO_INSTALL = ("empty", "key")
+# What deploy can do: one of these options.
+WHAT = next(group for group in GROUPS if group.get("one"))
 QUIT = "quit"
 KEYS = {"\x1b[A": "up", "\x1bOA": "up", "\x1b[B": "down", "\x1bOB": "down", "\x1b[C": "right", "\x1bOC": "right",
-        "\x1b[D": "left", "\x1bOD": "left", "\r": "enter", "\n": "enter", "\x7f": "erase", "\x08": "erase", "\x1b": "left"}
+        "\x1b[D": "left", "\x1bOD": "left", "\r": "enter", "\n": "enter", "\x1b": "left"}
 # Seconds: between two looks at what is asked meanwhile, and for the rest of a key.
 TURN, REST = 0.2, 0.05
 
@@ -126,6 +127,8 @@ class Menu:
         self.lab = Lab()
         terminal.draw([[(self.lab.looking(), DIM)]])
         self.state = self.lab.state()
+        # What was chosen, as the menu names it.
+        self.chosen = ""
         self.pool = concurrent.futures.ThreadPoolExecutor(1)
         # Longer to know: the menu does not wait for it.
         self.alerts = self.pool.submit(self.lab.alerts) if self.state in ("stopped", "installed") and self.lab.watched() else None
@@ -148,10 +151,6 @@ class Menu:
             said += [(" ",), (count(found) if known else "Reading the alerts...",
                               DIM if not known else GREEN if found == [] else YELLOW if found is None else RED)]
         return [*lines, said, RULE, BLANK]
-
-    def title(self, name):
-        titles = COMMANDS.get(name, {}).get("title")
-        return titles[self.state] if titles else name.capitalize()
 
     def text(self, name):
         text = COMMANDS[name]["menu"]
@@ -177,11 +176,11 @@ class Menu:
 
     def main(self):
         """The first screen. Returns the arguments of nol, or None to quit."""
-        groups = [*ALLOWED[self.state], ["help", QUIT]]
+        groups = [*ALLOWED[self.state], [QUIT]]
         if not self.lab.runs():
             groups = [[name for name in group if name != "report"] for group in groups]
         names = [name for group in groups for name in group]
-        items = [(name, self.title(name)) for name in names]
+        items = [(name, name.capitalize()) for name in names]
         position = 0
 
         def lines(position):
@@ -189,11 +188,10 @@ class Menu:
             for group in groups:
                 for name in group:
                     text = "Leave the menu" if name == QUIT else self.text(name)
-                    shown.append(row(names[position] == name, self.title(name), text, RED if name == "reinstall" else None))
+                    shown.append(row(names[position] == name, name.capitalize(), text))
                 shown.append(BLANK)
             here = names[position]
-            more = "→ for options, " if here == "deploy" else ""
-            shown.append([(" ↑ ↓ to move, %sEnter to choose" % more, DIM)])
+            shown.append([(" ↑ ↓ to move, Enter to choose", DIM)])
             shown.append([(" Same as: " + typed_as([here]) if here != QUIT else "", DIM)])
             return shown
 
@@ -202,15 +200,39 @@ class Menu:
             name = names[position]
             if pressed == "q" or (pressed == "enter" and name == QUIT):
                 return None
-            if pressed == "left":
+            if pressed != "enter":
                 continue
-            chosen = None
-            if name == "reinstall" or (name == "deploy" and pressed == "right"):
-                chosen = self.settings(name)
-            elif pressed == "enter":
-                chosen = self.confirm(name) if "confirm" in COMMANDS[name] else [name]
+            chosen = self.what() if name == "deploy" else self.confirm(name) if "confirm" in COMMANDS[name] else [name]
             if chosen:
                 return chosen
+
+    def what(self):
+        """What deploy does. Returns the arguments of nol, or None to go back."""
+        if self.state == "running":
+            sys.exit("nol: error: another command works on the lab: %s" % self.lab.running())
+        offered = list(WHAT["options"])
+        if self.state == "empty":
+            offered.remove("--rerun")
+        # On the key already, or without one.
+        if self.state == "key" or not self.lab.keys:
+            offered.remove("--same-seed")
+        titles = [WHAT["options"][option]["menu"] for option in offered]
+        items = [(option, text.get(self.state, text.get(""))) for option, text in zip(offered, titles)]
+
+        def lines(position):
+            return [RULE, [(" DEPLOY", BOLD, CYAN)], RULE, BLANK, *(row(there == position, title, "") for there, (_, title) in enumerate(items)), BLANK,
+                    [(" ↑ ↓ to move, Enter to choose, ← to go back", DIM)], [(" Same as: " + typed_as(["deploy", items[position][0]]), DIM)]]
+
+        position = 0
+        # The first time, there is nothing to choose.
+        while len(items) > 1:
+            pressed, position = self.pick(lines, items, position, others=("q",))
+            if pressed in ("left", "q"):
+                return None
+            if pressed == "enter":
+                break
+        self.chosen = items[position][1]
+        return ["deploy", items[position][0]]
 
     def confirm(self, name):
         """A stop that a wrong key could cause. Returns the arguments, or None."""
@@ -224,91 +246,14 @@ class Menu:
             if pressed in ("enter", "left", "n", "N", "q"):
                 return None
 
-    def settings(self, name):
-        """The options of deploy or reinstall. Returns the arguments, or None."""
-        given, error, position = {}, "", 0
-        erases = name == "reinstall"
-        if erases:
-            old = ", ".join('"nexus-seed: %s"' % key for key in self.lab.keys)
-            starts = [("same", "Same USB key", "Start now"),
-                      ("new", "New USB key", "Start now. The current one stops working")]
-        else:
-            starts = [("same", "Start", self.text(name))]
-        fields = [("--ip", "Address", self.lab.ip or "Given by your DHCP server")]
-        if erases or self.state in TO_INSTALL:
-            fields.append(("--name", "Name", self.lab.name or os.environ["LAB_DEFAULT_NAME"]))
-        items = [(key, title) for key, title, _ in starts] + [(key, title) for key, title, _ in fields] + [("--verbose", "Details"), ("back", "Back")]
-
-        def arguments(key):
-            asked = ["--new-seed"] if key == "new" else []
-            for option, value in given.items():
-                asked += [option] + ([value] if "value" in OPTIONS[option] else [])
-            return [name, *asked]
-
-        def lines(position, editing=None):
-            here = items[position][0]
-            title = "REINSTALL: the lab and its passwords are ERASED" if erases else self.title(name).upper()
-            shown = [RULE, [(" " + title, BOLD, RED if erases else CYAN)], RULE, BLANK]
-            shown += [row(here == key, label, text) for key, label, text in starts]
-            shown.append(BLANK)
-            for key, label, current in fields:
-                shown.append(row(here == key, label, editing + "▏" if here == key and editing is not None else given.get(key, current)))
-            shown.append(row(here == "--verbose", "Details", "[%s] Show the result of every task" % ("x" if "--verbose" in given else " ")))
-            shown += [row(here == "back", "Back", ""), BLANK]
-            if erases:
-                shown.append([(" You type ERASE before the disks are erased.",)])
-                if here == "new" and old:
-                    shown.append([(" Remove %s from your authenticator app." % old,)])
-                shown.append(BLANK)
-            if error:
-                shown.append([(" " + error, RED)])
-            what = "Type it, Enter to keep it" if editing is not None else "↑ ↓ to move, Enter to choose or change, ← to go back"
-            shown.append([(" " + what, DIM)])
-            shown.append([(" Same as: " + typed_as(arguments(here)), DIM)])
-            return shown
-
-        while True:
-            pressed, position = self.pick(lines, items, position, others=(" ",))
-            key, error = items[position][0], ""
-            if pressed == "left" or (key == "back" and pressed != " "):
-                return None
-            if key == "--verbose":
-                if given.pop(key, None) is None:
-                    given[key] = True
-            elif key in OPTIONS:
-                value = self.edit(lambda typed: lines(position, typed), given.get(key, ""))
-                if value and not accepts(key, value):
-                    error = "%s needs %s." % (items[position][1], OPTIONS[key]["needs"])
-                elif value:
-                    given[key] = value
-                else:
-                    given.pop(key, None)
-            elif pressed == "enter":
-                return arguments(key)
-
-    def edit(self, lines, value):
-        """Type a value. Without one, the option is not given."""
-        before = value
-        while True:
-            self.terminal.draw(lines(value))
-            pressed = self.terminal.key()
-            if pressed == "enter":
-                return value.strip()
-            if pressed == "left":
-                return before
-            if pressed == "erase":
-                value = value[:-1]
-            elif pressed and pressed not in KEYS.values():
-                value += pressed
-
 
 def main():
-    if len(sys.argv) != 2:
+    if len(sys.argv) != 2 and sys.argv[2:] != ["deploy"]:
         sys.exit(__doc__)
     try:
         with Terminal() as terminal:
             menu = Menu(terminal)
-            chosen = menu.main()
+            chosen = menu.what() if sys.argv[2:] else menu.main()
             terminal.clear()
             if chosen:
                 # The command stays on the terminal, above what it does.
@@ -318,7 +263,7 @@ def main():
         signal.signal(signal.SIGINT, signal.SIG_DFL)
         os._exit(130)
     Path(sys.argv[1]).write_text("".join(argument + "\n" for argument in chosen or []))
-    Path(sys.argv[1] + ".title").write_text(menu.title(chosen[0]) if chosen else "")
+    Path(sys.argv[1] + ".title").write_text(menu.chosen)
     # What was asked about the alerts may still wait for an answer.
     sys.stdout.flush()
     os._exit(0)

@@ -28,9 +28,9 @@ On your computer:
 
 It turns the lab host on through the network, then follows the start until the virtual machines run, the web pages answer and the alerts of the start are gone. You can also press the power button. Either way, everything starts by itself. Allow about ten minutes before using OpenStack.
 
-`./nol wake` uses *Wake on LAN*: the network card stays awake while the rest is off, and starts the computer when it receives a special message, the *magic packet*.
+`./nol wake` uses *Wake-on-LAN*: the network card stays awake while the rest is off, and starts the computer when it receives a special message, the *magic packet*.
 
-- **Turn Wake on LAN on in the lab host's firmware.** You do this once. The installation sets up the Linux side.
+- **Turn Wake-on-LAN on in the lab host's firmware.** You do this once. The installation sets up the Linux side.
 - Your computer must be on the same network as the lab host: the message does not cross a router.
 
 If the lab host stays off, press its power button: `./nol wake` keeps waiting, and follows the start.

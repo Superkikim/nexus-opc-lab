@@ -14,45 +14,43 @@ Python 3 standard library only.
 import json
 import re
 import sys
-import textwrap
 from pathlib import Path
 
-WIDTH = 78
 DESCRIBED = json.loads(Path(__file__).with_name("commands.json").read_text(encoding="utf-8"))
 COMMANDS = {command["name"]: command for command in DESCRIBED["commands"]}
-OPTIONS = DESCRIBED["options"]
-HELP = ("-h", "--help")
+GROUPS = DESCRIBED["groups"]
+OPTIONS = {name: dict(option, of=group["of"]) for group in GROUPS for name, option in group["options"].items()}
+HELP = ("-h", "--help", "help")
 
 
-def accepts(option, value):
-    """Whether an option can have this value."""
-    return re.fullmatch(OPTIONS[option]["pattern"], value) is not None
+def options_of(command):
+    return [name for name, option in OPTIONS.items() if option["of"] == command]
 
 
 def shown(option):
     """An option, with what follows it."""
-    return " ".join(filter(None, [option, OPTIONS[option].get("value")]))
+    value = OPTIONS[option].get("value")
+    return "%s <%s>" % (option, value) if value else option
 
 
 def usage():
-    lines = ["Usage: ./nol [COMMAND] [OPTION...]", ""]
-    lines += textwrap.wrap(DESCRIBED["about"], WIDTH)
-
-    def described(title, rows):
-        lines.extend(["", title])
-        for name, text in rows:
-            lines.extend(textwrap.wrap(text, WIDTH, initial_indent="  %-14s" % name, subsequent_indent=" " * 16))
-
-    described("Commands:", [(name, command["help"]) for name, command in COMMANDS.items()])
+    lines = ["Usage: ./nol [command] [options]", "", DESCRIBED["about"], "", "Commands:"]
     for name, command in COMMANDS.items():
-        if command.get("options"):
-            lines += ["", "Options of %s: %s" % (name, ", ".join(shown(option) for option in command["options"]))]
-    described("Options:", [(shown(option), option_["help"]) for option, option_ in OPTIONS.items()])
-    return "\n".join(lines + ["", "You can find more in docs/workflow.md."])
+        for number, text in enumerate(command["help"]):
+            lines.append("  %-11s %s" % ("" if number else name, text))
+    for command in COMMANDS:
+        groups = [group for group in GROUPS if group["of"] == command]
+        if groups:
+            lines += ["", "Options for %s:" % command]
+        for group in groups:
+            if "title" in group:
+                lines += ["", "  " + group["title"]]
+            lines += ["  %-25s %s" % (shown(name), option["help"]) for name, option in group["options"].items()]
+    return "\n".join(lines + ["", "Documentation: docs/workflow.md"])
 
 
 def refuse(why):
-    print("nol: %s\n\n%s" % (why, usage()), file=sys.stderr)
+    print("nol: %s\nSee ./nol --help." % why, file=sys.stderr)
     sys.exit(2)
 
 
@@ -68,15 +66,19 @@ def parse(arguments):
     given = {}
     while rest:
         option = rest.pop(0)
-        if option not in COMMANDS[name].get("options", []):
+        if option not in options_of(name):
             refuse("%s has no option '%s'" % (name, option))
         if "value" not in OPTIONS[option]:
             given[option] = "1"
             continue
         value = rest.pop(0) if rest else ""
-        if not accepts(option, value):
+        if not re.fullmatch(OPTIONS[option]["pattern"], value):
             refuse("%s needs %s" % (option, OPTIONS[option]["needs"]))
         given[option] = value
+    for group in GROUPS:
+        chosen = [option for option in group["options"] if option in given]
+        if group.get("one") and len(chosen) > 1:
+            refuse("choose one of %s" % ", ".join(chosen))
     return name, given
 
 
@@ -87,7 +89,7 @@ def main():
         name, given = parse(sys.argv[2:])
         print("command=" + name)
         for option, value in given.items():
-            print("%s=%s" % (option[2:].replace("-", "_"), value))
+            print("%s=%s" % (OPTIONS[option].get("variable", option[2:].replace("-", "_")), value))
     else:
         sys.exit(__doc__)
 

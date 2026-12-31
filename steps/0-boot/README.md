@@ -70,7 +70,7 @@ After the report, `./nol` asks one or two questions:
 1. Only if the lab host has additional SSDs: whether Ceph should use them.
 2. It lists the disks to use. If they hold data, you type `ERASE`. If they hold none, you press Enter.
 
-The options `--extra-ssds` and `--erase` answer them in advance: you can find how in the [“Answer in advance” section of Workflow](../../docs/workflow.md#answer-in-advance).
+The options `--extra-ssds` and `--erase` answer them in advance: you can find how in the [“Run it unattended” section of Workflow](../../docs/workflow.md#run-it-unattended).
 
 Read the report before you answer: the installation erases the disks. Ctrl-C stops. After that, nothing is asked until the end.
 
@@ -136,7 +136,7 @@ If they hold no data:
 | The lab host's address: a free one that your DHCP server does not assign | `--ip 192.168.1.50` | The one received from DHCP |
 | Its name | `--name my-lab` | `nexus-opc-lab` |
 
-Add them to `./nol deploy` or `./nol reinstall`. `./nol` remembers them: give them only once.
+Add them to `./nol deploy`. It remembers them: give them only once.
 
 `--name` only works when the lab host is installed: the first time, or when you [reinstall the lab](../../docs/workflow.md#reinstall-the-lab).
 

@@ -1,101 +1,114 @@
 {
-  "about": "Install the lab on one lab host, turn it off and on, and see how it is doing. Without a command, it opens a menu that shows what the lab allows at that moment.",
+  "about": "Without a command, runs interactively.",
   "commands": [
     {
       "name": "deploy",
-      "options": ["--ip", "--name", "--verbose", "--erase", "--extra-ssds", "--vault-password-file"],
-      "help": "Install the lab, continue an installation that stopped, or apply your changes to an installed lab, which it does not erase. If the lab is off, it turns it on first, and waits until everything is ready.",
-      "title": {
-        "empty": "Install",
-        "key": "Install",
-        "stopped": "Continue",
-        "installed": "Apply changes",
-        "off_stopped": "Continue",
-        "off": "Apply changes"
-      },
+      "help": ["Install, continue or apply changes to the lab", "Use the options below to run it unattended"],
       "menu": {
-        "empty": "Install the lab. You confirm before any disk is erased",
-        "key": "Install the lab. You confirm before any disk is erased",
-        "stopped": "Go on where the installation stopped",
-        "installed": "Bring the lab up to your code. Nothing is erased",
-        "off_stopped": "Turn the lab on, then go on where it stopped",
-        "off": "Turn the lab on, then bring it up to your code"
+        "empty": "Install the lab",
+        "key": "Continue the installation",
+        "stopped": "Continue the installation, or reinstall",
+        "installed": "Apply changes, or reinstall",
+        "off_stopped": "Continue the installation, or reinstall",
+        "off": "Apply changes, or reinstall"
       }
     },
     {
-      "name": "reinstall",
-      "options": ["--new-seed", "--ip", "--name", "--verbose", "--erase", "--extra-ssds", "--vault-password-file"],
-      "help": "Erase the lab, and install a new one, with the same USB key. You type ERASE before the disks are erased, unless you give --erase.",
-      "menu": "ERASE the lab, and install a new one"
-    },
-    {
       "name": "wake",
-      "help": "Turn the lab host on through the network, and follow its start until everything is ready.",
-      "menu": "Turn the lab host on, and follow it until all is ready"
+      "help": ["Turn on the lab host, using Wake-on-LAN"],
+      "menu": "Turn on the lab host"
     },
     {
       "name": "shutdown",
-      "help": "Stop everything in order, turn the lab host off, and wait until it no longer answers. Refused while a deployment runs.",
-      "menu": "Stop everything in order, and turn the lab host off",
+      "help": ["Stop all services and turn off the lab host"],
+      "menu": "Stop all services and turn off the lab host",
       "confirm": {
         "title": "TURN THE LAB OFF?",
-        "lines": ["The instances stop first, then the virtual machines, then the lab host.", "It takes a few minutes."],
+        "lines": ["All services stop first. It takes a few minutes."],
         "yes": "to turn it off"
       }
     },
     {
       "name": "status",
-      "help": "Show whether the lab is on, its installed steps, its versions and its alerts. It changes nothing.",
-      "menu": "See the steps, the versions and the alerts"
+      "help": ["Show the state of the lab"],
+      "menu": "Show the state of the lab"
     },
     {
       "name": "report",
-      "options": ["--last"],
-      "help": "Ask which run, then open its report in the browser.",
-      "menu": "Open the report of a run in the browser"
-    },
-    {
-      "name": "help",
-      "help": "Show this help. --help does the same, also after a command.",
-      "menu": "Show the commands"
+      "help": ["Open the report of a run"],
+      "menu": "Open the report of a run"
     }
   ],
-  "options": {
-    "--ip": {
-      "value": "ADDRESS",
-      "pattern": "([0-9]{1,3}\\.){3}[0-9]{1,3}",
-      "needs": "an IPv4 address",
-      "help": "Fixed address of the lab host: a free one of the local network, that its DHCP server does not assign. Remembered for the next runs. By default, the address received from DHCP, to reserve on the DHCP server."
+  "groups": [
+    {
+      "of": "deploy",
+      "title": "What to do (asked if not given)",
+      "one": true,
+      "options": {
+        "--rerun": {
+          "help": "Run all steps again on the existing lab",
+          "menu": {"key": "Continue", "stopped": "Continue", "installed": "Apply changes", "off_stopped": "Continue", "off": "Apply changes"}
+        },
+        "--same-seed": {
+          "help": "Reinstall with the current USB key",
+          "menu": {"empty": "Install", "": "Reinstall, same USB key"}
+        },
+        "--new-seed": {
+          "help": "Reinstall with a new USB key",
+          "menu": {"empty": "Install, new USB key", "key": "Install, new USB key", "": "Reinstall, new USB key"}
+        }
+      }
     },
-    "--name": {
-      "value": "NAME",
-      "pattern": "[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?",
-      "needs": "a name made of lowercase letters, digits and hyphens",
-      "help": "Name of the lab host, set when it is installed. Remembered for the next runs. By default, nexus-opc-lab."
+    {
+      "of": "deploy",
+      "title": "Settings",
+      "options": {
+        "--ip": {
+          "value": "ADDRESS",
+          "pattern": "([0-9]{1,3}\\.){3}[0-9]{1,3}",
+          "needs": "an IPv4 address",
+          "help": "Set a fixed address for the lab host"
+        },
+        "--name": {
+          "value": "NAME",
+          "pattern": "[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?",
+          "needs": "a name made of lowercase letters, digits and hyphens",
+          "help": "Set the lab host name"
+        },
+        "--verbose": {
+          "help": "Show every task"
+        }
+      }
     },
-    "--verbose": {
-      "help": "Show the result of every task, not only what changed, failed or warns."
+    {
+      "of": "deploy",
+      "title": "Unattended",
+      "options": {
+        "--erase": {
+          "help": "Erase the disks without confirmation"
+        },
+        "--extra-ssds": {
+          "value": "yes|no",
+          "pattern": "yes|no",
+          "needs": "yes or no",
+          "help": "Use the additional SSDs, or leave them untouched"
+        },
+        "--vault-password": {
+          "value": "FILE",
+          "pattern": ".+",
+          "needs": "a file",
+          "help": "File with the vault password, if you changed it",
+          "variable": "vault_password_file"
+        }
+      }
     },
-    "--new-seed": {
-      "help": "Make a new USB key, with a new code to scan. The current key stops working."
-    },
-    "--erase": {
-      "help": "Erase the disks to use without asking. They are still listed."
-    },
-    "--extra-ssds": {
-      "value": "ANSWER",
-      "pattern": "yes|no",
-      "needs": "yes or no",
-      "help": "yes or no: whether Ceph uses the additional SSDs, which are then erased. Otherwise, it is asked."
-    },
-    "--vault-password-file": {
-      "value": "FILE",
-      "pattern": ".+",
-      "needs": "a file",
-      "help": "File whose first line is the password of the vault, if you changed it. Otherwise, it is asked."
-    },
-    "--last": {
-      "help": "Open the report of the last run, without asking which one."
+    {
+      "of": "report",
+      "options": {
+        "--last": {
+          "help": "Open the last report"
+        }
+      }
     }
-  }
+  ]
 }

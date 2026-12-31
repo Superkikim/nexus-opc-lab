@@ -34,54 +34,64 @@ The menu shows where the lab stands, and only offers what this state allows. For
  Last deployment: 8 steps of 8. No alert.
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
- ❯ Apply changes  Bring the lab up to your code. Nothing is erased
-   Status         See the steps, the versions and the alerts
-   Report         Open the report of a run in the browser
+ ❯ Deploy         Apply changes, or reinstall
+   Shutdown       Stop all services and turn off the lab host
 
-   Shutdown       Stop everything in order, and turn the lab host off
+   Status         Show the state of the lab
+   Report         Open the report of a run
 
-   Reinstall      ERASE the lab, and install a new one
-
-   Help           Show the commands
    Quit           Leave the menu
 
- ↑ ↓ to move, → for options, Enter to choose
+ ↑ ↓ to move, Enter to choose
  Same as: ./nol deploy
 ```
 
 - Move with the arrows, or with the first letter of a line. Choose with Enter.
-- The first line of an installed lab that is on is **Apply changes**. It is **Install** without a lab, and **Continue** if the installation stopped. All three run `./nol deploy`, which does what the lab needs. The right arrow shows its options.
 - `q` leaves the menu.
 - The last line shows the command that does the same.
 
-**Shutdown** asks you to confirm in the menu. Typed as a command, it does not ask, so it works in a scheduled task. Without a terminal, `./nol` alone shows the help. A command can also run without a question: see [Answer in advance](#answer-in-advance).
+**Deploy** then asks what to do, as `./nol deploy` does without an option:
+
+```
+ ❯ Apply changes
+   Reinstall, same USB key
+   Reinstall, new USB key
+```
+
+If the installation stopped, the first line is **Continue**. Without a lab, there is only **Install**. The first time, nothing is asked: a USB key is made.
+
+**Shutdown** asks you to confirm in the menu. Typed as a command, it does not ask, so it works in a scheduled task. Without a terminal, `./nol` alone shows the help, as `./nol --help` does.
 
 | Command | What it does |
 |---|---|
-| `./nol deploy` | Install the lab, continue an installation that stopped, or apply your changes to an installed lab, which it does not erase. If the lab is off, it turns it on first, and waits until everything is ready. |
-| `./nol reinstall` | Erase the lab, and install a new one, with the same USB key. You type ERASE before the disks are erased, unless you give --erase. |
-| `./nol wake` | Turn the lab host on through the network, and follow its start until everything is ready. |
-| `./nol shutdown` | Stop everything in order, turn the lab host off, and wait until it no longer answers. Refused while a deployment runs. |
-| `./nol status` | Show whether the lab is on, its installed steps, its versions and its alerts. It changes nothing. |
-| `./nol report` | Ask which run, then open its report in the browser. |
-| `./nol help` | Show this help. --help does the same, also after a command. |
+| `./nol deploy` | Install, continue or apply changes to the lab |
+| `./nol wake` | Turn on the lab host, using Wake-on-LAN |
+| `./nol shutdown` | Stop all services and turn off the lab host |
+| `./nol status` | Show the state of the lab |
+| `./nol report` | Open the report of a run |
 
 | Option | Of | What it does |
 |---|---|---|
-| `--ip ADDRESS` | `deploy`, `reinstall` | Fixed address of the lab host: a free one of the local network, that its DHCP server does not assign. Remembered for the next runs. By default, the address received from DHCP, to reserve on the DHCP server. |
-| `--name NAME` | `deploy`, `reinstall` | Name of the lab host, set when it is installed. Remembered for the next runs. By default, nexus-opc-lab. |
-| `--verbose` | `deploy`, `reinstall` | Show the result of every task, not only what changed, failed or warns. |
-| `--new-seed` | `reinstall` | Make a new USB key, with a new code to scan. The current key stops working. |
-| `--erase` | `deploy`, `reinstall` | Erase the disks to use without asking. They are still listed. |
-| `--extra-ssds ANSWER` | `deploy`, `reinstall` | yes or no: whether Ceph uses the additional SSDs, which are then erased. Otherwise, it is asked. |
-| `--vault-password-file FILE` | `deploy`, `reinstall` | File whose first line is the password of the vault, if you changed it. Otherwise, it is asked. |
-| `--last` | `report` | Open the report of the last run, without asking which one. |
+| `--rerun` | `deploy` | Run all steps again on the existing lab |
+| `--same-seed` | `deploy` | Reinstall with the current USB key |
+| `--new-seed` | `deploy` | Reinstall with a new USB key |
+| `--ip <ADDRESS>` | `deploy` | Set a fixed address for the lab host |
+| `--name <NAME>` | `deploy` | Set the lab host name |
+| `--verbose` | `deploy` | Show every task |
+| `--erase` | `deploy` | Erase the disks without confirmation |
+| `--extra-ssds <yes\|no>` | `deploy` | Use the additional SSDs, or leave them untouched |
+| `--vault-password <FILE>` | `deploy` | File with the vault password, if you changed it |
+| `--last` | `report` | Open the last report |
 
-Only one of `deploy`, `reinstall` and `shutdown` works at a time. A second one is refused, and names the first. `wake` and `shutdown` are explained on the [Power off and on page](power.md).
+- **`--rerun`** is **Continue** and **Apply changes** at once: you can find why in [Run it again](#run-it-again).
+- **`--ip` and `--name`** are remembered for the next runs. You can find more in the [“Options” section of Boot the lab host](../steps/0-boot/README.md#options).
+- **The unattended options** are explained in [Run it unattended](#run-it-unattended).
+
+Only one `deploy` or `shutdown` works at a time. A second one is refused, and names the first. `wake` and `shutdown` are explained on the [Power off and on page](power.md).
 
 ## What a run does
 
-A *run* is one `./nol deploy` or `./nol reinstall`. You boot and approve the lab host, and the run does the rest, one layer after the other:
+A *run* is one `./nol deploy`. To install, you boot and approve the lab host, and the run does the rest, one layer after the other:
 
 ```mermaid
 flowchart TD
@@ -105,7 +115,7 @@ Booting the lab host is step 0, and each automatic box is a step too. You can fi
 
 ### What it asks you
 
-On an installed lab, `./nol deploy` asks nothing. To install a lab, it asks:
+Without an option, `./nol deploy` first asks [what to do](#the-commands). To run the steps again on an installed lab, it then asks nothing. To install a lab, it asks:
 
 1. The first time only: which USB key to erase, then to scan a QR code with your authenticator app. You can find more on the [Boot the lab host page](../steps/0-boot/README.md).
 2. On the lab host: the code from your app.
@@ -116,28 +126,35 @@ A question is framed, in color, and waits after `>`. The page in your browser th
 
 After the confirmation, nothing is asked until the end, unless you [change the password of the vault](#use-the-vault-during-a-run) meanwhile.
 
-### Answer in advance
+### Run it unattended
 
-An option can answer each question of `./nol`. What an option answers is not asked. The rest is asked in the terminal, and without a terminal, the run stops and names the option that is missing.
+An option answers each question of `./nol`. What an option answers is not asked. The rest is asked in the terminal. Without a terminal, the run stops and names the option that is missing.
 
 | Question | Option |
 |---|---|
+| What to do? | `--rerun`, `--same-seed` or `--new-seed` |
 | Erase these disks, or install on these empty ones? | `--erase` |
 | Add the additional SSDs to Ceph? | `--extra-ssds yes` or `--extra-ssds no` |
-| The password of the vault, if you changed it | `--vault-password-file FILE` |
+| The password of the vault, if you changed it | `--vault-password <FILE>` |
 | Which run, for `./nol report` | `--last` |
 
-For example, to reinstall the lab without a question in the terminal:
+To apply changes in a scheduled task:
 
 ```sh
-./nol reinstall --erase --extra-ssds no
+./nol deploy --rerun
 ```
 
-**`--erase` erases the disks without a last look at the list.** On an installed lab, `./nol deploy --erase` still erases nothing: only an installation does.
+To reinstall the lab without a question in the terminal:
+
+```sh
+./nol deploy --same-seed --erase --extra-ssds no
+```
+
+**`--erase` erases the disks without a last look at the list.** With `--rerun`, it erases nothing on an installed lab.
 
 Two things always need you: making a USB key, and typing the code of your app on the lab host. This code proves that someone is in front of the right machine.
 
-Keep the file of the vault's password private: `chmod 600 <file>`. The password is not an option itself, because the list of processes would show it.
+The file of the vault's password has it on its first line. Keep it private: `chmod 600 <file>`. The password itself is not an option, because the list of processes would show it.
 
 ## What it shows
 
@@ -174,7 +191,7 @@ Each step has a title, `STEP 5/7: Ceph` for example. Under it, each title says w
          openstack_compute_instance_v2.node["control-1"]: Creation complete after 34s
 ```
 
-For Ansible, only what **changed**, **failed** or **warns** is shown. A task that finds everything in order shows its title and nothing else. To see every result, run `./nol deploy --verbose`. For OpenTofu, each resource it creates, changes or destroys is shown.
+For Ansible, only what **changed**, **failed** or **warns** is shown. A task that finds everything in order shows its title and nothing else. To see every result, add `--verbose`. For OpenTofu, each resource it creates, changes or destroys is shown.
 
 When a run ends, `./nol` shows a report:
 
@@ -269,7 +286,7 @@ What step 0 shows is not in `console.log`, as it has a QR code: the log starts w
 
 ## If it stops
 
-Run it again: it continues where it stopped. The report and the page name the command to type. It is `./nol deploy`, or `./nol reinstall` if the lab to reinstall is not erased yet.
+Run it again: it continues where it stopped. The report and the page name the command to type. It is `./nol deploy --rerun`, or `./nol deploy --same-seed` if the lab to reinstall is not erased yet.
 
 To find out why it stopped:
 
@@ -291,45 +308,43 @@ To find out why it stopped:
 ## Run it again
 
 ```sh
-./nol deploy
+./nol deploy --rerun
 ```
 
-It does what the lab needs, and never erases an installed lab:
+It runs all the steps again, except the boot on the USB key, and compares the lab with the code. What is the same is not touched. What is missing or different is corrected:
 
-| The lab | What `./nol deploy` does |
-|---|---|
-| Not installed | Installs it |
-| Its installation stopped | Continues where it stopped |
-| Installed | Applies your changes, to the Ansible files for example. It asks nothing |
-| Off | Turns it on, waits until everything is ready, then does the same |
+- **After an installation that stopped,** it continues: the steps already done find nothing to do.
+- **After you changed the code,** it applies your changes, to the Ansible files for example.
 
-To turn the lab host on, it uses [Wake on LAN](power.md#turn-it-on). If the lab host started less than 15 minutes ago, it also waits for the virtual machines, the web pages and the alerts of the start, as `./nol wake` does. What still does not start does not stop it: running it again may repair that.
+It never erases an installed lab. What you remove from the code is not always removed from the lab. If the lab is off, it turns it on first, and waits until everything is ready.
+
+To turn the lab host on, it uses [Wake-on-LAN](power.md#turn-it-on). If the lab host started less than 15 minutes ago, it also waits for the virtual machines, the web pages and the alerts of the start, as `./nol wake` does. What still does not start does not stop it: running it again may repair that.
 
 ## Reinstall the lab
 
 ```sh
-./nol reinstall
+./nol deploy --same-seed
 ```
 
-It erases the lab, and installs a new one, with the same USB key. The only confirmation is to type `ERASE`, once the disks are known. Without a terminal, [`--erase`](#answer-in-advance) confirms it. The passwords, keys and state of the lab go with it, and the new lab has its own. The options and the logs stay.
+It erases the lab, and installs a new one, with the same USB key. The only confirmation is to type `ERASE`, once the disks are known. [`--erase`](#run-it-unattended) confirms it in advance. The passwords, keys and state of the lab go with it, and the new lab has its own. The options and the logs stay.
 
 An installed lab host starts on its SSDs first. `./nol` restarts it on the USB key, for this time only: at once if the key is in it, otherwise as soon as you put the key in. If the lab host does not answer, or if you prefer to do it yourself, choose the key in the firmware's boot menu. If the lab host starts on its SSDs all the same, `./nol` says so and what to do. You can find more in the [“If it does not start on the USB key” section of Boot the lab host](../steps/0-boot/README.md#if-it-does-not-start-on-the-usb-key). Then type the code from your app: `./nol` says when.
 
 To change the key too:
 
 ```sh
-./nol reinstall --new-seed
+./nol deploy --new-seed
 ```
 
 It first makes a new USB key, with a new QR code to scan. The current key stops working at once: `./nol` says which entry to remove from your authenticator app. You can find how to make a key in the [“Run” section of Boot the lab host](../steps/0-boot/README.md#run).
 
-If you stop a reinstallation once the lab host runs on the USB key, `./nol deploy` goes on with it. It still asks you to type `ERASE`.
+If you stop a reinstallation once the lab host runs on the USB key, `./nol deploy --rerun` goes on with it. It still asks you to type `ERASE`.
 
 ## Update the lab
 
 ```sh
 git pull --recurse-submodules
-./nol deploy
+./nol deploy --rerun
 ```
 
 It adds what is new, and keeps the lab host and its data.
@@ -429,7 +444,7 @@ You can open the vault in KeePassXC as soon as step 0 is done, and leave it open
    Password of the vault >
   ```
 
-  Nothing shows while you type. The option [`--vault-password-file`](#answer-in-advance) answers for you. After three wrong passwords, or without a terminal nor this option, `./nol` stops. Run it again: it continues, with the same passwords for the lab.
+  Nothing shows while you type. The option [`--vault-password`](#run-it-unattended) answers for you. After three wrong passwords, or without a terminal nor this option, `./nol` stops. Run it again: it continues, with the same passwords for the lab.
 
 ## Where your data goes
 

@@ -419,20 +419,15 @@ def nol(tree):
                         yield "%s: no command %s" % (where, match[1])
                     continue
                 for option in re.findall(r"--[a-z-]+", match[2]):
-                    if option not in names[match[1]].get("options", []) and option != "--help":
+                    if option not in commands.options_of(match[1]) and option != "--help":
                         yield "%s: %s has no option %s" % (where, match[1], option)
     rows = [[cell.strip() for cell in line.strip("|").split(" | ")] for line in (tree.root / "docs" / "workflow.md").read_text().split("\n")
             if line.startswith("| `")]
-    described = {row[0]: row[-1].rstrip(" |") for row in rows}
-    for text, says in [("`./nol %s`" % name, command["help"]) for name, command in names.items()] + [
+    described = {row[0].replace("\\|", "|"): row[-1].rstrip(" |") for row in rows}
+    for text, says in [("`./nol %s`" % name, command["help"][0]) for name, command in names.items()] + [
             ("`%s`" % commands.shown(name), option["help"]) for name, option in options.items()]:
         if described.get(text) != says:
             yield "docs/workflow.md says of %s: %s, not: %s" % (text, described.get(text), says)
-    for name, command in names.items():
-        for option in command.get("options", []):
-            if option not in options:
-                yield "commands.json: %s has an option that is not described, %s" % (name, option)
-
     for folder in lab.step_folders().values():
         step = tree.parsed[folder / "step.yml"]
         if lab.scalar(folder / "step.yml", "name") != step["name"]:

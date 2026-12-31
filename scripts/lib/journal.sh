@@ -27,14 +27,14 @@ start_run() {
 }
 
 # Keep in the events the command that goes on with this run if it stops: the report and
-# the page give it. As long as the lab to reinstall is not erased, deploy would only
-# apply your changes to it. The new USB key, if you asked for one, is not made twice.
+# the page give it. As long as the lab to reinstall is not erased, --rerun would only
+# apply changes to it. A new USB key is not made twice.
 say_how_to_go_on() {
-    local again="./nol deploy"
-    if [ "$command" = reinstall ] && [ -f "$address_file" ]; then
-        again="./nol reinstall"
+    local again="--rerun"
+    if [ -n "$same_seed$new_seed" ] && [ -f "$address_file" ]; then
+        again="--same-seed"
     fi
-    event again command "$again"
+    event again command "./nol deploy $again"
 }
 
 # From now on, keep in a log what nol shows. Not before: the USB key shows
@@ -55,7 +55,7 @@ start_recording() {
     if [ -n "$(git status --porcelain 2>/dev/null)" ]; then
         commit="$commit, with changes not committed"
     fi
-    printf 'Log of ./nol %s, commit %s. The USB key is not in it.\n' "$command${new_seed:+ --new-seed}" "$commit"
+    printf 'Log of %s, commit %s. The USB key is not in it.\n' "$typed" "$commit"
     scripts/report --answers "$LAB_EVENTS"
 }
 

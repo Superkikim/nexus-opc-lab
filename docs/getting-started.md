@@ -18,7 +18,7 @@ This is the computer that becomes the lab.
 | SSDs | Two, of 500 GB or more | Larger ones, or additional ones: more fast storage |
 | Hard disks (HDDs) | Three. Each one above three needs about 4 GB more memory. Two system SSDs of 500 GB take six at most | |
 | Network | A cable to a local network with DHCP and Internet access | |
-| Firmware (BIOS/UEFI): the settings you open with a key when the computer starts, often F2 or Del | UEFI boot on, Secure Boot off, virtualization on. To turn the lab on from your computer, also Wake on LAN | |
+| Firmware (BIOS/UEFI): the settings you open with a key when the computer starts, often F2 or Del | UEFI boot on, Secure Boot off, virtualization on. To turn the lab on from your computer, also Wake-on-LAN | |
 | For the installation | A screen and a keyboard | |
 
 Not sure about yours? Once the lab host starts on the USB key, a report checks its processor, memory, disks, virtualization, UEFI and Internet access, before anything is erased. You can find the reason for each requirement in the [“The lab host” section of Decisions](decisions.md#the-lab-host).
@@ -98,7 +98,7 @@ Back on your computer:
 
 Nothing else is asked. While it runs, you can find what is being installed on the [Architecture page](architecture.md).
 
-**If it stops, run `./nol deploy` again:** it continues where it stopped. You can find more in the [“If it stops” section of Workflow](workflow.md#if-it-stops). Still stuck? [Open an issue](https://github.com/Superkikim/nexus-opc-lab/issues).
+**If it stops, run `./nol deploy` again and choose Continue:** it goes on where it stopped. You can find more in the [“If it stops” section of Workflow](workflow.md#if-it-stops). Still stuck? [Open an issue](https://github.com/Superkikim/nexus-opc-lab/issues).
 
 ## 5. Sign in
 

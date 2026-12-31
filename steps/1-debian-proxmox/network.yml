@@ -1,5 +1,5 @@
 # Configure the network of the lab host, once Debian is installed: the bridge,
-# the address given with --ip, if any, and Wake on LAN. The lab host restarts if needed.
+# the address given with --ip, if any, and Wake-on-LAN. The lab host restarts if needed.
 #
 # Variables:
 #   ip            address of the lab host (default: the one received from DHCP)

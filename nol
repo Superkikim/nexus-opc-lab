@@ -30,7 +30,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 . scripts/lib/access.sh
 . scripts/lib/menu.sh
 
-# Install the lab, or go on with it: the commands deploy and reinstall.
+# The command deploy: install the lab, or run all its steps again.
 install_lab() {
     find_vault_password_file
     make_data_dir
@@ -63,9 +63,10 @@ install_lab() {
 }
 
 # What you chose, for the page and the log: in the menu, or typed.
-your_choice="Typed: ./nol $*"
+typed="./nol $*"
+your_choice="Typed: $typed"
 if [ -n "${LAB_MENU_CHOICE:-}" ]; then
-    your_choice="$LAB_MENU_CHOICE, in the menu: ./nol $*"
+    your_choice="$LAB_MENU_CHOICE, in the menu: $typed"
 fi
 unset LAB_MENU_CHOICE
 
@@ -74,6 +75,8 @@ command=""
 ip=""
 name=""
 verbose=""
+rerun=""
+same_seed=""
 new_seed=""
 erase=""
 extra_ssds=""
@@ -87,7 +90,7 @@ done <<<"$asked"
 find_data_dir
 case "$command" in
     menu)
-        if [ -t 0 ] && [ -t 1 ] && [ "${TERM:-dumb}" != dumb ]; then
+        if can_ask; then
             open_menu
         else
             python3 scripts/commands.py help
@@ -102,9 +105,9 @@ case "$command" in
         ;;
     wake) wake_lab ;;
     shutdown) shut_lab_down ;;
-    reinstall)
-        check_reinstall
+    deploy)
+        choose_what "$@"
+        check_what
         install_lab
         ;;
-    deploy) install_lab ;;
 esac
