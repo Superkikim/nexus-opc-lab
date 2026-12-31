@@ -38,7 +38,7 @@ groups:
         labels: { severity: warning, where: "{{ $labels.instance }}" }
         annotations:
           summary: "{{ $value | humanizePercentage }} of the memory is used. When none is left, Linux kills a program to free some."
-          check: "On the Virtual machines dashboard, since when. On the server, what uses it: top -o %MEM."
+          check: "On the Virtual machines dashboard, or on the Kubernetes one for its nodes, since when. On the server, what uses it: top -o %MEM."
           action: "On compute, stop or delete an instance. On a Kubernetes node, run fewer pods. Elsewhere, restart the service that keeps growing."
 
       # The nodes of Kubernetes too. Installing or updating something keeps a processor
@@ -49,7 +49,7 @@ groups:
         labels: { severity: warning, where: "{{ $labels.instance }}" }
         annotations:
           summary: "The processor of this server has been {{ $value | humanizePercentage }} busy for half an hour: everything on it is slow."
-          check: "On the Virtual machines dashboard, since when. On the server, what uses it: top."
+          check: "On the Virtual machines dashboard, or on the Kubernetes one for its nodes, since when. On the server, what uses it: top."
           action: "If it is a load that you started, wait or reduce it. On compute, stop an instance. If this is how you use the lab, this server needs more cores."
 
       # How far from the right time it may be: this grows while no time comes, and
